@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    ports: ["8080:8080"]
+    volumes: ["maxia-videos:/app/server/storage/videos"]
+    restart: unless-stopped
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    env_file: .env
+    volumes: ["maxia-videos:/app/server/storage/videos"]
+    restart: unless-stopped
+volumes:
+  maxia-videos:

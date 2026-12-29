@@ -53,7 +53,23 @@ test('agente local: health, pareamento e validação de chat', async () => {
       headers: { ...headers, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({ messages: [] })
     });
+
     assert.equal(invalidChat.status, 400);
+
+    const deniedModel = await fetch(`${base}/v1/models/pull`, {
+      method: 'POST',
+      headers: { ...headers, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'unknown-model' })
+    });
+    assert.equal(deniedModel.status, 400);
+
+    const noWanConsent = await fetch(`${base}/v1/video/models/install`, {
+      method: 'POST',
+      headers: { ...headers, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ confirm: false })
+    });
+    assert.equal(noWanConsent.status, 400);
+
   } finally {
     child.kill('SIGTERM');
   }

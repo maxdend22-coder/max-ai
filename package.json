@@ -22,7 +22,8 @@
     "start:api": "npm run start --workspace @max-ia/server",
     "start:worker": "npm run start:worker --workspace @max-ia/server",
     "start:local-agent": "npm run start --workspace @max-ia/local-agent",
-    "check:local-agent": "npm run check --workspace @max-ia/local-agent"
+    "check:local-agent": "npm run check --workspace @max-ia/local-agent",
+    "test:local-agent": "npm run test --workspace @max-ia/local-agent"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

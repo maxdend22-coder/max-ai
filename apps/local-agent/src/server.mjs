@@ -19,7 +19,7 @@ const ALLOWED_ORIGINS = new Set([
   'http://localhost:5173',
   'http://127.0.0.1:5173'
 ]);
-const pairCode = String(randomInt(100000, 999999));
+const pairCode = process.env.MAX_AI_PAIR_CODE || String(randomInt(100000, 999999));
 let bearerToken = '';
 let failedPairAttempts = 0;
 let pairBlockedUntil = 0;

@@ -5,7 +5,6 @@ import { resolve, dirname } from 'node:path';
 
 type Data = Record<string, any>;
 type LocalDatabase = Record<string, Record<string, Data>>;
-type SupabaseRow = { id: string; data: Data; created_at?: string; updated_at?: string };
 const localFile = resolve(process.cwd(), '.data/store.json');
 const supabaseReady = Boolean(env.supabaseUrl && env.supabaseServiceRoleKey);
 const supabaseBase = env.supabaseUrl.replace(/\/$/, '');

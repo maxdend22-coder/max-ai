@@ -1,45 +1,82 @@
 # MAX AI Local — agente complementar (prévia técnica)
 
-Este pacote é a primeira base do agente que permitirá à interface MAX AI conversar com motores instalados no computador do cliente. Ele não substitui a PWA nem a API existente.
+Este pacote é o agente complementar que permitirá à interface MAX AI conversar com motores instalados no computador do cliente. Ele não substitui a PWA nem a API existente.
 
 ## Estado atual
 
-- Diagnóstico de hardware (CPU, RAM e NVIDIA via `nvidia-smi`).
+- Diagnóstico de hardware (CPU, RAM e GPU NVIDIA via `nvidia-smi`).
 - Verifica se Ollama e ComfyUI estão acessíveis.
-- Escuta somente em `127.0.0.1`.
-- Pareamento com código temporário exibido no terminal.
-- Endpoint de chat local que encaminha mensagens para Ollama.
-- Ainda não instala os runtimes/modelos, não inclui instalador Windows e não gera vídeo. Wan 2.2/ComfyUI será conectado numa fase seguinte após validação do workflow e dos requisitos do computador.
+- Confere se os três arquivos do Wan 2.2 estão visíveis no ComfyUI.
+- Escuta somente em `127.0.0.1`, com código de pareamento temporário e token aleatório.
+- Endpoint de chat local encaminhando mensagens ao Ollama.
+- Endpoint de geração texto-para-vídeo que envia um workflow Wan 2.2 TI2V-5B ao ComfyUI.
+- Consulta de estado e download do vídeo gerado através do agente local.
+- Ainda não inclui instalador Windows, instalação automática dos runtimes/modelos, pareamento pela PWA ou testes reais em GPUs de clientes.
 
-## Executar para desenvolvimento
+## Motores locais
 
-Requer Node.js 20 ou superior. Em outro terminal, inicie Ollama e baixe um modelo compatível:
+### Chat e programação
+Instale Ollama pelo instalador oficial: https://ollama.com/download/windows
+
+Depois, em PowerShell:
 
 ```powershell
 ollama pull qwen2.5-coder:7b
 ```
 
-Inicie o agente:
+O agente usa esse modelo por padrão. Máquinas mais fortes poderão receber um perfil maior após diagnóstico e teste de memória. A API local do Ollama é `http://127.0.0.1:11434`.
+
+### Vídeo Wan 2.2 TI2V-5B
+Instale ComfyUI seguindo o guia oficial: https://docs.comfy.org/installation
+
+Atualize o ComfyUI para uma versão que inclua os nós nativos Wan 2.2 e coloque os três arquivos nos diretórios:
+
+| Arquivo | Diretório do ComfyUI |
+|---|---|
+| `wan2.2_ti2v_5B_fp16.safetensors` | `models/diffusion_models/` |
+| `umt5_xxl_fp8_e4m3fn_scaled.safetensors` | `models/text_encoders/` |
+| `wan2.2_vae.safetensors` | `models/vae/` |
+
+Os arquivos somam aproximadamente 17 GB. Baixe somente depois de conferir espaço em disco e confirmar que deseja prosseguir. As URLs de origem estão no workflow `workflows/wan22-ti2v-5b.api.json` e no template oficial: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_wan2_2_5B_ti2v.json
+
+O perfil inicial de geração é 832×480, 49 frames, 24 fps. É um perfil de teste mais leve do que o template original 1280×704/121 frames. A documentação ComfyUI informa que o modelo 5B pode caber em 8 GB de VRAM com offloading nativo; isso não garante velocidade ou compatibilidade em todas as GPUs.
+
+## Executar para desenvolvimento
+
+Requer Node.js 20 ou superior. Com Ollama e/ou ComfyUI já iniciados:
 
 ```powershell
 npm run start:local-agent
 ```
 
-Abra `http://127.0.0.1:4317/health` para ver o diagnóstico. O código de pareamento aparece no terminal. A interface web ainda precisa da etapa de integração para solicitar esse código e chamar `/v1/chat`.
+Abra `http://127.0.0.1:4317/health` para diagnóstico. O código de pareamento aparece no terminal. A PWA ainda precisa da etapa de integração para solicitar esse código e chamar o agente.
 
-## Endpoints
+## API local
 
-- `GET /health`: diagnóstico sem dados privados.
+- `GET /health`: diagnóstico local.
 - `POST /v1/pair`: recebe `{ "code": "..." }` e devolve token temporário.
 - `GET /v1/status`: diagnóstico autenticado.
-- `POST /v1/chat`: recebe `{ "messages": [{ "role": "user", "content": "..." }] }`.
+- `POST /v1/chat`: encaminha mensagens ao modelo Ollama.
+- `POST /v1/video`: envia um prompt para o workflow Wan 2.2 local.
+- `GET /v1/video/{promptId}`: consulta o estado da geração.
+- `GET /v1/video/{promptId}/file`: transfere o vídeo final.
 
-O token é perdido ao reiniciar o agente. Não exponha a porta na rede local ou na internet. A lista de origens permitidas deve ser revisada antes do lançamento.
+O token é perdido ao reiniciar o agente. Não exponha a porta na rede local ou na internet. A lista de origens permitidas deve ser revisada antes do lançamento. O agente não executa shell arbitrário nem aceita workflows ComfyUI fornecidos pelo modelo.
+
+## Testes
+
+```powershell
+npm run check:local-agent
+npm run test:local-agent
+```
+
+Os testes automatizados validam inicialização, endpoint de saúde, autenticação por pareamento e rejeição de mensagens inválidas. Eles não substituem teste de inferência com GPU.
 
 ## Próximas etapas
 
-1. Instalador Windows assinado, diagnóstico e consentimento para downloads.
-2. Gerenciador de Ollama e seleção automática de modelo por hardware.
-3. Gerenciador ComfyUI e workflow Wan 2.2 TI2V-5B.
-4. Pareamento e integração da interface MAX AI com o agente local.
-5. Testes reais em máquinas com diferentes GPUs; somente depois disponibilizar aos clientes.
+1. Instalador Windows assinado, diagnóstico detalhado e consentimento explícito para downloads.
+2. Gerenciador de Ollama e seleção de modelo por hardware.
+3. Gerenciador ComfyUI e instalação assistida do workflow/modelos Wan 2.2.
+4. Pareamento e integração da interface MAX AI com o agente.
+5. Testes reais em máquinas com diferentes GPUs, incluindo geração texto-para-vídeo e imagem-para-vídeo.
+6. Publicação somente depois de revisão de segurança e testes Preview.

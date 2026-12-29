@@ -199,10 +199,10 @@ export function getIntegrationsStatus() {
         id: 'supabase',
         name: 'Supabase PostgreSQL (armazenamento)',
         category: 'Banco de Dados',
-        configured: Boolean(env.supabaseUrl && env.supabaseServiceRoleKey),
-        mode: env.supabaseUrl && env.supabaseServiceRoleKey ? 'postgresql-brasil' : 'missing',
-        requiredEnv: ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'],
-        note: env.supabaseUrl && env.supabaseServiceRoleKey
+        configured: Boolean(env.supabaseUrl && env.supabaseSecretKey),
+        mode: env.supabaseUrl && env.supabaseSecretKey ? 'postgresql-brasil' : 'missing',
+        requiredEnv: ['SUPABASE_URL', 'SUPABASE_SECRET_KEY (ou SUPABASE_SERVICE_ROLE_KEY legado)'],
+        note: env.supabaseUrl && env.supabaseSecretKey
           ? 'Banco PostgreSQL no Brasil conectado pelo backend; acesso protegido por chave secreta.'
           : 'Banco criado no Brasil. Falta configurar URL e chave secreta de serviço no backend para ativar a persistência.',
       },

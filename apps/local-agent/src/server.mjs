@@ -2,6 +2,9 @@ import http from 'node:http';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
 const HOST = '127.0.0.1';
@@ -9,6 +12,7 @@ const PORT = Number(process.env.MAX_AI_LOCAL_PORT || 4317);
 const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
 const COMFY_URL = (process.env.COMFYUI_URL || 'http://127.0.0.1:8188').replace(/\/$/, '');
 const DEFAULT_MODEL = process.env.OLLAMA_MODEL || 'qwen2.5-coder:7b';
+const WORKFLOW_PATH = fileURLToPath(new URL('../workflows/wan22-ti2v-5b.api.json', import.meta.url));
 const ALLOWED_ORIGINS = new Set([
   'https://max-ai-cliente.pages.dev',
   'https://vercel-preview.max-ai-cliente.pages.dev',
@@ -61,27 +65,30 @@ function readBody(req, maxBytes = 1024 * 1024) {
   });
 }
 
+async function requestJson(url, options = {}, timeoutMs = 5000) {
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+  const data = await response.json().catch(() => ({}));
+  return { response, data };
+}
+
 async function probe(url, timeoutMs = 1200) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const { response } = await requestJson(url, {}, timeoutMs);
     return { available: response.ok, status: response.status };
   } catch {
     return { available: false };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 async function hardware() {
+  const os = await import('node:os');
   const result = {
     platform: process.platform,
     architecture: process.arch,
     nodeVersion: process.version,
-    cpuCores: (await import('node:os')).cpus().length,
-    totalMemoryBytes: (await import('node:os')).totalmem(),
-    freeMemoryBytes: (await import('node:os')).freemem(),
+    cpuCores: os.cpus().length,
+    totalMemoryBytes: os.totalmem(),
+    freeMemoryBytes: os.freemem(),
     nvidia: null
   };
   if (process.platform === 'win32' || process.platform === 'linux') {
@@ -101,23 +108,111 @@ async function hardware() {
   return result;
 }
 
+async function ollamaModels() {
+  try {
+    const { response, data } = await requestJson(`${OLLAMA_URL}/api/tags`, {}, 2500);
+    return response.ok ? (data.models || []).map(model => model.name) : [];
+  } catch { return []; }
+}
+
+async function wanModelStatus() {
+  const expected = {
+    diffusion: 'wan2.2_ti2v_5B_fp16.safetensors',
+    textEncoder: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+    vae: 'wan2.2_vae.safetensors'
+  };
+  try {
+    const checks = await Promise.all([
+      requestJson(`${COMFY_URL}/object_info/UNETLoader`, {}, 3000),
+      requestJson(`${COMFY_URL}/object_info/CLIPLoader`, {}, 3000),
+      requestJson(`${COMFY_URL}/object_info/VAELoader`, {}, 3000)
+    ]);
+    const values = checks.map(({ response, data }) => {
+      if (!response.ok) return [];
+      const required = data?.[Object.keys(data)[0]]?.input?.required || {};
+      const key = Object.keys(required).find(k => ['unet_name','clip_name','vae_name'].includes(k));
+      return key ? (required[key]?.[0] || []) : [];
+    });
+    const found = {
+      diffusion: values[0].includes(expected.diffusion),
+      textEncoder: values[1].includes(expected.textEncoder),
+      vae: values[2].includes(expected.vae)
+    };
+    return { expected, found, ready: Object.values(found).every(Boolean) };
+  } catch {
+    return { expected, found: { diffusion:false, textEncoder:false, vae:false }, ready:false };
+  }
+}
+
 async function status() {
-  const [ollama, comfy, machine] = await Promise.all([
+  const [ollamaProbe, comfyProbe, machine, models] = await Promise.all([
     probe(`${OLLAMA_URL}/api/tags`),
     probe(`${COMFY_URL}/system_stats`),
-    hardware()
+    hardware(),
+    ollamaModels()
   ]);
+  const wan = comfyProbe.available ? await wanModelStatus() : {
+    expected: {
+      diffusion: 'wan2.2_ti2v_5B_fp16.safetensors',
+      textEncoder: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+      vae: 'wan2.2_vae.safetensors'
+    },
+    found: { diffusion:false, textEncoder:false, vae:false },
+    ready:false
+  };
   return {
     ok: true,
     agent: 'max-ai-local',
-    version: '0.1.0',
+    version: '0.2.0',
     bind: HOST,
-    ollama: { ...ollama, url: OLLAMA_URL, preferredModel: DEFAULT_MODEL },
-    comfyui: { ...comfy, url: COMFY_URL },
+    ollama: { ...ollamaProbe, url: OLLAMA_URL, preferredModel: DEFAULT_MODEL, installedModels: models },
+    comfyui: { ...comfyProbe, url: COMFY_URL, wan22: wan },
     hardware: machine,
-    videoReady: false,
-    note: 'Diagnóstico inicial. A geração Wan 2.2 será habilitada após instalação e validação do workflow local.'
+    chatReady: models.includes(DEFAULT_MODEL),
+    videoReady: wan.ready,
+    note: 'Os motores e modelos são locais. A instalação e os downloads devem ser iniciados pelo cliente após conferir espaço e compatibilidade.'
   };
+}
+
+async function createWanWorkflow(body) {
+  const prompt = String(body.prompt || '').trim();
+  if (prompt.length < 5 || prompt.length > 3000) {
+    throw Object.assign(new Error('O prompt precisa ter entre 5 e 3000 caracteres.'), { status: 400 });
+  }
+  const workflow = JSON.parse(await readFile(WORKFLOW_PATH, 'utf8'));
+  workflow['6'].inputs.text = prompt;
+  workflow['7'].inputs.text = String(body.negativePrompt || workflow['7'].inputs.text).slice(0, 1500);
+  const width = Number(body.width || 832);
+  const height = Number(body.height || 480);
+  const frames = Number(body.frames || 49);
+  const steps = Number(body.steps || 20);
+  const fps = Number(body.fps || 24);
+  if (![512, 640, 832, 1024, 1280].includes(width) ||
+      ![384, 480, 512, 576, 640, 704].includes(height) ||
+      width % 16 !== 0 || height % 16 !== 0 ||
+      ![25, 49, 81].includes(frames) ||
+      ![12, 16, 20, 24].includes(steps) ||
+      ![12, 16, 24].includes(fps)) {
+    throw Object.assign(new Error('Configuração de vídeo não permitida. Use dimensões e duração predefinidas.'), { status: 400 });
+  }
+  workflow['55'].inputs.width = width;
+  workflow['55'].inputs.height = height;
+  workflow['55'].inputs.length = frames;
+  workflow['3'].inputs.steps = steps;
+  workflow['3'].inputs.seed = randomInt(1, 2 ** 31 - 1);
+  workflow['57'].inputs.fps = fps;
+  return workflow;
+}
+
+function outputVideo(history) {
+  const outputs = history?.outputs || {};
+  for (const nodeOutput of Object.values(outputs)) {
+    for (const key of ['videos', 'gifs']) {
+      const item = nodeOutput?.[key]?.find(file => file?.filename && file?.type === 'output');
+      if (item) return item;
+    }
+  }
+  return null;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -163,9 +258,13 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { token: bearerToken, expiresOnAgentRestart: true }, origin);
     }
 
-    const suppliedToken = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const suppliedToken = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
     if (!bearerToken || !safeEqual(suppliedToken, bearerToken)) {
       return json(res, 401, { error: 'PAIRING_REQUIRED' }, origin);
+    }
+
+    if (req.method === 'GET' && url.pathname === '/v1/status') {
+      return json(res, 200, await status(), origin);
     }
 
     if (req.method === 'POST' && url.pathname === '/v1/chat') {
@@ -177,25 +276,60 @@ const server = http.createServer(async (req, res) => {
       const response = await fetch(`${OLLAMA_URL}/api/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: DEFAULT_MODEL,
-          messages,
-          stream: false,
-          options: { temperature: 0.4 }
-        }),
+        body: JSON.stringify({ model: DEFAULT_MODEL, messages, stream: false, options: { temperature: 0.4 } }),
         signal: AbortSignal.timeout(10 * 60 * 1000)
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) return json(res, 502, { error: 'OLLAMA_ERROR', message: data.error || `Ollama HTTP ${response.status}` }, origin);
-      return json(res, 200, {
-        text: data.message?.content || '',
-        model: data.model || DEFAULT_MODEL,
-        provider: 'ollama-local'
-      }, origin);
+      return json(res, 200, { text: data.message?.content || '', model: data.model || DEFAULT_MODEL, provider: 'ollama-local' }, origin);
     }
 
-    if (req.method === 'GET' && url.pathname === '/v1/status') {
-      return json(res, 200, await status(), origin);
+    if (req.method === 'POST' && url.pathname === '/v1/video') {
+      const current = await wanModelStatus();
+      if (!current.ready) return json(res, 409, { error: 'WAN22_MODELS_NOT_READY', message: 'ComfyUI ou os três arquivos Wan 2.2 ainda não estão prontos.', modelStatus: current }, origin);
+      const body = await readBody(req, 16 * 1024);
+      const workflow = await createWanWorkflow(body);
+      const { response, data } = await requestJson(`${COMFY_URL}/prompt`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ prompt: workflow, client_id: 'max-ai-local' })
+      }, 15000);
+      if (!response.ok || !data.prompt_id) return json(res, 502, { error: 'COMFY_QUEUE_FAILED', details: data }, origin);
+      return json(res, 202, { promptId: data.prompt_id, state: 'queued', provider: 'wan22-local', message: 'Geração enviada ao ComfyUI local.' }, origin);
+    }
+
+    const videoMatch = url.pathname.match(/^\/v1\/video\/([a-f0-9-]{8,80})(\/file)?$/i);
+    if (req.method === 'GET' && videoMatch) {
+      const promptId = videoMatch[1];
+      const { response, data } = await requestJson(`${COMFY_URL}/history/${encodeURIComponent(promptId)}`, {}, 5000);
+      if (!response.ok) return json(res, 502, { error: 'COMFY_HISTORY_FAILED' }, origin);
+      const history = data[promptId];
+      if (!history) return json(res, 200, { promptId, state: 'processing' }, origin);
+      const statusText = history.status?.status_str || '';
+      if (statusText === 'error') return json(res, 200, { promptId, state: 'failed', details: history.status?.messages || [] }, origin);
+      const file = outputVideo(history);
+      if (!file) return json(res, 200, { promptId, state: 'processing' }, origin);
+      if (videoMatch[2] === '/file') {
+        const params = new URLSearchParams({
+          filename: file.filename,
+          subfolder: file.subfolder || '',
+          type: file.type || 'output'
+        });
+        const upstream = await fetch(`${COMFY_URL}/view?${params.toString()}`, { signal: AbortSignal.timeout(120000) });
+        if (!upstream.ok) return json(res, 502, { error: 'COMFY_VIDEO_DOWNLOAD_FAILED' }, origin);
+        res.writeHead(200, {
+          'content-type': upstream.headers.get('content-type') || 'video/mp4',
+          'cache-control': 'no-store',
+          'content-disposition': 'attachment; filename="max-ai-video.mp4"',
+          ...(origin ? { 'access-control-allow-origin': origin, 'vary': 'Origin' } : {})
+        });
+        return upstream.body.pipeTo(new WritableStream({
+          write(chunk) { res.write(Buffer.from(chunk)); },
+          close() { res.end(); },
+          abort() { res.destroy(); }
+        }));
+      }
+      return json(res, 200, { promptId, state: 'completed', video: { filename: file.filename, subfolder: file.subfolder || '', downloadPath: `/v1/video/${promptId}/file` } }, origin);
     }
 
     return json(res, 404, { error: 'NOT_FOUND' }, origin);

@@ -330,6 +330,7 @@ async function startWanModelInstall() {
           await pipeline(Readable.fromWeb(response.body), createWriteStream(temporary));
           const downloaded = await stat(temporary);
           if (downloaded.size < asset.bytes * 0.9) throw new Error(`O arquivo baixado ${asset.name} está incompleto.`);
+          await rm(target, { force: true });
           await rename(temporary, target);
           job.completedBytes += asset.bytes;
           job.status = `Concluído: ${asset.name}`;

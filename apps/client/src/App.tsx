@@ -496,6 +496,7 @@ export default function App() {
         body: JSON.stringify({ messages: [{ role: 'user', content: localChatPrompt.trim() }] })
       });
       const data = await response.json().catch(() => ({}));
+      if (response.status === 401) disconnectLocalAgent();
       if (!response.ok) throw new Error(data.message || data.error || `Falha no motor local: HTTP ${response.status}`);
       setLocalChatAnswer(data.text || 'O modelo não retornou texto.');
     } catch (e: any) { setLocalError(e.message); }

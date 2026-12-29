@@ -230,6 +230,7 @@ const server = http.createServer(async (req, res) => {
         'access-control-allow-origin': origin,
         'access-control-allow-headers': 'authorization, content-type',
         'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-private-network': 'true',
         'vary': 'Origin'
       } : {})
     });
@@ -324,7 +325,7 @@ const server = http.createServer(async (req, res) => {
           ...(origin ? { 'access-control-allow-origin': origin, 'vary': 'Origin' } : {})
         });
         return upstream.body.pipeTo(new WritableStream({
-          write(chunk) { res.write(Buffer.from(chunk)); },
+          write(chunk) { if (!res.write(Buffer.from(chunk))) return new Promise(resolve => res.once('drain', resolve)); },
           close() { res.end(); },
           abort() { res.destroy(); }
         }));

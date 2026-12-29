@@ -1,0 +1,433 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  Activity, AlertTriangle, BadgeCheck, Banknote, Ban, Check, CheckCircle2, Code2,
+  CreditCard, Download, Film, KeyRound, LayoutDashboard, LogOut, PlugZap, RefreshCw,
+  Save, Search, Shield, Users, X,
+} from 'lucide-react';
+import { auth, googleProvider } from './firebase';
+
+type Session = { uid: string; email: string; token?: string; demo?: boolean };
+type IntegrationItem = { id: string; name: string; category: string; configured: boolean; mode: string; requiredEnv: string[]; note: string };
+type AdminUser = { uid: string; email: string; role: 'owner' | 'client'; disabled: boolean; createdAt: number | null; subscription: { planId: string; status: string; expiresAt?: number | null; trialEndsAt?: number | null } };
+
+const BASE_URL = import.meta.env.BASE_URL || '/';
+const DEFAULT_API = import.meta.env.DEV
+  ? 'http://localhost:8080'
+  : (typeof window !== 'undefined' ? window.location.origin : 'https://configure-api-url.invalid');
+const API = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API).replace(/\/$/, '');
+const DEMO_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== 'false';
+
+async function request<T>(path: string, session: Session, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { 'content-type': 'application/json', ...(init.headers as Record<string, string> || {}) };
+  if (session.token) headers.authorization = `Bearer ${session.token}`;
+  if (session.demo) { headers['x-demo-user'] = session.uid; headers['x-demo-role'] = 'owner'; }
+  const response = await fetch(`${API}/api${path}`, { ...init, headers });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || `Erro HTTP ${response.status}`);
+  return body as T;
+}
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [data, setData] = useState<any>(null);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [userSearch, setUserSearch] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [name, setName] = useState('max IA');
+  const [tagline, setTagline] = useState('Sua inteligência artificial de criação');
+  const [primaryColor, setPrimaryColor] = useState('#06b6d4');
+  const [voiceLang, setVoiceLang] = useState('pt-BR');
+  const [personality, setPersonality] = useState('Analítica, criativa e em português brasileiro.');
+  const [view, setView] = useState<'overview' | 'users' | 'payments' | 'projects' | 'integrations' | 'settings'>('overview');
+  const [saving, setSaving] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  async function installApp() {
+    if (installPrompt) { await installPrompt.prompt(); setInstallPrompt(null); }
+    else setNotice('No Chrome: abra o menu do navegador e escolha “Instalar max IA Dono” ou “Adicionar à tela inicial”.');
+  }
+
+  useEffect(() => {
+    if (!auth) return;
+    return onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+      if (user) setSession({ uid: user.uid, email: user.email || '', token: await user.getIdToken() });
+      else setSession(null);
+    });
+  }, []);
+
+  async function login(e: FormEvent) {
+    e.preventDefault(); setAuthError('');
+    try {
+      if (!auth) throw new Error('Configure Firebase Authentication. Para testar as telas, use a demonstração local.');
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
+    } catch (e: any) { setAuthError(e.message); }
+  }
+  function demoLogin() { setSession({ uid: 'demo-owner', email: 'proprietario@demo.local', demo: true }); }
+
+  async function load() {
+    if (!session) return;
+    setError('');
+    try {
+      const [overview, userList] = await Promise.all([
+        request<any>('/owner/overview', session),
+        request<AdminUser[]>('/owner/users', session),
+      ]);
+      setData(overview);
+      setUsers(userList);
+      setName(overview.config.brand.name);
+      setTagline(overview.config.brand.tagline);
+      setPrimaryColor(overview.config.brand.primaryColor || '#06b6d4');
+      setVoiceLang(overview.config.brand.voiceLang || 'pt-BR');
+      setPersonality(overview.config.brand.personality || '');
+    } catch (e: any) { setError(e.message); }
+  }
+  useEffect(() => {
+    if (!session) return;
+    load();
+    const t = window.setInterval(load, 15000);
+    return () => window.clearInterval(t);
+  }, [session]);
+
+  async function verifyPayment(paymentId: string, approved: boolean) {
+    if (!session) return;
+    setSaving(true); setNotice(''); setError('');
+    try {
+      await request(`/owner/payments/${encodeURIComponent(paymentId)}/verify`, session, { method: 'POST', body: JSON.stringify({ approved }) });
+      setNotice(approved ? 'Pagamento aprovado e plano ativado.' : 'Pagamento recusado.');
+      await load();
+    } catch (e: any) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
+  async function updateUser(uid: string, payload: Record<string, any>, successMessage: string) {
+    if (!session) return;
+    setSaving(true); setNotice(''); setError('');
+    try {
+      await request(`/owner/users/${encodeURIComponent(uid)}`, session, { method: 'PATCH', body: JSON.stringify(payload) });
+      setNotice(successMessage);
+      await load();
+    } catch (e: any) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
+  async function downloadFile(urlPath: string, fallbackName: string) {
+    if (!session) return;
+    try {
+      const headers: Record<string, string> = {};
+      if (session.token) headers.authorization = `Bearer ${session.token}`;
+      if (session.demo) { headers['x-demo-user'] = session.uid; headers['x-demo-role'] = 'owner'; }
+      const response = await fetch(`${API}/api${urlPath}`, { headers });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || `Falha no download (HTTP ${response.status}).`);
+      }
+      const disposition = response.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename="([^"]+)"/);
+      const fileName = match?.[1] || fallbackName;
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    } catch (e: any) { setError(e.message); }
+  }
+
+  async function saveBrand(e: FormEvent) {
+    e.preventDefault(); if (!session) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      await request('/owner/brand', session, { method: 'PUT', body: JSON.stringify({ name, tagline, primaryColor, voiceLang, personality }) });
+      setNotice('Identidade da plataforma atualizada.');
+      await load();
+    } catch (e: any) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
+  async function logout() {
+    if (firebaseUser && auth) await signOut(auth);
+    setSession(null); setData(null); setUsers([]); setError(''); setNotice('');
+  }
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) => u.email.toLowerCase().includes(q) || u.uid.toLowerCase().includes(q) || u.role.includes(q));
+  }, [users, userSearch]);
+
+  if (!session) {
+    return (
+      <div className="login-shell">
+        <div className="login-card">
+          <div className="owner-logo"><img className="owner-brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt="Logo max IA" /></div>
+          <div className="eyebrow">ACESSO RESTRITO • ADMINISTRAÇÃO</div>
+          <h1>max IA <span>OWNER</span></h1>
+          <p>Entre com a conta autorizada do proprietário para administrar usuários, planos, pagamentos e integrações do sistema.</p>
+          <form onSubmit={login}>
+            <input type="email" required placeholder="E-mail do proprietário" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="password" required placeholder="Senha" value={password} onChange={(e) => setPassword(e.target.value)} />
+            {authError && <div className="error">{authError}</div>}
+            <button className="primary">Entrar no painel</button>
+          </form>
+          {auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
+          {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Abrir demonstração do proprietário</button>}
+          <small>O modo demo só funciona em desenvolvimento e não concede acesso em produção.</small>
+        </div>
+      </div>
+    );
+  }
+
+  const integrations: IntegrationItem[] = data?.integrations?.items || [];
+
+  return (
+    <div className="owner-shell">
+      <aside className="owner-sidebar">
+        <div className="owner-brand">
+          <div className="owner-logo small"><img className="owner-brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt="Logo max IA" /></div>
+          <div><b>max IA</b><small>CONTROL CENTER</small></div>
+        </div>
+        <div className="owner-label">GESTÃO</div>
+        <nav>
+          <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}><LayoutDashboard size={17} /> Visão geral</button>
+          <button className={view === 'users' ? 'active' : ''} onClick={() => setView('users')}><Users size={17} /> Usuários e planos</button>
+          <button className={view === 'payments' ? 'active' : ''} onClick={() => setView('payments')}><CreditCard size={17} /> Pagamentos</button>
+          <button className={view === 'projects' ? 'active' : ''} onClick={() => setView('projects')}><Film size={17} /> Projetos</button>
+          <button className={view === 'integrations' ? 'active' : ''} onClick={() => setView('integrations')}><PlugZap size={17} /> Integrações</button>
+          <button className={view === 'settings' ? 'active' : ''} onClick={() => setView('settings')}><KeyRound size={17} /> Configurações</button>
+        </nav>
+        <div className="owner-account">
+          <div className="owner-avatar">{session.email[0]?.toUpperCase() || 'O'}</div>
+          <div><b>{session.email}</b><small>PROPRIETÁRIO</small></div>
+          <button onClick={logout} title="Sair"><LogOut size={16} /></button>
+        </div>
+      </aside>
+
+      <main className="owner-main">
+        <header className="owner-top">
+          <div><span className="live-dot" /> PAINEL DE CONTROLE <span className="slash">/</span> {view.toUpperCase()}</div>
+          <div className="owner-top-actions">
+            <button className="refresh" onClick={installApp}>Instalar aplicativo</button>
+            <button className="refresh" onClick={load}><RefreshCw size={15} /> Atualizar</button>
+          </div>
+        </header>
+
+        <section className="owner-content">
+          <div className="owner-title">
+            <div>
+              <div className="eyebrow">MAX IA • OWNER SYSTEM</div>
+              <h2>
+                {view === 'overview' ? 'Visão geral' :
+                 view === 'users' ? 'Usuários, permissões e planos' :
+                 view === 'payments' ? 'Pagamentos e assinaturas' :
+                 view === 'projects' ? 'Projetos de vídeo e software' :
+                 view === 'integrations' ? 'Status das integrações' : 'Configurações da plataforma'}
+              </h2>
+              <p>Controle central da plataforma e das operações.</p>
+            </div>
+            <div className="owner-status"><Activity size={15} /> {data ? 'API conectada' : 'Conectando API'}</div>
+          </div>
+
+          {error && <div className="alert"><span>{error}</span><button onClick={() => setError('')}><X size={15} /></button></div>}
+          {notice && <div className="notice"><Check size={15} />{notice}<button onClick={() => setNotice('')}><X size={14} /></button></div>}
+          {!data && <div className="owner-panel loading">Carregando dados do painel... {error && <button onClick={load}>Tentar novamente</button>}</div>}
+
+          {data && view === 'overview' && (
+            <>
+              <div className="stat-grid">
+                <div className="stat-card"><div className="stat-icon cyan"><Users size={19} /></div><small>CONTAS CADASTRADAS</small><strong>{data.stats.users}</strong><span>{data.stats.activeProUsers || 0} Video Pro • {data.stats.suspendedUsers || 0} suspenso(s)</span></div>
+                <div className="stat-card"><div className="stat-icon violet"><Film size={19} /></div><small>PROJETOS DE VÍDEO</small><strong>{data.stats.projects}</strong><span>Projetos registrados</span></div>
+                <div className="stat-card"><div className="stat-icon violet"><Code2 size={19} /></div><small>PROJETOS DE SOFTWARE</small><strong>{data.stats.softwareProjects || 0}</strong><span>Sites, SaaS e aplicativos</span></div>
+                <div className="stat-card"><div className="stat-icon amber"><Banknote size={19} /></div><small>PAGAMENTOS PENDENTES</small><strong>{data.stats.pendingPayments}</strong><span>{data.stats.configuredIntegrations}/{data.stats.totalIntegrations} integrações ativas</span></div>
+              </div>
+              <div className="owner-panel">
+                <div className="panel-title"><div><b>ÚLTIMOS PAGAMENTOS</b><small>Confira os comprovantes enviados pelos clientes.</small></div><button onClick={() => setView('payments')}>Ver todos</button></div>
+                <PaymentsTable payments={data.payments.slice(0, 5)} verifyPayment={verifyPayment} saving={saving} />
+              </div>
+            </>
+          )}
+
+          {data && view === 'users' && (
+            <div className="owner-panel">
+              <div className="panel-title">
+                <div><b>GERENCIAMENTO DE CONTAS</b><small>Altere planos, permissões (cliente/dono) e suspenda ou reative usuários.</small></div>
+                <span className="count">{filteredUsers.length} usuário(s)</span>
+              </div>
+              <div className="owner-search">
+                <Search size={14} />
+                <input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Buscar por e-mail, UID ou papel..." />
+              </div>
+              {filteredUsers.length === 0 ? (
+                <div className="empty">Nenhum usuário encontrado.</div>
+              ) : (
+                <div className="users-list">
+                  {filteredUsers.map((u) => (
+                    <article className="user-row" key={u.uid}>
+                      <div className="user-info">
+                        <b>{u.email || u.uid}</b>
+                        <small>UID: {u.uid.slice(0, 20)} • Plano: <strong>{u.subscription?.planId || 'TRIAL'}</strong> ({u.subscription?.status || 'trial'})</small>
+                        <div className="user-badges">
+                          <span className={`state ${u.role === 'owner' ? 'proof_sent' : ''}`}>{u.role === 'owner' ? 'PROPRIETÁRIO' : 'CLIENTE'}</span>
+                          {u.disabled && <span className="state rejected">SUSPENSO</span>}
+                        </div>
+                      </div>
+                      <div className="user-actions">
+                        <button disabled={saving} className="action-chip pro" onClick={() => updateUser(u.uid, { planId: 'VIDEO_PRO', durationHours: 720 }, `Plano Video Pro (30 dias) ativado para ${u.email}.`)}>Ativar Pro 30d</button>
+                        <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { planId: 'TRIAL', durationHours: 5 }, `Novo teste grátis de 5h concedido para ${u.email}.`)}>Teste 5h</button>
+                        <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { role: u.role === 'owner' ? 'client' : 'owner' }, `Permissão atualizada para ${u.email}.`)}>
+                          <Shield size={13} /> {u.role === 'owner' ? 'Tornar cliente' : 'Tornar dono'}
+                        </button>
+                        <button disabled={saving} className={`action-chip ${u.disabled ? 'pro' : 'danger'}`} onClick={() => updateUser(u.uid, { disabled: !u.disabled }, u.disabled ? `Conta ${u.email} reativada.` : `Conta ${u.email} suspensa.`)}>
+                          <Ban size={13} /> {u.disabled ? 'Reativar' : 'Suspender'}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {data && view === 'payments' && (
+            <div className="owner-panel">
+              <div className="panel-title"><div><b>ANÁLISE DE PAGAMENTOS</b><small>Somente aprove após conferir o recebimento no banco.</small></div><span className="count">{data.payments.length} registros</span></div>
+              <PaymentsTable payments={data.payments} verifyPayment={verifyPayment} saving={saving} />
+            </div>
+          )}
+
+          {data && view === 'projects' && (
+            <div className="owner-panel">
+              <div className="panel-title"><div><b>FILA E HISTÓRICO DE VÍDEOS</b><small>Status dos projetos de todos os clientes.</small></div><span className="count">{data.projects.length} recentes</span></div>
+              {data.projects.length === 0 ? <div className="empty">Nenhum projeto registrado.</div> : (
+                <div className="project-list">
+                  {data.projects.map((p: any) => (
+                    <div className="project-row" key={p.projectId}>
+                      <div><b>{p.title}</b><small>{p.email} • {new Date(p.createdAt).toLocaleString('pt-BR')}</small></div>
+                      <span className={`state ${p.status}`}>{p.status}</span>
+                      <div className="project-row-end">
+                        <div className="mini-progress"><span style={{ width: `${p.progress || 0}%` }} /></div>
+                        {p.status === 'completed' && <button className="action-chip" onClick={() => downloadFile(`/video/projects/${encodeURIComponent(p.projectId)}/download`, `max-ia-${p.projectId}.mp4`)}><Download size={12} /> MP4</button>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="panel-title software-owner-title"><div><b>PROJETOS DE SOFTWARE</b><small>Sites, SaaS e aplicativos criados pelos clientes.</small></div><span className="count">{data.softwareProjects?.length || 0} recentes</span></div>
+              {!data.softwareProjects?.length ? <div className="empty">Nenhum projeto de software registrado.</div> : (
+                <div className="project-list">
+                  {data.softwareProjects.map((p: any) => (
+                    <div className="project-row" key={p.projectId}>
+                      <div><b>{p.title}</b><small>{p.email} • {String(p.projectType).toUpperCase()} • {p.fileCount || 0} arq. • {new Date(p.createdAt).toLocaleString('pt-BR')}</small></div>
+                      <span className="state completed">{p.generationMode === 'gemini' ? 'IA Gemini' : 'DEMO'}</span>
+                      <button className="action-chip pro" onClick={() => downloadFile(`/software/projects/${encodeURIComponent(p.projectId)}/export`, `max-ia-${p.projectId}.zip`)}><Download size={12} /> ZIP</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {data && view === 'integrations' && (
+            <div className="integrations-wrap">
+              <div className="owner-panel">
+                <div className="panel-title">
+                  <div><b>DIAGNÓSTICO DO BACKEND</b><small>Nenhum segredo é exposto aqui — apenas o estado de configuração.</small></div>
+                  <span className="count">{data.integrations?.environment?.nodeEnv}</span>
+                </div>
+                <div className="env-summary">
+                  <span><b>Banco:</b> {data.integrations?.environment?.storageMode}</span>
+                  <span><b>Worker embutido:</b> {data.integrations?.environment?.embeddedWorker ? 'Ativo' : 'Separado'}</span>
+                  <span><b>Modo demo auth:</b> {data.integrations?.environment?.demoAuthEnabled ? 'Ligado (somente dev)' : 'Desligado'}</span>
+                </div>
+              </div>
+              <div className="integration-grid">
+                {integrations.map((item) => (
+                  <article className={`owner-panel integration-card ${item.configured ? 'ok' : 'pending'}`} key={item.id}>
+                    <div className="integration-head">
+                      <div>
+                        <small>{item.category}</small>
+                        <h3>{item.name}</h3>
+                      </div>
+                      <span className={`state ${item.configured ? 'completed' : 'rejected'}`}>
+                        {item.configured ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />} {item.configured ? 'Conectado' : 'Pendente'}
+                      </span>
+                    </div>
+                    <p>{item.note}</p>
+                    <small className="integration-mode">Modo: <code>{item.mode}</code></small>
+                    {item.requiredEnv.length > 0 && (
+                      <div className="env-tags">
+                        {item.requiredEnv.map((key) => <code key={key}>{key}</code>)}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {data && view === 'settings' && (
+            <div className="settings-grid">
+              <form className="owner-panel settings-form" onSubmit={saveBrand}>
+                <div className="panel-title"><div><b>IDENTIDADE DA MARCA</b><small>Nome, slogan, cor e voz exibidos no aplicativo do cliente.</small></div></div>
+                <label>Nome da plataforma<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+                <label>Descrição curta<input value={tagline} onChange={(e) => setTagline(e.target.value)} /></label>
+                <label>Idioma de voz (SpeechRecognition / TTS)<input value={voiceLang} onChange={(e) => setVoiceLang(e.target.value)} placeholder="pt-BR" /></label>
+                <label>Cor principal (Hex)<input value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} placeholder="#06b6d4" /></label>
+                <label>Personalidade do assistente<input value={personality} onChange={(e) => setPersonality(e.target.value)} /></label>
+                <button className="primary" disabled={saving}><Save size={16} /> Salvar identidade</button>
+              </form>
+              <div className="owner-panel settings-info">
+                <div className="stat-icon violet"><KeyRound size={20} /></div>
+                <h3>Chaves e integrações</h3>
+                <p>As chaves de Gemini, Firebase, Pix e do provedor de vídeo ficam protegidas nas variáveis de ambiente/Secrets do backend (Replit Secrets ou cofre da nuvem).</p>
+                <p>Nunca salve chaves privadas no frontend ou no GitHub. Acesse a aba <b>Integrações</b> para conferir exatamente quais variáveis ainda faltam.</p>
+                <div className="secure-note"><BadgeCheck size={16} /> Segredos mantidos no backend</div>
+              </div>
+            </div>
+          )}
+
+          <footer className="owner-footer"><span>max IA OWNER • v1.1.0</span><span>Somente administrador autorizado</span></footer>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function PaymentsTable({ payments, verifyPayment, saving }: { payments: any[]; verifyPayment: (id: string, approved: boolean) => void; saving: boolean }) {
+  if (!payments.length) return <div className="empty">Nenhum pagamento encontrado.</div>;
+  return (
+    <div className="payments-list">
+      {payments.map((p: any) => (
+        <article className="payment-row" key={p.paymentId}>
+          <div className="payment-id">
+            <small>COBRANÇA #{p.paymentId.slice(0, 8)}</small>
+            <b>{p.email}</b>
+            <span>R$ {Number(p.amount).toFixed(2).replace('.', ',')} • {new Date(p.createdAt).toLocaleString('pt-BR')}</span>
+            {p.proofReference && <em>Comprovante: {p.proofReference}</em>}
+          </div>
+          <div className="payment-status">
+            <span className={`state ${p.status.toLowerCase()}`}>{p.status === 'APPROVED' ? 'Aprovado' : p.status === 'REJECTED' ? 'Recusado' : p.status === 'PROOF_SENT' ? 'Comprovante enviado' : 'Pendente'}</span>
+          </div>
+          {p.status !== 'APPROVED' && p.status !== 'REJECTED' && (
+            <div className="payment-actions">
+              <button disabled={saving || p.status !== 'PROOF_SENT'} className="approve" onClick={() => verifyPayment(p.paymentId, true)}><Check size={14} /> Aprovar</button>
+              <button disabled={saving} className="reject" onClick={() => verifyPayment(p.paymentId, false)}><X size={14} /> Recusar</button>
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  );
+}

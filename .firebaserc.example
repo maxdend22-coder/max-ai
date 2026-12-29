@@ -1,0 +1,11 @@
+{
+  "projects": { "default": "COLOQUE_SEU_FIREBASE_PROJECT_ID" },
+  "targets": {
+    "COLOQUE_SEU_FIREBASE_PROJECT_ID": {
+      "hosting": {
+        "maxia-cliente": ["SEU_SITE_CLIENTE"],
+        "maxia-proprietario": ["SEU_SITE_PROPRIETARIO"]
+      }
+    }
+  }
+}

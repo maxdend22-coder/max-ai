@@ -1,0 +1,291 @@
+import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { env } from '../config/env.js';
+import { firebaseAdminReady } from '../config/firebaseAdmin.js';
+import { getRecord, setRecord, storeMode } from '../store.js';
+import type { AuthUser, FeatureMode, PlanId } from '../types.js';
+
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
+
+export const publicPlans = {
+  TRIAL: {
+    id: 'TRIAL', name: 'Teste grátis', priceBRL: 0,
+    durationHours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds,
+    allowedModes: ['general', 'video', 'programming'] as FeatureMode[],
+  },
+  VIDEO_PRO: {
+    id: 'VIDEO_PRO', name: 'Video Pro', priceBRL: env.paidPriceBrl,
+    durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds,
+    allowedModes: ['general', 'video', 'programming', 'creative', 'master'] as FeatureMode[],
+  },
+  FREE_EXPIRED: {
+    id: 'FREE_EXPIRED', name: 'Plano expirado', priceBRL: 0,
+    durationHours: 0, videoMaxSeconds: 0, allowedModes: [] as FeatureMode[],
+  },
+};
+
+export async function ensureUserAccount(user: AuthUser) {
+  const existing = await getRecord('users', user.uid);
+  if (existing) return existing;
+  const now = Date.now();
+  const fresh = {
+    uid: user.uid,
+    email: user.email,
+    role: user.role,
+    disabled: false,
+    createdAt: now,
+    subscription: {
+      planId: 'TRIAL', status: 'trial', startedAt: now,
+      trialEndsAt: now + env.freeTrialHours * HOUR_MS,
+      expiresAt: null,
+      cycle: 0,
+    },
+  };
+  await setRecord('users', user.uid, fresh, false);
+  return { id: user.uid, ...fresh };
+}
+
+export async function getSubscription(user: AuthUser) {
+  const account = await ensureUserAccount(user);
+  let subscription = account.subscription || {};
+  const now = Date.now();
+
+  if (subscription.planId === 'VIDEO_PRO' && subscription.expiresAt && now >= subscription.expiresAt) {
+    const cycle = Number(subscription.cycle || 0) + 1;
+    subscription = {
+      planId: 'TRIAL', status: 'trial', startedAt: now,
+      trialEndsAt: now + env.freeTrialHours * HOUR_MS,
+      expiresAt: null, cycle,
+    };
+    await setRecord('users', user.uid, { subscription }, true);
+  } else if (subscription.planId === 'TRIAL' && subscription.trialEndsAt && now >= subscription.trialEndsAt) {
+    subscription = { ...subscription, planId: 'FREE_EXPIRED', status: 'expired', expiredAt: now };
+    await setRecord('users', user.uid, { subscription }, true);
+  }
+
+  const plan = publicPlans[subscription.planId as keyof typeof publicPlans] || publicPlans.FREE_EXPIRED;
+  return { account, subscription, plan };
+}
+
+export async function assertModeAccess(user: AuthUser, mode: FeatureMode) {
+  if (user.role === 'owner') return { plan: publicPlans.VIDEO_PRO, subscription: { planId: 'VIDEO_PRO', status: 'owner' } };
+  const state = await getSubscription(user);
+  if (state.subscription.status === 'expired' || state.plan.allowedModes.length === 0) {
+    const error = Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
+    throw error;
+  }
+  if (!state.plan.allowedModes.includes(mode)) {
+    const error = Object.assign(new Error(`O modo ${mode} não está disponível no seu plano atual.`), { status: 402, code: 'PLAN_UPGRADE_REQUIRED' });
+    throw error;
+  }
+  return state;
+}
+
+export async function activatePaidPlan(uid: string, paymentId: string) {
+  const now = Date.now();
+  const user = await getRecord('users', uid);
+  const oldSubscription = user?.subscription || {};
+  const subscription = {
+    planId: 'VIDEO_PRO', status: 'active', startedAt: now,
+    expiresAt: now + env.paidPlanDurationHours * HOUR_MS,
+    lastPaymentId: paymentId,
+    cycle: Number(oldSubscription.cycle || 0),
+  };
+  await setRecord('users', uid, { subscription }, true);
+}
+
+export async function adminUpdateUser(
+  uid: string,
+  updates: { role?: 'owner' | 'client'; disabled?: boolean; planId?: PlanId; durationHours?: number },
+  actorUid: string,
+) {
+  const existing = await getRecord('users', uid);
+  if (!existing) {
+    throw Object.assign(new Error('Usuário não encontrado.'), { status: 404, code: 'USER_NOT_FOUND' });
+  }
+  const now = Date.now();
+  const patch: Record<string, any> = { updatedAt: now, updatedBy: actorUid };
+
+  if (updates.role === 'owner' || updates.role === 'client') {
+    if (uid === actorUid && updates.role !== 'owner') {
+      throw Object.assign(new Error('Você não pode remover sua própria permissão de proprietário.'), { status: 400, code: 'CANNOT_DEMOTE_SELF' });
+    }
+    patch.role = updates.role;
+  }
+
+  if (typeof updates.disabled === 'boolean') {
+    if (uid === actorUid && updates.disabled) {
+      throw Object.assign(new Error('Você não pode suspender sua própria conta.'), { status: 400, code: 'CANNOT_SUSPEND_SELF' });
+    }
+    patch.disabled = updates.disabled;
+  }
+
+  if (updates.planId) {
+    const oldSub = existing.subscription || {};
+    if (updates.planId === 'VIDEO_PRO') {
+      const hours = Number.isFinite(updates.durationHours) && Number(updates.durationHours) > 0
+        ? Math.min(Number(updates.durationHours), 8760)
+        : env.paidPlanDurationHours;
+      patch.subscription = {
+        planId: 'VIDEO_PRO',
+        status: 'active',
+        startedAt: now,
+        expiresAt: now + hours * HOUR_MS,
+        lastPaymentId: oldSub.lastPaymentId || 'OWNER_MANUAL',
+        cycle: Number(oldSub.cycle || 0),
+      };
+    } else if (updates.planId === 'TRIAL') {
+      const hours = Number.isFinite(updates.durationHours) && Number(updates.durationHours) > 0
+        ? Math.min(Number(updates.durationHours), 168)
+        : env.freeTrialHours;
+      patch.subscription = {
+        planId: 'TRIAL',
+        status: 'trial',
+        startedAt: now,
+        trialEndsAt: now + hours * HOUR_MS,
+        expiresAt: null,
+        cycle: Number(oldSub.cycle || 0),
+      };
+    } else if (updates.planId === 'FREE_EXPIRED') {
+      patch.subscription = {
+        ...oldSub,
+        planId: 'FREE_EXPIRED',
+        status: 'expired',
+        expiredAt: now,
+      };
+    } else {
+      throw Object.assign(new Error('Plano inválido.'), { status: 400, code: 'INVALID_PLAN' });
+    }
+  }
+
+  await setRecord('users', uid, patch, true);
+  return { ...(await getRecord('users', uid)) };
+}
+
+export function checkFfmpegAvailable(): boolean {
+  try {
+    const result = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore', timeout: 3000 });
+    return result.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+export function getIntegrationsStatus() {
+  const ffmpegAvailable = checkFfmpegAvailable();
+  return {
+    environment: {
+      nodeEnv: env.nodeEnv,
+      serveStatic: env.serveStatic,
+      embeddedWorker: env.embeddedWorker,
+      demoAuthEnabled: env.devAuthEnabled,
+      demoMockAi: env.devMockAi,
+      storageMode: storeMode(),
+    },
+    items: [
+      {
+        id: 'firebase',
+        name: 'Firebase Authentication & Firestore',
+        category: 'Banco e Autenticação',
+        configured: firebaseAdminReady,
+        mode: firebaseAdminReady ? 'production' : 'local-fallback',
+        requiredEnv: ['FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY', 'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID'],
+        note: firebaseAdminReady
+          ? 'Conectado ao Firebase Admin e Cloud Firestore.'
+          : 'Usando armazenamento local JSON (server/.data/store.json). Configure Firebase para persistência em nuvem e login real.',
+      },
+      {
+        id: 'owner',
+        name: 'Permissão de Proprietário',
+        category: 'Segurança',
+        configured: env.ownerEmails.length > 0,
+        mode: env.ownerEmails.length > 0 ? 'allowlist-active' : 'missing',
+        requiredEnv: ['OWNER_EMAILS'],
+        note: env.ownerEmails.length > 0
+          ? `${env.ownerEmails.length} e-mail(s) de proprietário configurado(s).`
+          : 'Cadastre seu e-mail em OWNER_EMAILS para proteger o acesso administrativo em produção.',
+      },
+      {
+        id: 'gemini',
+        name: 'Google Gemini (Chat & Fábrica de Projetos)',
+        category: 'Inteligência Artificial',
+        configured: Boolean(env.geminiApiKey),
+        mode: env.geminiApiKey ? `models: ${env.geminiModel} / ${env.geminiSoftwareModel}` : (env.devMockAi ? 'demo-local' : 'missing'),
+        requiredEnv: ['GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_SOFTWARE_MODEL'],
+        note: env.geminiApiKey
+          ? `Chave presente no backend (chat: ${env.geminiModel}, software: ${env.geminiSoftwareModel}).`
+          : 'Adicione GEMINI_API_KEY nos segredos do backend para respostas e projetos gerados por IA real.',
+      },
+      {
+        id: 'video',
+        name: 'Provedor de Vídeo IA',
+        category: 'Geração Audiovisual',
+        configured: env.videoProviderMode === 'http' && Boolean(env.videoProviderUrl && env.videoProviderApiKey),
+        mode: env.videoProviderMode,
+        requiredEnv: ['VIDEO_PROVIDER_MODE', 'VIDEO_PROVIDER_URL', 'VIDEO_PROVIDER_API_KEY', 'VIDEO_STORAGE_DIR'],
+        note: env.videoProviderMode === 'http' && env.videoProviderUrl && env.videoProviderApiKey
+          ? 'Gateway HTTP de vídeo configurado.'
+          : env.videoProviderMode === 'mock'
+            ? 'Modo mock ativo (gera vídeo sintético com FFmpeg para teste). Conecte um gateway real conforme docs/VIDEO_PROVIDER.md.'
+            : 'Desativado: projetos ficam em aguardando provedor até configurar VIDEO_PROVIDER_MODE=http, URL e chave.',
+      },
+      {
+        id: 'ffmpeg',
+        name: 'FFmpeg (Montagem de MP4)',
+        category: 'Processamento de Mídia',
+        configured: ffmpegAvailable,
+        mode: ffmpegAvailable ? 'installed' : 'missing',
+        requiredEnv: [],
+        note: ffmpegAvailable
+          ? 'FFmpeg encontrado no servidor e pronto para concatenar clipes MP4.'
+          : 'FFmpeg não encontrado neste ambiente. No Replit/Docker ele já está incluído via replit.nix e Dockerfile.',
+      },
+      {
+        id: 'pix',
+        name: 'Pix Manual (Cobrança)',
+        category: 'Pagamentos',
+        configured: Boolean(env.pixKey && env.pixReceiverName),
+        mode: env.pixKey ? 'manual-approval' : 'missing',
+        requiredEnv: ['PIX_KEY', 'PIX_RECEIVER_NAME', 'PIX_BANK_NAME'],
+        note: env.pixKey
+          ? 'Chave Pix configurada para fluxo manual de comprovante e aprovação do proprietário. Para aprovação automática, conecte um PSP/webhook.'
+          : 'Configure PIX_KEY, PIX_RECEIVER_NAME e PIX_BANK_NAME para exibir os dados de pagamento aos clientes.',
+      },
+    ],
+  };
+}
+
+export async function getPublicConfig() {
+  const saved = await getRecord('appConfig', 'public');
+  return {
+    brand: {
+      name: saved?.brand?.name || 'max IA', tagline: saved?.brand?.tagline || 'Sua inteligência artificial de criação',
+      personality: saved?.brand?.personality || 'Analítica, criativa e em português brasileiro.',
+      primaryColor: saved?.brand?.primaryColor || '#06b6d4', voiceLang: saved?.brand?.voiceLang || 'pt-BR',
+    },
+    plans: publicPlans,
+    trial: { hours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds },
+    paid: { priceBRL: env.paidPriceBrl, durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds },
+    videoProviderMode: env.videoProviderMode,
+    aiConfigured: Boolean(env.geminiApiKey),
+  };
+}
+
+export async function createPayment(uid: string, email: string) {
+  const paymentId = randomUUID();
+  const payment = {
+    paymentId, uid, email, planId: 'VIDEO_PRO', amount: env.paidPriceBrl,
+    status: 'PENDING', createdAt: Date.now(), proofReference: '', approvedAt: null,
+  };
+  await setRecord('payments', paymentId, payment, false);
+  return {
+    paymentId, amount: payment.amount, status: payment.status,
+    pixKey: env.pixKey || null,
+    receiverName: env.pixReceiverName || null,
+    bankName: env.pixBankName || null,
+    instructions: env.pixKey
+      ? 'Faça o Pix para a chave indicada e envie o identificador do comprovante.'
+      : 'O proprietário ainda precisa configurar a chave Pix no ambiente do servidor.',
+  };
+}

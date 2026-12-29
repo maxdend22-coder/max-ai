@@ -1,0 +1,882 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { auth, googleProvider } from './firebase';
+import {
+  Bot, Brain, Check, Clock3, Code2, Copy, CreditCard, Download, Eye, Film, FileCode2,
+  Globe, Layers3, LogOut, MessageSquare, Mic, MicOff, Plus, Rocket, Save, Search,
+  Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, Wallet, X,
+} from 'lucide-react';
+
+type Session = { uid: string; email: string; token?: string; demo?: boolean };
+type Project = { projectId: string; title: string; style?: string; targetDurationSeconds: number; status: string; progress: number; videoUrl?: string; providerWarning?: string; errorMessage?: string; createdAt: number };
+type SoftwareFile = { path: string; content: string };
+type SoftwareProject = { projectId: string; title: string; projectType: 'website' | 'saas' | 'app'; summary: string; architecture: string[]; steps: Array<{ title: string; description: string }>; files?: SoftwareFile[]; fileCount?: number; runInstructions: string[]; deployInstructions: string[]; limitations: string[]; generationMode: string; createdAt: number };
+type ChatMessage = { role: 'user' | 'assistant'; content: string };
+type ChatSessionMeta = { id: string; title: string; messageCount: number; createdAt: number; updatedAt: number };
+type BrandConfig = { name: string; tagline: string; voiceLang: string; primaryColor: string };
+
+const BASE_URL = import.meta.env.BASE_URL || '/';
+const DEFAULT_API = import.meta.env.DEV
+  ? 'http://localhost:8080'
+  : (typeof window !== 'undefined' ? window.location.origin : 'https://configure-api-url.invalid');
+const API = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API).replace(/\/$/, '');
+const DEMO_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== 'false';
+
+async function request<T>(path: string, session: Session, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { 'content-type': 'application/json', ...(init.headers as Record<string, string> || {}) };
+  if (session.token) headers.authorization = `Bearer ${session.token}`;
+  if (session.demo) { headers['x-demo-user'] = session.uid; headers['x-demo-role'] = 'client'; }
+  const response = await fetch(`${API}/api${path}`, { ...init, headers });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || `Erro HTTP ${response.status}`);
+  return body as T;
+}
+
+function formatTime(seconds: number) {
+  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
+  return h ? `${h}h ${m}min` : m ? `${m}min ${s ? `${s}s` : ''}` : `${s}s`;
+}
+
+function buildPreviewHtml(files: SoftwareFile[]): string | null {
+  const htmlFile = files.find((f) => f.path.toLowerCase() === 'index.html' || f.path.toLowerCase().endsWith('/index.html'));
+  if (!htmlFile) return null;
+  let html = htmlFile.content;
+  // Inline local CSS and JS references when available so the sandboxed preview renders accurately.
+  for (const file of files) {
+    if (file.path.endsWith('.css')) {
+      const escapedPath = file.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const linkRegex = new RegExp(`<link[^>]+href=["'](?:\\./)?${escapedPath}["'][^>]*>`, 'gi');
+      html = html.replace(linkRegex, `<style>\n${file.content}\n</style>`);
+    }
+    if (file.path.endsWith('.js') && file.path !== 'service-worker.js') {
+      const escapedPath = file.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const scriptRegex = new RegExp(`<script[^>]+src=["'](?:\\./)?${escapedPath}["'][^>]*>\\s*</script>`, 'gi');
+      html = html.replace(scriptRegex, `<script>\n${file.content}\n</script>`);
+    }
+  }
+  return html;
+}
+
+export default function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [brand, setBrand] = useState<BrandConfig>({ name: 'max IA', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [register, setRegister] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [view, setView] = useState<'chat' | 'video' | 'software' | 'memory' | 'plans'>('chat');
+  const [billing, setBilling] = useState<any>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatSessions, setChatSessions] = useState<ChatSessionMeta[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string>('');
+  const [message, setMessage] = useState('');
+  const [listening, setListening] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [title, setTitle] = useState('');
+  const [prompt, setPrompt] = useState('');
+  const [videoStyle, setVideoStyle] = useState('cinematic');
+  const [durationMinutes, setDurationMinutes] = useState(1);
+  const [charge, setCharge] = useState<any>(null);
+  const [proof, setProof] = useState('');
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [useMemory, setUseMemory] = useState(false);
+  const [memories, setMemories] = useState<any[]>([]);
+  const [memoryDraft, setMemoryDraft] = useState('');
+  const [softwareProjects, setSoftwareProjects] = useState<SoftwareProject[]>([]);
+  const [softwareSearch, setSoftwareSearch] = useState('');
+  const [softwareType, setSoftwareType] = useState<'website' | 'saas' | 'app'>('website');
+  const [softwareTitle, setSoftwareTitle] = useState('');
+  const [softwareObjective, setSoftwareObjective] = useState('');
+  const [softwareAudience, setSoftwareAudience] = useState('');
+  const [softwareFeatures, setSoftwareFeatures] = useState('');
+  const [softwareStack, setSoftwareStack] = useState('HTML, CSS e JavaScript');
+  const [activeSoftware, setActiveSoftware] = useState<SoftwareProject | null>(null);
+  const [selectedSoftwareFile, setSelectedSoftwareFile] = useState('');
+  const [fileDraft, setFileDraft] = useState('');
+  const [softwareTab, setSoftwareTab] = useState<'code' | 'preview'>('code');
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    fetch(`${API}/api/public-config`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (cfg?.brand?.name) setBrand(cfg.brand);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!auth) return;
+    return onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+      if (user) setSession({ uid: user.uid, email: user.email || '', token: await user.getIdToken() });
+      else setSession(null);
+    });
+  }, []);
+
+  useEffect(() => {
+    const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  useEffect(() => {
+    const tick = window.setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => window.clearInterval(tick);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop?.();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  async function login(e: FormEvent) {
+    e.preventDefault(); setAuthError('');
+    try {
+      if (register && !accepted) throw new Error('Aceite a política de privacidade para criar sua conta.');
+      if (!auth) throw new Error('Firebase ainda não foi configurado. Use o botão de demonstração enquanto testa localmente.');
+      const result = register ? await createUserWithEmailAndPassword(auth, email, password) : await signInWithEmailAndPassword(auth, email, password);
+      setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
+    } catch (e: any) { setAuthError(e.message); }
+  }
+  function demoLogin() {
+    setSession({ uid: `demo-client-${Math.random().toString(36).slice(2, 8)}`, email: 'cliente@demo.local', demo: true });
+  }
+
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const [status, list, savedMemories, softwareList, chats] = await Promise.all([
+          request<any>('/billing/status', session),
+          request<Project[]>('/video/projects', session),
+          request<any[]>('/memory', session),
+          request<SoftwareProject[]>('/software/projects', session),
+          request<ChatSessionMeta[]>('/chat/sessions', session),
+        ]);
+        if (active) {
+          setBilling(status);
+          setProjects(list);
+          setMemories(savedMemories);
+          setSoftwareProjects(softwareList);
+          setChatSessions(chats);
+        }
+      } catch (e: any) { if (active) setError(e.message); }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 8000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session]);
+
+  function toggleVoiceInput() {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError('Seu navegador não suporta reconhecimento de voz nativo. Use Chrome ou Edge para comandos por voz.');
+      return;
+    }
+    if (listening) {
+      recognitionRef.current?.stop?.();
+      setListening(false);
+      return;
+    }
+    setError('');
+    const recognition = new SpeechRecognition();
+    recognition.lang = brand.voiceLang || 'pt-BR';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    const baseText = message.trim() ? `${message.trim()} ` : '';
+    recognition.onstart = () => setListening(true);
+    recognition.onresult = (event: any) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      setMessage(`${baseText}${transcript}`);
+    };
+    recognition.onerror = (event: any) => {
+      setListening(false);
+      if (event.error === 'not-allowed') setError('Permissão do microfone negada no navegador.');
+      else if (event.error !== 'aborted') setError(`Falha no comando por voz: ${event.error}`);
+    };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+  }
+
+  function speakText(text: string, index: number) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setError('Seu navegador não suporta leitura em voz alta.');
+      return;
+    }
+    if (speakingIndex === index) {
+      window.speechSynthesis.cancel();
+      setSpeakingIndex(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.replace(/\[Modo demonstração\]/g, '').slice(0, 3000));
+    utterance.lang = brand.voiceLang || 'pt-BR';
+    utterance.onend = () => setSpeakingIndex(null);
+    utterance.onerror = () => setSpeakingIndex(null);
+    setSpeakingIndex(index);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function openChatSession(id: string) {
+    if (!session) return;
+    setError('');
+    try {
+      const full = await request<{ id: string; messages: ChatMessage[] }>(`/chat/sessions/${encodeURIComponent(id)}`, session);
+      setActiveChatId(full.id);
+      setMessages(full.messages || []);
+    } catch (e: any) { setError(e.message); }
+  }
+
+  async function deleteChatSession(id: string) {
+    if (!session) return;
+    try {
+      await request(`/chat/sessions/${encodeURIComponent(id)}`, session, { method: 'DELETE' });
+      setChatSessions((old) => old.filter((s) => s.id !== id));
+      if (activeChatId === id) { setActiveChatId(''); setMessages([]); }
+    } catch (e: any) { setError(e.message); }
+  }
+
+  function startNewChat() {
+    setActiveChatId('');
+    setMessages([]);
+    setMessage('');
+    setError('');
+  }
+
+  async function sendMessage(e?: FormEvent) {
+    e?.preventDefault(); if (!session || !message.trim() || busy) return;
+    if (listening) { recognitionRef.current?.stop?.(); setListening(false); }
+    const current = message.trim(); const history = messages;
+    setMessages([...history, { role: 'user', content: current }]); setMessage(''); setBusy(true); setError('');
+    try {
+      const answer = await request<any>('/ai/chat', session, {
+        method: 'POST',
+        body: JSON.stringify({ message: current, history, useMemory, sessionId: activeChatId || undefined }),
+      });
+      setMessages((old) => [...old, { role: 'assistant', content: `${answer.text}${answer.demo ? '\n\n[Modo demonstração]' : ''}` }]);
+      if (answer.sessionId) {
+        setActiveChatId(answer.sessionId);
+        const updatedList = await request<ChatSessionMeta[]>('/chat/sessions', session).catch(() => null);
+        if (updatedList) setChatSessions(updatedList);
+      }
+    } catch (e: any) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function createProject(e: FormEvent) {
+    e.preventDefault(); if (!session) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const project = await request<Project>('/video/projects', session, {
+        method: 'POST',
+        body: JSON.stringify({ title, prompt, targetDurationSeconds: durationMinutes * 60, style: videoStyle }),
+      });
+      setProjects((old) => [project, ...old]); setTitle(''); setPrompt('');
+      setNotice('Projeto audiovisual criado com sucesso.');
+    } catch (e: any) { setError(e.message); if (e.message.toLowerCase().includes('teste') || e.message.toLowerCase().includes('plano')) setView('plans'); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteVideoProject(projectId: string) {
+    if (!session) return;
+    try {
+      await request(`/video/projects/${encodeURIComponent(projectId)}`, session, { method: 'DELETE' });
+      setProjects((old) => old.filter((p) => p.projectId !== projectId));
+    } catch (e: any) { setError(e.message); }
+  }
+
+  async function downloadProject(project: Project) {
+    if (!session) return;
+    try {
+      const headers: Record<string, string> = {};
+      if (session.token) headers.authorization = `Bearer ${session.token}`;
+      if (session.demo) { headers['x-demo-user'] = session.uid; headers['x-demo-role'] = 'client'; }
+      const response = await fetch(`${API}/api/video/projects/${encodeURIComponent(project.projectId)}/download`, { headers });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || `Falha no download (HTTP ${response.status}).`);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `max-ia-${project.projectId}.mp4`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (e: any) { setError(e.message); }
+  }
+
+  async function createSoftware(e: FormEvent) {
+    e.preventDefault(); if (!session || busy) return;
+    setBusy(true); setError(''); setNotice(''); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
+    try {
+      const project = await request<SoftwareProject>('/software/projects', session, {
+        method: 'POST',
+        body: JSON.stringify({ title: softwareTitle, projectType: softwareType, objective: softwareObjective, audience: softwareAudience, features: softwareFeatures, stack: softwareStack }),
+      });
+      setSoftwareProjects((old) => [project, ...old.filter((item) => item.projectId !== project.projectId)]);
+      setActiveSoftware(project);
+      const firstFile = project.files?.[0];
+      setSelectedSoftwareFile(firstFile?.path || '');
+      setFileDraft(firstFile?.content || '');
+      setSoftwareTab('code');
+      setNotice('Projeto de software gerado e pronto para edição e exportação em ZIP.');
+    } catch (e: any) { setError(e.message); if (e.message.toLowerCase().includes('teste') || e.message.toLowerCase().includes('plano')) setView('plans'); }
+    finally { setBusy(false); }
+  }
+
+  async function openSoftwareProject(project: SoftwareProject) {
+    if (!session) return;
+    setError('');
+    try {
+      const full = await request<SoftwareProject>(`/software/projects/${encodeURIComponent(project.projectId)}`, session);
+      setActiveSoftware(full);
+      const firstFile = full.files?.[0];
+      setSelectedSoftwareFile(firstFile?.path || '');
+      setFileDraft(firstFile?.content || '');
+      setSoftwareTab('code');
+    } catch (e: any) { setError(e.message); }
+  }
+
+  function selectSoftwareFile(file: SoftwareFile) {
+    setSelectedSoftwareFile(file.path);
+    setFileDraft(file.content);
+  }
+
+  async function saveSoftwareFile() {
+    if (!session || !activeSoftware || !selectedSoftwareFile) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await request<{ ok: boolean; files: SoftwareFile[] }>(
+        `/software/projects/${encodeURIComponent(activeSoftware.projectId)}/files`,
+        session,
+        { method: 'PUT', body: JSON.stringify({ path: selectedSoftwareFile, content: fileDraft }) },
+      );
+      setActiveSoftware({ ...activeSoftware, files: result.files });
+      setNotice(`Arquivo ${selectedSoftwareFile} salvo. O ZIP já incluirá suas alterações.`);
+    } catch (e: any) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteSoftwareProject(projectId: string) {
+    if (!session) return;
+    try {
+      await request(`/software/projects/${encodeURIComponent(projectId)}`, session, { method: 'DELETE' });
+      setSoftwareProjects((old) => old.filter((p) => p.projectId !== projectId));
+      if (activeSoftware?.projectId === projectId) { setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft(''); }
+    } catch (e: any) { setError(e.message); }
+  }
+
+  async function copyCurrentCode() {
+    try {
+      await navigator.clipboard.writeText(fileDraft);
+      setNotice(`Código de ${selectedSoftwareFile} copiado.`);
+    } catch {
+      setError('Não foi possível copiar automaticamente.');
+    }
+  }
+
+  async function downloadSoftware(project: SoftwareProject) {
+    if (!session) return;
+    try {
+      const headers: Record<string, string> = {};
+      if (session.token) headers.authorization = `Bearer ${session.token}`;
+      if (session.demo) { headers['x-demo-user'] = session.uid; headers['x-demo-role'] = 'client'; }
+      const response = await fetch(`${API}/api/software/projects/${encodeURIComponent(project.projectId)}/export`, { headers });
+      if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.message || `Falha ao exportar (HTTP ${response.status}).`); }
+      const disposition = response.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename="([^"]+)"/);
+      const fileName = match?.[1] || `max-ia-${project.projectId}.zip`;
+      const blob = await response.blob(); const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = fileName;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+    } catch (e: any) { setError(e.message); }
+  }
+
+  async function addMemory(e: FormEvent) {
+    e.preventDefault(); if (!session || !memoryDraft.trim()) return;
+    try { const saved = await request<any>('/memory', session, { method: 'POST', body: JSON.stringify({ content: memoryDraft }) }); setMemories((old) => [saved, ...old]); setMemoryDraft(''); }
+    catch (e: any) { setError(e.message); }
+  }
+  async function deleteMemory(id: string) {
+    if (!session) return;
+    try { await request(`/memory/${encodeURIComponent(id)}`, session, { method: 'DELETE' }); setMemories((old) => old.filter((item) => item.id !== id)); }
+    catch (e: any) { setError(e.message); }
+  }
+
+  async function startPayment() {
+    if (!session) return;
+    setError('');
+    try { setCharge(await request<any>('/billing/create-charge', session, { method: 'POST', body: JSON.stringify({ planId: 'VIDEO_PRO' }) })); }
+    catch (e: any) { setError(e.message); }
+  }
+  async function submitProof(e: FormEvent) {
+    e.preventDefault(); if (!session || !charge) return;
+    try {
+      await request('/billing/submit-proof', session, { method: 'POST', body: JSON.stringify({ paymentId: charge.paymentId, proofReference: proof }) });
+      setNotice('Comprovante enviado. Aguarde a análise do proprietário.');
+      setProof('');
+    } catch (e: any) { setError(e.message); }
+  }
+
+  async function logout() {
+    if (firebaseUser && auth) await signOut(auth);
+    setSession(null); setBilling(null); setProjects([]); setMessages([]); setChatSessions([]); setActiveChatId('');
+    setMemories([]); setCharge(null); setSoftwareProjects([]); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
+    setError(''); setNotice('');
+  }
+  async function installApp() {
+    if (installPrompt) { await installPrompt.prompt(); setInstallPrompt(null); }
+    else setNotice('No Chrome/Android: abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.');
+  }
+
+  const subscription = billing?.subscription;
+  const trialRemaining = useMemo(
+    () => (subscription?.planId === 'TRIAL' ? Math.max(0, Math.ceil((subscription.trialEndsAt - nowTick) / 60000)) : 0),
+    [subscription, nowTick],
+  );
+  const filteredSoftware = useMemo(() => {
+    const q = softwareSearch.trim().toLowerCase();
+    if (!q) return softwareProjects;
+    return softwareProjects.filter((p) => p.title.toLowerCase().includes(q) || p.projectType.toLowerCase().includes(q));
+  }, [softwareProjects, softwareSearch]);
+  const previewHtml = useMemo(() => (activeSoftware?.files ? buildPreviewHtml(activeSoftware.files) : null), [activeSoftware]);
+
+  if (!session) {
+    return (
+      <div className="auth-shell">
+        <div className="auth-card">
+          <div className="brand-mark"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
+          <div className="eyebrow">INTELIGÊNCIA ARTIFICIAL MULTIFUNCIONAL</div>
+          <h1>{brand.name}</h1>
+          <p className="muted">{brand.tagline}</p>
+          <form onSubmit={login} className="stack">
+            <input type="email" placeholder="Seu e-mail" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="password" placeholder="Senha (mínimo 6 caracteres)" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
+            {register && <label className="check"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> Li e aceito a política de privacidade e o tratamento de dados.</label>}
+            {authError && <p className="error">{authError}</p>}
+            <button className="primary" type="submit">{register ? 'Criar minha conta' : 'Entrar'}</button>
+          </form>
+          {auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
+          {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Entrar em modo de demonstração</button>}
+          <button className="link" onClick={() => setRegister(!register)}>{register ? 'Já tenho conta? Entrar' : 'Criar conta gratuita'}</button>
+          <p className="tiny muted">Sua central de criação: inteligência, voz, vídeos, sites, SaaS e aplicativos.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const planName = subscription?.planId === 'VIDEO_PRO' ? 'Video Pro' : subscription?.planId === 'TRIAL' ? 'Teste grátis' : 'Plano expirado';
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark small"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
+          <div><b>{brand.name}</b><small>ESPAÇO DO CLIENTE</small></div>
+        </div>
+        <nav>
+          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><MessageSquare size={17} /> Assistente IA</button>
+          <button className={view === 'video' ? 'active' : ''} onClick={() => setView('video')}><Film size={17} /> Criar vídeos</button>
+          <button className={view === 'software' ? 'active' : ''} onClick={() => setView('software')}><Code2 size={17} /> Fábrica de projetos</button>
+          <button className={view === 'memory' ? 'active' : ''} onClick={() => setView('memory')}><Brain size={17} /> Memória</button>
+          <button className={view === 'plans' ? 'active' : ''} onClick={() => setView('plans')}><CreditCard size={17} /> Planos e assinatura</button>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="user-mini">
+            <div className="avatar">{(session.email[0] || 'C').toUpperCase()}</div>
+            <div><b>{session.email}</b><small>{planName}</small></div>
+          </div>
+          <button className="nav-button" onClick={logout}><LogOut size={16} /> Sair</button>
+        </div>
+      </aside>
+
+      <main className="main">
+        <header className="topbar">
+          <div><span className="status-dot" /> SISTEMA ONLINE <span className="top-sep">/</span> AMBIENTE DO CLIENTE</div>
+          <div className="top-actions">
+            <button className="install-button" onClick={installApp}><UploadCloud size={15} /> Instalar app</button>
+            <span className="top-user">{session.email}</span>
+            <button className="mobile-logout" onClick={logout} title="Sair"><LogOut size={15} /></button>
+          </div>
+        </header>
+
+        <section className="content">
+          <div className="welcome-row">
+            <div>
+              <div className="eyebrow">CENTRAL DE CRIAÇÃO</div>
+              <h2>{view === 'chat' ? 'Assistente inteligente' : view === 'video' ? 'Estúdio de vídeos' : view === 'software' ? 'Fábrica de projetos' : view === 'memory' ? 'Memória autorizada' : 'Planos e assinatura'}</h2>
+              <p className="muted">
+                {view === 'chat' ? 'Converse por texto ou voz com a IA e mantenha seu histórico salvo.' : view === 'video' ? 'Transforme uma descrição em um projeto audiovisual real.' : view === 'software' ? 'Crie, edite, visualize e exporte em ZIP sites, SaaS e aplicativos PWA.' : view === 'memory' ? 'Guarde informações que a IA só usa quando você autorizar.' : 'Acompanhe seu acesso e escolha quando continuar.'}
+              </p>
+            </div>
+            <div className="plan-chip"><ShieldCheck size={15} /><span>{planName}</span></div>
+          </div>
+
+          {subscription && (
+            <div className="usage-strip">
+              <div>
+                <Clock3 size={17} />
+                <span>
+                  {subscription.planId === 'TRIAL'
+                    ? `Teste grátis: aproximadamente ${trialRemaining} min restantes`
+                    : subscription.planId === 'VIDEO_PRO'
+                      ? `Assinatura ativa até ${new Date(subscription.expiresAt).toLocaleString('pt-BR')}`
+                      : 'Período de acesso encerrado'}
+                </span>
+              </div>
+              <button onClick={() => setView('plans')}>{subscription.planId === 'VIDEO_PRO' ? 'Ver assinatura' : 'Ver planos'}</button>
+            </div>
+          )}
+
+          {error && <div className="alert"><span>{error}</span><button onClick={() => setError('')}><X size={16} /></button></div>}
+          {notice && <div className="notice-banner"><span>{notice}</span><button onClick={() => setNotice('')}><X size={16} /></button></div>}
+
+          {view === 'chat' && (
+            <div className="chat-layout">
+              <aside className="panel chat-history-panel">
+                <div className="chat-history-head">
+                  <b>CONVERSAS</b>
+                  <button type="button" className="new-chat-btn" onClick={startNewChat}><Plus size={14} /> Nova</button>
+                </div>
+                <div className="chat-history-list">
+                  {chatSessions.length === 0 ? (
+                    <p className="tiny muted" style={{ padding: '10px 4px' }}>Suas conversas aparecerão aqui.</p>
+                  ) : (
+                    chatSessions.map((s) => (
+                      <div key={s.id} className={`chat-session-item ${activeChatId === s.id ? 'active' : ''}`}>
+                        <button type="button" onClick={() => openChatSession(s.id)}>
+                          <b>{s.title}</b>
+                          <small>{s.messageCount} msg</small>
+                        </button>
+                        <button type="button" className="icon-danger" title="Excluir conversa" onClick={() => deleteChatSession(s.id)}>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </aside>
+
+              <div className="chat-panel panel">
+                <div className="panel-heading">
+                  <div className="icon-tile"><Bot size={20} /></div>
+                  <div><b>GERAL 1.0</b><small>Texto e voz ({brand.voiceLang || 'pt-BR'}) • Histórico persistente</small></div>
+                  <label className="memory-toggle"><input type="checkbox" checked={useMemory} onChange={(e) => setUseMemory(e.target.checked)} /> Usar memória</label>
+                  <span className="live-pill">ATIVO</span>
+                </div>
+                <div className="chat-messages">
+                  {messages.length === 0 && (
+                    <div className="empty-state">
+                      <div className="orb"><Sparkles size={28} /></div>
+                      <h3>O que vamos construir hoje?</h3>
+                      <p>Digite ou use o microfone para conversar, planejar vídeos ou estruturar projetos.</p>
+                      <div className="suggestions">
+                        <button onClick={() => setMessage('Ajude-me a planejar um vídeo profissional.')}>Planejar um vídeo</button>
+                        <button onClick={() => setMessage('Organize minhas ideias em um projeto passo a passo.')}>Organizar ideias</button>
+                        <button onClick={() => setView('software')}>Criar site ou app</button>
+                      </div>
+                    </div>
+                  )}
+                  {messages.map((m, i) => (
+                    <div key={i} className={`bubble ${m.role}`}>
+                      <div className="bubble-head">
+                        <small>{m.role === 'user' ? 'VOCÊ' : brand.name.toUpperCase()}</small>
+                        {m.role === 'assistant' && (
+                          <button type="button" className="speak-btn" onClick={() => speakText(m.content, i)} title={speakingIndex === i ? 'Parar leitura' : 'Ouvir resposta'}>
+                            {speakingIndex === i ? <Square size={12} /> : <Volume2 size={13} />}
+                          </button>
+                        )}
+                      </div>
+                      <p>{m.content}</p>
+                    </div>
+                  ))}
+                  {busy && <div className="typing">{brand.name} está pensando...</div>}
+                </div>
+                <form className="composer" onSubmit={sendMessage}>
+                  <button
+                    type="button"
+                    className={`round-action ${listening ? 'listening' : ''}`}
+                    title={listening ? 'Parar gravação' : 'Falar comando por voz'}
+                    onClick={toggleVoiceInput}
+                  >
+                    {listening ? <MicOff size={18} /> : <Mic size={18} />}
+                  </button>
+                  <input
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder={listening ? 'Ouvindo... fale agora em português' : `Escreva ou fale sua mensagem para ${brand.name}...`}
+                  />
+                  <button className="send-button" disabled={busy || !message.trim()}><Send size={17} /></button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {view === 'video' && (
+            <div className="video-layout">
+              <form className="panel create-panel" onSubmit={createProject}>
+                <div className="panel-heading">
+                  <div className="icon-tile"><Film size={20} /></div>
+                  <div><b>NOVO PROJETO</b><small>Defina a ideia, estilo e duração desejada.</small></div>
+                </div>
+                <label>Título do projeto<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Documentário sobre o oceano" /></label>
+                <label>Estilo visual
+                  <select value={videoStyle} onChange={(e) => setVideoStyle(e.target.value)}>
+                    <option value="cinematic">Cinematográfico</option>
+                    <option value="documentary">Documentário</option>
+                    <option value="animation">Animação / Motion</option>
+                    <option value="commercial">Comercial / Anúncio</option>
+                    <option value="minimal">Minimalista</option>
+                  </select>
+                </label>
+                <label>Descreva o vídeo<textarea required maxLength={12000} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Conte a história, o estilo visual, o público e os detalhes que deseja..." /></label>
+                <label>Duração do vídeo
+                  <div className="duration-control">
+                    <input type="number" min={1} max={Math.floor((billing?.plan?.videoMaxSeconds || 3600) / 60)} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} />
+                    <span>minutos • {formatTime((durationMinutes || 0) * 60)}</span>
+                  </div>
+                  <small className="muted">Seu plano permite até {formatTime(billing?.plan?.videoMaxSeconds || 3600)} por projeto.</small>
+                </label>
+                <button className="primary" disabled={busy}><Sparkles size={17} />{busy ? 'Enviando projeto...' : 'Criar projeto audiovisual'}</button>
+                <p className="tiny muted">A geração real usa o gateway configurado no backend (<code>VIDEO_PROVIDER_MODE=http</code>). Em modo <code>mock</code>, gera vídeo sintético com FFmpeg para teste.</p>
+              </form>
+
+              <div className="panel projects-panel">
+                <div className="panel-heading"><div><b>MEUS PROJETOS</b><small>Histórico e progresso</small></div><span className="count-pill">{projects.length}</span></div>
+                {projects.length === 0 ? (
+                  <div className="empty-small"><Film size={26} /><p>Seus projetos aparecerão aqui.</p></div>
+                ) : (
+                  projects.map((p) => (
+                    <article className="project-card" key={p.projectId}>
+                      <div className="project-line">
+                        <b>{p.title}</b>
+                        <div className="project-line-actions">
+                          <span className={`state ${p.status}`}>
+                            {p.status === 'completed' ? 'Concluído' : p.status === 'processing' ? 'Processando' : p.status === 'queued' ? 'Na fila' : p.status === 'failed' ? 'Falhou' : 'Aguardando provedor'}
+                          </span>
+                          <button type="button" className="icon-danger" title="Excluir projeto" onClick={() => deleteVideoProject(p.projectId)}>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="progress"><span style={{ width: `${p.progress || 0}%` }} /></div>
+                      <small>{formatTime(p.targetDurationSeconds)} • {p.style || 'cinematic'} • {p.progress || 0}%</small>
+                      {p.providerWarning && <p className="tiny warning">{p.providerWarning}</p>}
+                      {p.errorMessage && <p className="tiny error">{p.errorMessage}</p>}
+                      {p.status === 'completed' && <button className="download-video" type="button" onClick={() => downloadProject(p)}><Download size={14} /> Baixar vídeo final</button>}
+                    </article>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {view === 'software' && (
+            <div className="software-layout">
+              <form className="panel software-builder" onSubmit={createSoftware}>
+                <div className="panel-heading">
+                  <div className="icon-tile"><Code2 size={20} /></div>
+                  <div><b>FÁBRICA DE PROJETOS</b><small>Crie sites, SaaS e aplicativos web com arquivos editáveis e exportação ZIP.</small></div>
+                  <span className="live-pill">GUIADO</span>
+                </div>
+                <div className="software-type-grid">
+                  <button type="button" className={softwareType === 'website' ? 'selected' : ''} onClick={() => setSoftwareType('website')}><Globe size={20} /><b>Site</b><small>Institucional, landing page ou portfólio</small></button>
+                  <button type="button" className={softwareType === 'saas' ? 'selected' : ''} onClick={() => setSoftwareType('saas')}><Layers3 size={20} /><b>SaaS</b><small>Plataforma, painel e produto por assinatura</small></button>
+                  <button type="button" className={softwareType === 'app' ? 'selected' : ''} onClick={() => setSoftwareType('app')}><Smartphone size={20} /><b>Aplicativo</b><small>Aplicativo web instalável (PWA)</small></button>
+                </div>
+                <label>Nome do projeto<input required maxLength={90} value={softwareTitle} onChange={(e) => setSoftwareTitle(e.target.value)} placeholder="Ex.: Minha loja, sistema de agendamento..." /></label>
+                <label>O que esse projeto precisa fazer?<textarea required minLength={20} maxLength={5000} rows={4} value={softwareObjective} onChange={(e) => setSoftwareObjective(e.target.value)} placeholder="Explique o problema que resolve, como será usado e quais telas ou funções precisa ter..." /></label>
+                <label>Quem vai usar?<input maxLength={600} value={softwareAudience} onChange={(e) => setSoftwareAudience(e.target.value)} placeholder="Ex.: clientes, equipe interna, profissionais autônomos" /></label>
+                <label>Funcionalidades desejadas<textarea rows={3} maxLength={1800} value={softwareFeatures} onChange={(e) => setSoftwareFeatures(e.target.value)} placeholder="Uma por linha: cadastro, painel, busca, relatórios, agendamento..." /></label>
+                <label>Preferência de tecnologia
+                  <select value={softwareStack} onChange={(e) => setSoftwareStack(e.target.value)}>
+                    <option>HTML, CSS e JavaScript</option>
+                    <option>React e TypeScript</option>
+                    <option>Next.js e TypeScript</option>
+                    <option>Vue e TypeScript</option>
+                  </select>
+                </label>
+                <div className="software-guidance">
+                  <b><Rocket size={16} /> Fluxo da Fábrica</b>
+                  <ol>
+                    <li>Descreva o site, SaaS ou aplicativo desejado.</li>
+                    <li>Revise e edite os arquivos diretamente no navegador.</li>
+                    <li>Visualize a prévia ao vivo (quando houver <code>index.html</code>).</li>
+                    <li>Exporte o projeto completo em ZIP pronto para publicar.</li>
+                  </ol>
+                </div>
+                <button className="primary" disabled={busy || softwareTitle.trim().length < 2 || softwareObjective.trim().length < 20}><Sparkles size={17} />{busy ? 'Preparando seu projeto...' : 'Criar projeto de software'}</button>
+              </form>
+
+              <div className="panel software-results">
+                <div className="panel-heading"><div><b>MEUS PROJETOS DE SOFTWARE</b><small>Histórico, editor, prévia e exportação ZIP</small></div><span className="count-pill">{softwareProjects.length}</span></div>
+                {softwareProjects.length > 0 && (
+                  <>
+                    <div className="software-search">
+                      <Search size={14} />
+                      <input value={softwareSearch} onChange={(e) => setSoftwareSearch(e.target.value)} placeholder="Filtrar projetos por nome ou tipo..." />
+                    </div>
+                    <div className="software-history">
+                      {filteredSoftware.map((project) => (
+                        <div key={project.projectId} className={`software-history-row ${activeSoftware?.projectId === project.projectId ? 'active' : ''}`}>
+                          <button type="button" className="software-history-select" onClick={() => openSoftwareProject(project)}>
+                            <span>{project.projectType === 'website' ? <Globe size={15} /> : project.projectType === 'saas' ? <Layers3 size={15} /> : <Smartphone size={15} />}</span>
+                            <b>{project.title}</b>
+                            <small>{new Date(project.createdAt).toLocaleDateString('pt-BR')}</small>
+                          </button>
+                          <button type="button" className="icon-danger" title="Excluir projeto" onClick={() => deleteSoftwareProject(project.projectId)}>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {!activeSoftware ? (
+                  <div className="empty-small"><FileCode2 size={28} /><p>Depois de criar ou selecionar um projeto, os arquivos, prévia e ZIP aparecerão aqui.</p></div>
+                ) : (
+                  <div className="software-output">
+                    <div className="software-output-head">
+                      <div>
+                        <span className="eyebrow">PROJETO GERADO • {activeSoftware.projectType.toUpperCase()}</span>
+                        <h3>{activeSoftware.title}</h3>
+                        <p>{activeSoftware.summary}</p>
+                      </div>
+                      <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> Baixar ZIP</button>
+                    </div>
+                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial criada sem chamar o Gemini. Configure GEMINI_API_KEY no servidor para geração assistida por IA.</p>}
+
+                    <div className="software-tabs">
+                      <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> Arquivos & Editor</button>
+                      {previewHtml && <button type="button" className={softwareTab === 'preview' ? 'active' : ''} onClick={() => setSoftwareTab('preview')}><Eye size={14} /> Prévia ao vivo</button>}
+                    </div>
+
+                    {softwareTab === 'preview' && previewHtml ? (
+                      <div className="software-preview-wrap">
+                        <iframe title="Prévia do projeto" className="software-preview-frame" sandbox="allow-scripts" srcDoc={previewHtml} />
+                      </div>
+                    ) : (
+                      <div className="software-section" style={{ marginTop: 10, borderTop: 0, paddingTop: 0 }}>
+                        <div className="software-file-browser">
+                          <div className="software-file-list">
+                            {activeSoftware.files?.map((file) => (
+                              <button type="button" key={file.path} className={selectedSoftwareFile === file.path ? 'active' : ''} onClick={() => selectSoftwareFile(file)}>
+                                <FileCode2 size={14} />{file.path}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="software-editor-col">
+                            <div className="software-editor-bar">
+                              <span>{selectedSoftwareFile || 'Nenhum arquivo selecionado'}</span>
+                              <div>
+                                <button type="button" onClick={copyCurrentCode} disabled={!selectedSoftwareFile}><Copy size={13} /> Copiar</button>
+                                <button type="button" onClick={saveSoftwareFile} disabled={busy || !selectedSoftwareFile}><Save size={13} /> Salvar</button>
+                              </div>
+                            </div>
+                            <textarea
+                              className="software-code-editor"
+                              value={fileDraft}
+                              onChange={(e) => setFileDraft(e.target.value)}
+                              spellCheck={false}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="software-section"><b>Arquitetura</b><ul>{activeSoftware.architecture?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+                    <div className="software-section"><b>Passo a passo</b><ol className="software-steps">{activeSoftware.steps?.map((step, index) => <li key={index}><b>{index + 1}. {step.title}</b><span>{step.description}</span></li>)}</ol></div>
+                    <div className="software-section"><b>Como executar</b><ul>{activeSoftware.runInstructions?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+                    <div className="software-section"><b>Como publicar</b><ol>{activeSoftware.deployInstructions?.map((item, index) => <li key={index}>{item}</li>)}</ol></div>
+                    {activeSoftware.limitations?.length > 0 && <div className="software-notes"><b>Antes de colocar no ar</b><ul>{activeSoftware.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {view === 'memory' && (
+            <div className="panel memory-panel">
+              <div className="panel-heading"><div className="icon-tile"><Brain size={20} /></div><div><b>MEMÓRIA AUTORIZADA</b><small>Você controla o que fica salvo e quando a IA pode usar.</small></div></div>
+              <form onSubmit={addMemory} className="memory-form">
+                <textarea rows={3} value={memoryDraft} onChange={(e) => setMemoryDraft(e.target.value)} placeholder="Ex.: Prefiro respostas em tópicos e vídeos em formato horizontal." />
+                <button className="primary" disabled={!memoryDraft.trim()}><Check size={16} /> Salvar memória</button>
+              </form>
+              <div className="memory-list">
+                {memories.length === 0 ? <div className="empty-small">Nenhuma memória salva ainda.</div> : memories.map((item) => (
+                  <article className="memory-item" key={item.id}>
+                    <p>{item.content}</p>
+                    <button onClick={() => deleteMemory(item.id)} title="Excluir memória"><Trash2 size={15} /></button>
+                  </article>
+                ))}
+              </div>
+              <p className="tiny muted">A memória fica vinculada à sua conta. Marque “Usar memória” no chat para autorizar seu uso naquela solicitação.</p>
+            </div>
+          )}
+
+          {view === 'plans' && (
+            <div className="plans-layout">
+              <div className="panel plan-card">
+                <div className="eyebrow">PLANO ATUAL</div>
+                <h3>{planName}</h3>
+                <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? 'Acesso por 30 dias, com vídeos de até 24 horas por projeto.' : 'Escolha o plano Video Pro para continuar.'}</p>
+                <div className="plan-price">{subscription?.planId === 'VIDEO_PRO' ? 'R$ 100' : 'Grátis'}<small>{subscription?.planId === 'VIDEO_PRO' ? '/ 30 dias' : ''}</small></div>
+                <ul>
+                  <li><Check size={16} /> Chat com IA + comandos por voz</li>
+                  <li><Check size={16} /> Histórico persistente de conversas</li>
+                  <li><Check size={16} /> Criação audiovisual</li>
+                  <li><Check size={16} /> Fábrica de sites, SaaS e aplicativos com ZIP</li>
+                  <li><Check size={16} /> Até 1 hora por vídeo no teste</li>
+                  <li><Check size={16} /> Até 24 horas por vídeo no plano pago</li>
+                </ul>
+                {subscription?.planId !== 'VIDEO_PRO' && <button className="primary" onClick={startPayment}><Wallet size={16} /> Solicitar pagamento Pix — R$ 100</button>}
+                {charge && (
+                  <div className="charge-box">
+                    <b>Solicitação #{charge.paymentId?.slice(0, 8)}</b>
+                    <p>Valor: R$ {charge.amount}</p>
+                    {charge.pixKey ? <p>Chave Pix: <strong>{charge.pixKey}</strong></p> : <p className="warning">A chave Pix ainda precisa ser cadastrada pelo proprietário.</p>}
+                    <p>{charge.instructions}</p>
+                    <form onSubmit={submitProof}>
+                      <input required value={proof} onChange={(e) => setProof(e.target.value)} placeholder="ID da transação / comprovante" />
+                      <button className="secondary">Enviar comprovante</button>
+                    </form>
+                  </div>
+                )}
+              </div>
+              <div className="panel plan-info">
+                <div className="icon-tile"><CreditCard size={20} /></div>
+                <h3>Como funciona</h3>
+                <p>O teste começa no primeiro acesso e dura cinco horas. Após o teste, a conta precisa de uma assinatura ativa para criar novos conteúdos.</p>
+                <p>O pagamento Pix é revisado pelo proprietário. O plano só é ativado após a aprovação no painel administrativo.</p>
+                <p>Ao completar 720 horas, a assinatura expira e a conta retorna ao período gratuito de avaliação, conforme a regra atual do produto.</p>
+              </div>
+            </div>
+          )}
+
+          <footer className="footer"><span>{brand.name} • versão 1.1.0</span><span>Dados e pagamentos protegidos no backend</span></footer>
+        </section>
+      </main>
+    </div>
+  );
+}

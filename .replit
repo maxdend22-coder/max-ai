@@ -1,0 +1,21 @@
+run = "npm run start:replit"
+modules = ["nodejs-22"]
+hidden = [".config", ".git", "node_modules"]
+
+[env]
+PORT = "8080"
+SERVE_STATIC = "true"
+EMBEDDED_WORKER = "true"
+NODE_ENV = "production"
+
+[nix]
+channel = "stable-24_05"
+
+[deployment]
+build = ["npm", "run", "build:replit"]
+run = ["npm", "run", "start:replit"]
+deploymentTarget = "vm"
+
+[[ports]]
+localPort = 8080
+externalPort = 80

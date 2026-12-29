@@ -1,0 +1,43 @@
+name: Validar e montar max IA
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - name: Compilar aplicativos Cliente e Proprietário
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+        run: npm run build
+      - name: Empacotar aplicativo Cliente e Proprietário
+        run: |
+          mkdir -p release
+          cd apps/client && zip -r ../../release/max-ia-cliente-pwa-web.zip dist README-APP.txt
+          cd ../../apps/owner && zip -r ../../release/max-ia-proprietario-pwa-web.zip dist README-APP.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: max-ia-pwa-apps
+          path: release/*.zip
+          if-no-files-found: error
+      - name: Criar release no GitHub quando houver tag v*
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release/*.zip

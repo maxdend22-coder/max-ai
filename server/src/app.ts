@@ -1,0 +1,77 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { env } from './config/env.js';
+import { apiRouter } from './routes/index.js';
+import { checkFfmpegAvailable } from './services/subscription.js';
+import { storeMode } from './store.js';
+
+export const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false,
+}));
+
+app.use(cors({
+  origin(origin, callback) {
+    // Allow same-origin / server-to-server requests with no Origin header.
+    if (!origin) return callback(null, true);
+    const normalized = origin.replace(/\/$/, '');
+    if (env.allowedOrigins.includes(normalized)) return callback(null, true);
+    if (env.nodeEnv !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalized)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
+}));
+
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/health', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'max-ia-api',
+    version: '1.1.0',
+    storage: storeMode(),
+    videoProviderMode: env.videoProviderMode,
+    aiConfigured: Boolean(env.geminiApiKey),
+    ffmpegAvailable: checkFfmpegAvailable(),
+    time: new Date().toISOString(),
+  });
+});
+
+app.use('/api', apiRouter);
+
+const storage = resolve(process.cwd(), env.videoStorageDir);
+await mkdir(storage, { recursive: true });
+
+if (env.serveStatic) {
+  const ownerDist = resolve(process.cwd(), env.ownerDistDir);
+  const clientDist = resolve(process.cwd(), env.clientDistDir);
+
+  if (existsSync(ownerDist)) {
+    app.use('/owner', express.static(ownerDist));
+    app.get(/^\/owner(\/.*)?$/, (_req, res) => {
+      res.sendFile(join(ownerDist, 'index.html'));
+    });
+  }
+
+  if (existsSync(clientDist)) {
+    app.use(express.static(clientDist));
+    app.get(/^(?!\/api(\/|$)|\/owner(\/|$)|\/health$).*/, (_req, res) => {
+      res.sendFile(join(clientDist, 'index.html'));
+    });
+  }
+}
+
+app.use((error: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const status = Number(error.status) || 500;
+  res.status(status).json({ error: 'INTERNAL_ERROR', message: status < 500 ? error.message : 'Erro interno do servidor.' });
+});

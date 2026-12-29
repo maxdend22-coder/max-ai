@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { env } from '../src/config/env.js';
+import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess } from '../src/services/subscription.js';
+import { createVideoProject } from '../src/services/videoOrchestrator.js';
+import { getRecord, setRecord } from '../src/store.js';
+
+test('um ciclo comercial padrão equivale a 30 dias exatos', () => {
+  assert.equal(720 * HOUR_MS, 30 * 24 * HOUR_MS);
+  assert.equal(env.paidPlanDurationHours, 720);
+});
+
+test('teste grátis e duração de vídeo seguem a regra configurada', () => {
+  assert.equal(publicPlans.TRIAL.durationHours, 5);
+  assert.equal(publicPlans.TRIAL.videoMaxSeconds, 3600);
+  assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 86400);
+});
+
+test('cliente novo recebe período de teste e pode iniciar projeto curto', async () => {
+  const user = { uid: `test-client-${Date.now()}`, email: 'teste@local.invalid', role: 'client' as const };
+  const account = await ensureUserAccount(user);
+  assert.equal(account.subscription.planId, 'TRIAL');
+  const project = await createVideoProject(user, { title: 'Teste', prompt: 'Cena de teste', targetDurationSeconds: 10 });
+  assert.equal(project.uid, user.uid);
+  assert.equal(project.targetDurationSeconds, 10);
+  assert.ok(['waiting_provider', 'queued'].includes(project.status));
+});
+
+test('o teste grátis permite experimentar o construtor de software', async () => {
+  const user = { uid: `test-software-${Date.now()}`, email: 'software@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  const state = await assertModeAccess(user, 'programming');
+  assert.equal(state.plan.id, 'TRIAL');
+  assert.ok(state.plan.allowedModes.includes('programming'));
+});
+
+test('teste grátis não aceita projeto maior que uma hora', async () => {
+  const user = { uid: `test-limit-${Date.now()}`, email: 'limite@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  await assert.rejects(
+    () => createVideoProject(user, { title: 'Grande', prompt: 'Vídeo longo', targetDurationSeconds: 3601 }),
+    (error: any) => error.code === 'VIDEO_DURATION_LIMIT',
+  );
+});
+
+test('assinatura paga permite duração-alvo de até 24 horas', async () => {
+  const user = { uid: `test-paid-${Date.now()}`, email: 'pago@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  await setRecord('users', user.uid, { subscription: { planId: 'VIDEO_PRO', status: 'active', startedAt: Date.now(), expiresAt: Date.now() + 30 * HOUR_MS * 24 } }, true);
+  const state = await assertModeAccess(user, 'video');
+  assert.equal(state.plan.videoMaxSeconds, 86400);
+  const oldMode = env.videoProviderMode;
+  env.videoProviderMode = 'disabled';
+  try {
+    const oneDayProject = await createVideoProject(user, { title: 'Projeto 24h', prompt: 'Longa duração', targetDurationSeconds: 86400 });
+    assert.equal(oneDayProject.targetDurationSeconds, 86400);
+  } finally {
+    env.videoProviderMode = oldMode;
+  }
+  const stored = await getRecord('users', user.uid);
+  assert.equal(stored?.subscription.planId, 'VIDEO_PRO');
+});
+
+test('quando a assinatura paga completa 720 horas, volta ao teste grátis', async () => {
+  const user = { uid: `test-renew-${Date.now()}`, email: 'renova@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  await setRecord('users', user.uid, { subscription: { planId: 'VIDEO_PRO', status: 'active', startedAt: Date.now() - 30 * 24 * HOUR_MS, expiresAt: Date.now() - 1, cycle: 0 } }, true);
+  const state = await (await import('../src/services/subscription.js')).getSubscription(user);
+  assert.equal(state.subscription.planId, 'TRIAL');
+  assert.equal(state.subscription.cycle, 1);
+  assert.ok(state.subscription.trialEndsAt > Date.now());
+});
+
+test('quando o teste grátis acaba, o acesso aos modos pagos é bloqueado', async () => {
+  const user = { uid: `test-trial-expired-${Date.now()}`, email: 'expirado@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  await setRecord('users', user.uid, { subscription: { planId: 'TRIAL', status: 'trial', startedAt: Date.now() - 6 * HOUR_MS, trialEndsAt: Date.now() - 1 } }, true);
+  await assert.rejects(() => assertModeAccess(user, 'general'), (error: any) => error.code === 'SUBSCRIPTION_REQUIRED');
+});

@@ -77,3 +77,5 @@ app.use((error: any, _req: express.Request, res: express.Response, _next: expres
   const status = Number(error.status) || 500;
   res.status(status).json({ error: 'INTERNAL_ERROR', message: status < 500 ? error.message : 'Erro interno do servidor.' });
 });
+
+export default app;

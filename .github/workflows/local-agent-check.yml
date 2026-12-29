@@ -21,3 +21,21 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm run check:local-agent
       - run: npm run test:local-agent
+
+  windows-installer:
+    runs-on: windows-latest
+    needs: syntax
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run desktop:build:win --workspace @max-ia/local-agent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: max-ai-local-windows-installer
+          path: apps/local-agent/release/*.exe
+          if-no-files-found: error
+          retention-days: 14

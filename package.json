@@ -3,7 +3,12 @@
   "version": "1.1.0",
   "private": true,
   "description": "Plataforma max IA: aplicativo cliente, painel do proprietario e API/worker em nuvem.",
-  "workspaces": ["apps/client", "apps/owner", "server"],
+  "workspaces": [
+    "apps/client",
+    "apps/owner",
+    "server",
+    "apps/local-agent"
+  ],
   "scripts": {
     "dev": "concurrently -k -n API,WORKER,CLIENTE,DONO -c blue,yellow,cyan,magenta \"npm run dev --workspace @max-ia/server\" \"npm run worker --workspace @max-ia/server\" \"npm run dev --workspace @max-ia/client\" \"npm run dev --workspace @max-ia/owner\"",
     "dev:api": "npm run dev --workspace @max-ia/server",
@@ -15,7 +20,9 @@
     "start:replit": "SERVE_STATIC=true EMBEDDED_WORKER=true npm run start --workspace @max-ia/server",
     "test": "npm run test --workspace @max-ia/server",
     "start:api": "npm run start --workspace @max-ia/server",
-    "start:worker": "npm run start:worker --workspace @max-ia/server"
+    "start:worker": "npm run start:worker --workspace @max-ia/server",
+    "start:local-agent": "npm run start --workspace @max-ia/local-agent",
+    "check:local-agent": "npm run check --workspace @max-ia/local-agent"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

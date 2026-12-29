@@ -1,0 +1,22 @@
+name: Local AI agent checks
+
+on:
+  push:
+    branches:
+      - feature/local-ai-engines
+  pull_request:
+    paths:
+      - "apps/local-agent/**"
+      - "package.json"
+      - ".github/workflows/local-agent-check.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm run check:local-agent

@@ -55,10 +55,6 @@ async function writeLocal(database: LocalDatabase) {
   await rename(temporary, localFile);
 }
 
-function fromSupabase(row: SupabaseRow | undefined): Data | null {
-  return row ? { id: row.id, ...(row.data || {}) } : null;
-}
-
 export async function getRecord(collection: string, id: string): Promise<Data | null> {
   if (supabaseReady) {
     const query = `max_ai_records?select=record_id,data&collection=eq.${encodeURIComponent(collection)}&record_id=eq.${encodeURIComponent(id)}&limit=1`;

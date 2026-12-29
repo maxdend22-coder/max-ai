@@ -7,9 +7,47 @@
   "scripts": {
     "start": "node src/server.mjs",
     "check": "node --check src/server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "desktop:dev": "electron .",
+    "desktop:build:win": "electron-builder --win nsis --x64"
   },
   "engines": {
     "node": ">=20"
+  },
+  "main": "desktop/main.cjs",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.maxai.localagent",
+    "productName": "MAX AI Local",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "desktop/**/*",
+      "workflows/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

@@ -1,10 +1,35 @@
 import { firestore, firebaseAdminReady } from './config/firebaseAdmin.js';
+import { env } from './config/env.js';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 
 type Data = Record<string, any>;
 type LocalDatabase = Record<string, Record<string, Data>>;
+type SupabaseRow = { id: string; data: Data; created_at?: string; updated_at?: string };
 const localFile = resolve(process.cwd(), '.data/store.json');
+const supabaseReady = Boolean(env.supabaseUrl && env.supabaseServiceRoleKey);
+const supabaseBase = env.supabaseUrl.replace(/\/$/, '');
+
+async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!supabaseReady) throw new Error('Supabase não configurado no backend.');
+  const response = await fetch(`${supabaseBase}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: env.supabaseServiceRoleKey,
+      authorization: `Bearer ${env.supabaseServiceRoleKey}`,
+      'content-type': 'application/json',
+      ...(init.headers || {}),
+    },
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    // Do not echo database credentials or raw provider responses to clients/logs.
+    throw new Error(`Falha no armazenamento Supabase (HTTP ${response.status}): ${detail.slice(0, 500)}`);
+  }
+  if (response.status === 204) return undefined as T;
+  const raw = await response.text();
+  return (raw ? JSON.parse(raw) : undefined) as T;
+}
 
 // Serialize local file writes inside this process so concurrent requests do not race or lose updates.
 let writeQueue: Promise<unknown> = Promise.resolve();
@@ -31,7 +56,16 @@ async function writeLocal(database: LocalDatabase) {
   await rename(temporary, localFile);
 }
 
+function fromSupabase(row: SupabaseRow | undefined): Data | null {
+  return row ? { id: row.id, ...(row.data || {}) } : null;
+}
+
 export async function getRecord(collection: string, id: string): Promise<Data | null> {
+  if (supabaseReady) {
+    const query = `max_ai_records?select=record_id,data&collection=eq.${encodeURIComponent(collection)}&record_id=eq.${encodeURIComponent(id)}&limit=1`;
+    const rows = await supabaseRequest<Array<{ record_id: string; data: Data }>>(query);
+    return rows[0] ? { id: rows[0].record_id, ...(rows[0].data || {}) } : null;
+  }
   if (firestore) {
     const snap = await firestore.collection(collection).doc(id).get();
     return snap.exists ? ({ id: snap.id, ...(snap.data() as Data) }) : null;
@@ -41,6 +75,14 @@ export async function getRecord(collection: string, id: string): Promise<Data | 
 }
 
 export async function setRecord(collection: string, id: string, data: Data, merge = true): Promise<void> {
+  if (supabaseReady) {
+    await supabaseRequest('rpc/max_ai_upsert_record', {
+      method: 'POST',
+      body: JSON.stringify({ p_collection: collection, p_record_id: id, p_data: data, p_merge: merge }),
+      headers: { prefer: 'return=minimal' },
+    });
+    return;
+  }
   if (firestore) {
     await firestore.collection(collection).doc(id).set(data, { merge });
     return;
@@ -55,6 +97,13 @@ export async function setRecord(collection: string, id: string, data: Data, merg
 }
 
 export async function deleteRecord(collection: string, id: string): Promise<boolean> {
+  if (supabaseReady) {
+    const rows = await supabaseRequest<Array<{ record_id: string }>>(
+      `max_ai_records?select=record_id&collection=eq.${encodeURIComponent(collection)}&record_id=eq.${encodeURIComponent(id)}`,
+      { method: 'DELETE', headers: { prefer: 'return=representation' } },
+    );
+    return rows.length > 0;
+  }
   if (firestore) {
     const ref = firestore.collection(collection).doc(id);
     const snap = await ref.get();
@@ -72,6 +121,19 @@ export async function deleteRecord(collection: string, id: string): Promise<bool
 }
 
 export async function listRecords(collection: string): Promise<Data[]> {
+  if (supabaseReady) {
+    const all: Data[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const rows = await supabaseRequest<Array<{ record_id: string; data: Data }>>(
+        `max_ai_records?select=record_id,data&collection=eq.${encodeURIComponent(collection)}&order=record_id.asc&limit=${pageSize}`,
+        { headers: { range: `${offset}-${offset + pageSize - 1}`, 'range-unit': 'items' } },
+      );
+      all.push(...rows.map((row) => ({ id: row.record_id, ...(row.data || {}) })));
+      if (rows.length < pageSize) break;
+    }
+    return all;
+  }
   if (firestore) {
     const snap = await firestore.collection(collection).limit(500).get();
     return snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Data) }));
@@ -81,7 +143,7 @@ export async function listRecords(collection: string): Promise<Data[]> {
 }
 
 export async function listUserProjects(uid: string): Promise<Data[]> {
-  if (firestore) {
+  if (firestore && !supabaseReady) {
     const snap = await firestore.collection('videoProjects').where('uid', '==', uid).orderBy('createdAt', 'desc').limit(50).get();
     return snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Data) }));
   }
@@ -89,7 +151,7 @@ export async function listUserProjects(uid: string): Promise<Data[]> {
 }
 
 export async function listUserSoftwareProjects(uid: string): Promise<Data[]> {
-  if (firestore) {
+  if (firestore && !supabaseReady) {
     const snap = await firestore.collection('softwareProjects').where('uid', '==', uid).orderBy('createdAt', 'desc').limit(50).get();
     return snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Data) }));
   }
@@ -97,7 +159,7 @@ export async function listUserSoftwareProjects(uid: string): Promise<Data[]> {
 }
 
 export async function listUserChatSessions(uid: string): Promise<Data[]> {
-  if (firestore) {
+  if (firestore && !supabaseReady) {
     const snap = await firestore.collection('chatSessions').where('uid', '==', uid).orderBy('updatedAt', 'desc').limit(50).get();
     return snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Data) }));
   }
@@ -105,6 +167,14 @@ export async function listUserChatSessions(uid: string): Promise<Data[]> {
 }
 
 export async function claimNextVideoProject(): Promise<Data | null> {
+  if (supabaseReady) {
+    const claimed = await supabaseRequest<Data | null>('rpc/max_ai_claim_video_project', {
+      method: 'POST',
+      body: '{}',
+      headers: { prefer: 'return=representation' },
+    });
+    return claimed;
+  }
   if (firestore) {
     const query = firestore.collection('videoProjects').where('status', '==', 'queued').orderBy('createdAt', 'asc').limit(1);
     const snapshot = await query.get();
@@ -131,5 +201,6 @@ export async function claimNextVideoProject(): Promise<Data | null> {
 }
 
 export function storeMode() {
+  if (supabaseReady) return 'Supabase PostgreSQL (Brasil)';
   return firebaseAdminReady ? 'Cloud Firestore' : 'arquivo local server/.data/store.json (somente desenvolvimento)';
 }

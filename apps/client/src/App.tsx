@@ -111,6 +111,7 @@ export default function App() {
   const [localChatAnswer, setLocalChatAnswer] = useState('');
   const [localVideoPrompt, setLocalVideoPrompt] = useState('');
   const [localVideoJob, setLocalVideoJob] = useState<any>(null);
+  const [localPullJob, setLocalPullJob] = useState<any>(null);
 
 
   useEffect(() => {
@@ -499,6 +500,40 @@ export default function App() {
       if (response.status === 401) disconnectLocalAgent();
       if (!response.ok) throw new Error(data.message || data.error || `Falha no motor local: HTTP ${response.status}`);
       setLocalChatAnswer(data.text || 'O modelo não retornou texto.');
+    } catch (e: any) { setLocalError(e.message); }
+    finally { setLocalBusy(false); }
+  }
+
+
+  async function downloadLocalQwen() {
+    if (!localToken) return;
+    setLocalBusy(true); setLocalError('');
+    try {
+      const response = await fetch('http://127.0.0.1:4317/v1/models/pull', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
+        body: JSON.stringify({ model: 'qwen2.5-coder:7b' })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível iniciar o download do Qwen.');
+      if (data.state === 'completed') {
+        setLocalPullJob(data);
+      } else {
+        setLocalPullJob({ ...data, state: 'downloading', status: 'Iniciando download', completed: 0, total: 0 });
+        for (let attempt = 0; attempt < 1200; attempt += 1) {
+          await new Promise(resolve => window.setTimeout(resolve, 3000));
+          const check = await fetch(`http://127.0.0.1:4317/v1/models/pull/${encodeURIComponent(data.jobId)}`, {
+            headers: { authorization: `Bearer ${localToken}` }
+          });
+          const progress = await check.json().catch(() => ({}));
+          if (!check.ok) throw new Error(progress.message || progress.error || 'Falha ao consultar download.');
+          setLocalPullJob(progress);
+          if (progress.state === 'completed') break;
+          if (progress.state === 'failed') throw new Error(progress.status || 'Falha no download do Qwen.');
+        }
+      }
+      const statusResponse = await fetch('http://127.0.0.1:4317/health');
+      if (statusResponse.ok) setLocalStatus(await statusResponse.json());
     } catch (e: any) { setLocalError(e.message); }
     finally { setLocalBusy(false); }
   }
@@ -979,6 +1014,8 @@ export default function App() {
                   <b>Qwen · Ollama</b>
                   <p className="muted">{localStatus?.chatReady ? 'Modelo Qwen pronto para uso local.' : 'Instale o Ollama e baixe qwen2.5-coder:7b neste computador.'}</p>
                   <small>{localStatus?.ollama?.installedModels?.join(', ') || 'Nenhum modelo detectado'}</small>
+                  {localToken && !localStatus?.chatReady && <button type="button" className="secondary" disabled={localBusy} onClick={downloadLocalQwen}>Baixar Qwen 7B (aprox. 4–5 GB)</button>}
+                  {localPullJob && <small>{localPullJob.status || localPullJob.state}{localPullJob.total ? ` · ${Math.round((localPullJob.completed / localPullJob.total) * 100)}%` : ''}</small>}
                 </article>
                 <article className="memory-item">
                   <b>Wan 2.2 TI2V-5B · ComfyUI</b>

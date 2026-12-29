@@ -11,7 +11,8 @@ Este pacote é o agente complementar que permitirá à interface MAX AI conversa
 - Endpoint de chat local encaminhando mensagens ao Ollama.
 - Endpoint de geração texto-para-vídeo que envia um workflow Wan 2.2 TI2V-5B ao ComfyUI.
 - Consulta de estado e download do vídeo gerado através do agente local.
-- Ainda não inclui instalador Windows, instalação automática dos runtimes/modelos, pareamento pela PWA ou testes reais em GPUs de clientes.
+- Inclui um painel desktop inicial em Electron para Windows, com código de pareamento e diagnóstico; o instalador NSIS será produzido pelo pipeline de CI.
+- Ainda não instala automaticamente os runtimes/modelos, não está integrado à PWA e não foi validado com geração real em GPUs de clientes.
 
 ## Motores locais
 
@@ -41,7 +42,24 @@ Os arquivos somam aproximadamente 17 GB. Baixe somente depois de conferir espaç
 
 O perfil inicial de geração é 832×480, 49 frames, 24 fps. É um perfil de teste mais leve do que o template original 1280×704/121 frames. A documentação ComfyUI informa que o modelo 5B pode caber em 8 GB de VRAM com offloading nativo; isso não garante velocidade ou compatibilidade em todas as GPUs.
 
-## Executar para desenvolvimento
+## Aplicativo desktop Windows
+
+O painel desktop usa Electron 45 e pode ser executado em desenvolvimento com Node.js 22 ou superior:
+
+```powershell
+npm install
+npm run desktop:dev --workspace @max-ia/local-agent
+```
+
+Para gerar o instalador Windows NSIS x64:
+
+```powershell
+npm run desktop:build:win --workspace @max-ia/local-agent
+```
+
+O instalador é gerado em `apps/local-agent/release/`. A compilação é automatizada no GitHub Actions. O painel mostra o código de pareamento, estado dos motores e hardware detectado.
+
+## Executar o agente sem painel
 
 Requer Node.js 20 ou superior. Com Ollama e/ou ComfyUI já iniciados:
 

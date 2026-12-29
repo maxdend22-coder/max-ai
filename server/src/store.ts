@@ -6,7 +6,7 @@ import { resolve, dirname } from 'node:path';
 type Data = Record<string, any>;
 type LocalDatabase = Record<string, Record<string, Data>>;
 const localFile = resolve(process.cwd(), '.data/store.json');
-const supabaseReady = Boolean(env.supabaseUrl && env.supabaseServiceRoleKey);
+const supabaseReady = Boolean(env.supabaseUrl && env.supabaseSecretKey);
 const supabaseBase = env.supabaseUrl.replace(/\/$/, '');
 
 async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -14,8 +14,8 @@ async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise
   const response = await fetch(`${supabaseBase}/rest/v1/${path}`, {
     ...init,
     headers: {
-      apikey: env.supabaseServiceRoleKey,
-      authorization: `Bearer ${env.supabaseServiceRoleKey}`,
+      apikey: env.supabaseSecretKey,
+      authorization: `Bearer ${env.supabaseSecretKey}`,
       'content-type': 'application/json',
       ...(init.headers || {}),
     },

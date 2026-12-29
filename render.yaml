@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: max-ai
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install && npm run build:replit
+    startCommand: npm run start:replit
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_STATIC
+        value: "true"
+      - key: EMBEDDED_WORKER
+        value: "true"
+      - key: DEV_AUTH_ENABLED
+        value: "false"
+      - key: DEV_MOCK_AI
+        value: "false"
+      - key: VIDEO_PROVIDER_MODE
+        value: disabled
+      - key: OWNER_EMAILS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: VITE_FIREBASE_API_KEY
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
+        sync: false
+      - key: PIX_KEY
+        sync: false
+      - key: PIX_RECEIVER_NAME
+        sync: false
+      - key: PIX_BANK_NAME
+        sync: false

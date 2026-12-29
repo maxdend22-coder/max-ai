@@ -2,7 +2,10 @@ import http from 'node:http';
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdir, rename, rm, stat, statfs, access } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -24,6 +27,7 @@ let bearerToken = '';
 let failedPairAttempts = 0;
 let pairBlockedUntil = 0;
 const modelPullJobs = new Map();
+const wanInstallJobs = new Map();
 
 function json(res, status, data, origin) {
   res.writeHead(status, {
@@ -167,7 +171,7 @@ async function status() {
     version: '0.2.0',
     bind: HOST,
     ollama: { ...ollamaProbe, url: OLLAMA_URL, preferredModel: DEFAULT_MODEL, installedModels: models },
-    comfyui: { ...comfyProbe, url: COMFY_URL, wan22: wan },
+    comfyui: { ...comfyProbe, url: COMFY_URL, directoryConfigured: Boolean(process.env.COMFYUI_DIR), wan22: wan },
     hardware: machine,
     chatReady: models.includes(DEFAULT_MODEL),
     videoReady: wan.ready,
@@ -249,6 +253,104 @@ async function createWanWorkflow(body) {
   workflow['3'].inputs.seed = randomInt(1, 2 ** 31 - 1);
   workflow['57'].inputs.fps = fps;
   return workflow;
+}
+
+
+const WAN_ASSETS = [
+  {
+    key: 'diffusion',
+    name: 'wan2.2_ti2v_5B_fp16.safetensors',
+    directory: 'diffusion_models',
+    bytes: 9310000000,
+    url: 'https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors'
+  },
+  {
+    key: 'textEncoder',
+    name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+    directory: 'text_encoders',
+    bytes: 6270000000,
+    url: 'https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors'
+  },
+  {
+    key: 'vae',
+    name: 'wan2.2_vae.safetensors',
+    directory: 'vae',
+    bytes: 1310000000,
+    url: 'https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors'
+  }
+];
+
+async function startWanModelInstall() {
+  const configured = process.env.COMFYUI_DIR;
+  if (!configured) throw Object.assign(new Error('Selecione primeiro a pasta principal do ComfyUI no aplicativo MAX AI Local.'), { status: 409 });
+  const root = path.resolve(configured);
+  try { await access(path.join(root, 'main.py')); }
+  catch { throw Object.assign(new Error('A pasta selecionada não parece ser a pasta principal do ComfyUI (main.py não encontrado).'), { status: 400 }); }
+  let freeBytes;
+  try {
+    const disk = await statfs(root);
+    freeBytes = Number(disk.bavail) * Number(disk.bsize);
+  } catch {
+    throw Object.assign(new Error('Não foi possível verificar o espaço livre no disco. Verifique manualmente e tente novamente.'), { status: 409 });
+  }
+  const requiredFreeBytes = 20 * 1024 ** 3;
+  if (freeBytes < requiredFreeBytes) {
+    throw Object.assign(new Error('São necessários pelo menos 20 GiB livres para baixar os modelos Wan 2.2 com segurança.'), { status: 409 });
+  }
+  const jobId = randomUUID();
+  const job = {
+    jobId, state: 'downloading', status: 'Preparando os diretórios do Wan 2.2.',
+    completedBytes: 0, totalBytes: WAN_ASSETS.reduce((sum, asset) => sum + asset.bytes, 0),
+    currentFile: '', updatedAt: Date.now()
+  };
+  wanInstallJobs.set(jobId, job);
+  (async () => {
+    try {
+      for (const asset of WAN_ASSETS) {
+        job.currentFile = asset.name;
+        job.status = `Verificando ${asset.name}`;
+        job.updatedAt = Date.now();
+        const directory = path.join(root, 'models', asset.directory);
+        await mkdir(directory, { recursive: true });
+        const target = path.join(directory, asset.name);
+        try {
+          const existing = await stat(target);
+          if (existing.size >= asset.bytes * 0.98) {
+            job.completedBytes += asset.bytes;
+            continue;
+          }
+        } catch {}
+        const temporary = `${target}.partial-${jobId}`;
+        try {
+          job.status = `Baixando ${asset.name}`;
+          const response = await fetch(asset.url, { redirect: 'follow', signal: AbortSignal.timeout(2 * 60 * 60 * 1000) });
+          if (!response.ok || !response.body) throw new Error(`Download de ${asset.name} falhou (HTTP ${response.status}).`);
+          const announcedLength = Number(response.headers.get('content-length') || 0);
+          if (announcedLength && announcedLength < asset.bytes * 0.9) throw new Error(`O arquivo remoto de ${asset.name} parece incompleto.`);
+          await pipeline(Readable.fromWeb(response.body), createWriteStream(temporary));
+          const downloaded = await stat(temporary);
+          if (downloaded.size < asset.bytes * 0.9) throw new Error(`O arquivo baixado ${asset.name} está incompleto.`);
+          await rename(temporary, target);
+          job.completedBytes += asset.bytes;
+          job.status = `Concluído: ${asset.name}`;
+          job.updatedAt = Date.now();
+        } catch (error) {
+          await rm(temporary, { force: true }).catch(() => undefined);
+          throw error;
+        }
+      }
+      job.state = 'completed';
+      job.status = 'Os três arquivos Wan 2.2 foram instalados. Reinicie o ComfyUI para reconhecê-los.';
+      job.currentFile = '';
+    } catch (error) {
+      job.state = 'failed';
+      job.status = error.message || 'Falha ao instalar os modelos Wan 2.2.';
+    }
+    job.updatedAt = Date.now();
+    wanInstallJobs.set(jobId, job);
+  })();
+  while (wanInstallJobs.size > 10) wanInstallJobs.delete(wanInstallJobs.keys().next().value);
+  return job;
 }
 
 function outputVideo(history) {
@@ -349,6 +451,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pullMatch) {
       const job = modelPullJobs.get(pullMatch[1]);
       if (!job) return json(res, 404, { error: 'PULL_JOB_NOT_FOUND' }, origin);
+      return json(res, 200, job, origin);
+    }
+
+
+    if (req.method === 'POST' && url.pathname === '/v1/video/models/install') {
+      const job = await startWanModelInstall();
+      return json(res, 202, { jobId: job.jobId, state: job.state, totalBytes: job.totalBytes }, origin);
+    }
+
+    const wanInstallMatch = url.pathname.match(/^\\/v1\\/video\\/models\\/install\\/([a-f0-9-]{36})$/i);
+    if (req.method === 'GET' && wanInstallMatch) {
+      const job = wanInstallJobs.get(wanInstallMatch[1]);
+      if (!job) return json(res, 404, { error: 'WAN_INSTALL_JOB_NOT_FOUND' }, origin);
       return json(res, 200, job, origin);
     }
 

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
@@ -23,6 +23,7 @@ const pairCode = process.env.MAX_AI_PAIR_CODE || String(randomInt(100000, 999999
 let bearerToken = '';
 let failedPairAttempts = 0;
 let pairBlockedUntil = 0;
+const modelPullJobs = new Map();
 
 function json(res, status, data, origin) {
   res.writeHead(status, {
@@ -174,6 +175,52 @@ async function status() {
   };
 }
 
+
+function startModelPull(model) {
+  const jobId = randomUUID();
+  const job = { jobId, model, state: 'downloading', status: 'Iniciando download', completed: 0, total: 0, updatedAt: Date.now() };
+  modelPullJobs.set(jobId, job);
+  (async () => {
+    try {
+      const response = await fetch(`${OLLAMA_URL}/api/pull`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model, stream: true }),
+        signal: AbortSignal.timeout(60 * 60 * 1000)
+      });
+      if (!response.ok || !response.body) throw new Error(`Ollama HTTP ${response.status}`);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const progress = JSON.parse(line);
+          job.status = progress.status || job.status;
+          job.completed = Number(progress.completed || job.completed);
+          job.total = Number(progress.total || job.total);
+          job.updatedAt = Date.now();
+        }
+      }
+      job.state = 'completed';
+      job.status = 'Modelo baixado e instalado.';
+      job.updatedAt = Date.now();
+    } catch (error) {
+      job.state = 'failed';
+      job.status = error.message || 'Falha ao baixar modelo.';
+      job.updatedAt = Date.now();
+    }
+    modelPullJobs.set(jobId, job);
+  })();
+  while (modelPullJobs.size > 20) modelPullJobs.delete(modelPullJobs.keys().next().value);
+  return job;
+}
+
 async function createWanWorkflow(body) {
   const prompt = String(body.prompt || '').trim();
   if (prompt.length < 5 || prompt.length > 3000) {
@@ -283,6 +330,26 @@ const server = http.createServer(async (req, res) => {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) return json(res, 502, { error: 'OLLAMA_ERROR', message: data.error || `Ollama HTTP ${response.status}` }, origin);
       return json(res, 200, { text: data.message?.content || '', model: data.model || DEFAULT_MODEL, provider: 'ollama-local' }, origin);
+    }
+
+
+    if (req.method === 'POST' && url.pathname === '/v1/models/pull') {
+      const body = await readBody(req, 4096);
+      const model = String(body.model || '');
+      if (model !== 'qwen2.5-coder:7b') {
+        return json(res, 400, { error: 'MODEL_NOT_ALLOWED', message: 'Este perfil inicial permite baixar apenas qwen2.5-coder:7b.' }, origin);
+      }
+      const installed = await ollamaModels();
+      if (installed.includes(model)) return json(res, 200, { state: 'completed', model, message: 'Modelo já está instalado.' }, origin);
+      const job = startModelPull(model);
+      return json(res, 202, { jobId: job.jobId, state: job.state, model }, origin);
+    }
+
+    const pullMatch = url.pathname.match(/^\\/v1\\/models\\/pull\\/([a-f0-9-]{36})$/i);
+    if (req.method === 'GET' && pullMatch) {
+      const job = modelPullJobs.get(pullMatch[1]);
+      if (!job) return json(res, 404, { error: 'PULL_JOB_NOT_FOUND' }, origin);
+      return json(res, 200, job, origin);
     }
 
     if (req.method === 'POST' && url.pathname === '/v1/video') {

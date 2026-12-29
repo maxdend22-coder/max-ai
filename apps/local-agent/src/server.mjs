@@ -457,6 +457,8 @@ const server = http.createServer(async (req, res) => {
 
 
     if (req.method === 'POST' && url.pathname === '/v1/video/models/install') {
+      const body = await readBody(req, 4096);
+      if (body.confirm !== true) return json(res, 400, { error: 'EXPLICIT_CONFIRMATION_REQUIRED' }, origin);
       const job = await startWanModelInstall();
       return json(res, 202, { jobId: job.jobId, state: job.state, totalBytes: job.totalBytes }, origin);
     }

@@ -22,7 +22,7 @@ ollama pull qwen2.5-coder:7b
 Inicie o agente:
 
 ```powershell
-npm start --workspace @max-ia/local-agent
+npm run start:local-agent
 ```
 
 Abra `http://127.0.0.1:4317/health` para ver o diagnóstico. O código de pareamento aparece no terminal. A interface web ainda precisa da etapa de integração para solicitar esse código e chamar `/v1/chat`.

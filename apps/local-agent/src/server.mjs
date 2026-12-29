@@ -461,7 +461,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 202, { jobId: job.jobId, state: job.state, totalBytes: job.totalBytes }, origin);
     }
 
-    const wanInstallMatch = url.pathname.match(/^\\/v1\\/video\\/models\\/install\\/([a-f0-9-]{36})$/i);
+    const wanInstallMatch = url.pathname.match(/^\/v1\/video\/models\/install\/([a-f0-9-]{36})$/i);
     if (req.method === 'GET' && wanInstallMatch) {
       const job = wanInstallJobs.get(wanInstallMatch[1]);
       if (!job) return json(res, 404, { error: 'WAN_INSTALL_JOB_NOT_FOUND' }, origin);

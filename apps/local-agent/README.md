@@ -10,6 +10,8 @@ Este pacote é o agente complementar que permitirá à interface MAX AI conversa
 - Escuta somente em `127.0.0.1`, com código de pareamento temporário e token aleatório.
 - Endpoint de chat local encaminhando mensagens ao Ollama.
 - Endpoint de geração texto-para-vídeo que envia um workflow Wan 2.2 TI2V-5B ao ComfyUI.
+- Instalação consentida dos três arquivos do Wan 2.2, depois que o cliente seleciona a pasta do ComfyUI e o agente confirma pelo menos 20 GiB livres.
+- Download do Qwen 7B sob ação explícita do cliente.
 - Consulta de estado e download do vídeo gerado através do agente local.
 - Inclui um painel desktop inicial em Electron para Windows, com código de pareamento e diagnóstico; o instalador NSIS será produzido pelo pipeline de CI.
 - Ainda não instala automaticamente os runtimes/modelos, não está integrado à PWA e não foi validado com geração real em GPUs de clientes.
@@ -67,7 +69,7 @@ Requer Node.js 20 ou superior. Com Ollama e/ou ComfyUI já iniciados:
 npm run start:local-agent
 ```
 
-Abra `http://127.0.0.1:4317/health` para diagnóstico. O código de pareamento aparece no terminal. A PWA ainda precisa da etapa de integração para solicitar esse código e chamar o agente.
+Abra `http://127.0.0.1:4317/health` para diagnóstico. O código de pareamento aparece no terminal. A PWA inclui a área “IA deste computador” para solicitar esse código, testar o Qwen e iniciar o download consentido dos modelos.
 
 ## API local
 
@@ -75,6 +77,8 @@ Abra `http://127.0.0.1:4317/health` para diagnóstico. O código de pareamento a
 - `POST /v1/pair`: recebe `{ "code": "..." }` e devolve token temporário.
 - `GET /v1/status`: diagnóstico autenticado.
 - `POST /v1/chat`: encaminha mensagens ao modelo Ollama.
+- `POST /v1/video/models/install`: baixa os três arquivos Wan 2.2 após seleção do diretório e confirmação na interface.
+- `GET /v1/video/models/install/{jobId}`: acompanha o progresso do download.
 - `POST /v1/video`: envia um prompt para o workflow Wan 2.2 local.
 - `GET /v1/video/{promptId}`: consulta o estado da geração.
 - `GET /v1/video/{promptId}/file`: transfere o vídeo final.

@@ -472,7 +472,7 @@ export default function App() {
   async function pairLocalAgent() {
     setLocalError(''); setLocalBusy(true);
     try {
-      if (!/^\\d{6}$/.test(localPairCode.trim())) throw new Error('Digite o código de seis números exibido no MAX AI Local.');
+      if (!/^\d{6}$/.test(localPairCode.trim())) throw new Error('Digite o código de seis números exibido no MAX AI Local.');
       const response = await fetch('http://127.0.0.1:4317/v1/pair', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ code: localPairCode.trim() })
@@ -1036,7 +1036,7 @@ export default function App() {
               {!localToken ? (
                 <form className="memory-form" onSubmit={(e) => { e.preventDefault(); pairLocalAgent(); }}>
                   <p className="muted">Abra o aplicativo MAX AI Local neste computador e digite o código de pareamento exibido na tela dele.</p>
-                  <input inputMode="numeric" maxLength={6} value={localPairCode} onChange={(e) => setLocalPairCode(e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="Código de 6 dígitos" />
+                  <input inputMode="numeric" maxLength={6} value={localPairCode} onChange={(e) => setLocalPairCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Código de 6 dígitos" />
                   <button className="primary" disabled={localBusy || localPairCode.length !== 6}>Conectar este computador</button>
                 </form>
               ) : (

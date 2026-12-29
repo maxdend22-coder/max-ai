@@ -345,7 +345,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 202, { jobId: job.jobId, state: job.state, model }, origin);
     }
 
-    const pullMatch = url.pathname.match(/^\\/v1\\/models\\/pull\\/([a-f0-9-]{36})$/i);
+    const pullMatch = url.pathname.match(/^\/v1\/models\/pull\/([a-f0-9-]{36})$/i);
     if (req.method === 'GET' && pullMatch) {
       const job = modelPullJobs.get(pullMatch[1]);
       if (!job) return json(res, 404, { error: 'PULL_JOB_NOT_FOUND' }, origin);

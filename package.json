@@ -23,7 +23,9 @@
     "start:worker": "npm run start:worker --workspace @max-ia/server",
     "start:local-agent": "npm run start --workspace @max-ia/local-agent",
     "check:local-agent": "npm run check --workspace @max-ia/local-agent",
-    "test:local-agent": "npm run test --workspace @max-ia/local-agent"
+    "test:local-agent": "npm run test --workspace @max-ia/local-agent",
+    "desktop:local-agent": "npm run desktop:dev --workspace @max-ia/local-agent",
+    "build:local-agent:win": "npm run desktop:build:win --workspace @max-ia/local-agent"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

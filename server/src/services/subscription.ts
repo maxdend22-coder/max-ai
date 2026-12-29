@@ -186,14 +186,25 @@ export function getIntegrationsStatus() {
     items: [
       {
         id: 'firebase',
-        name: 'Firebase Authentication & Firestore',
+        name: 'Firebase Authentication',
         category: 'Banco e Autenticação',
         configured: firebaseAdminReady,
         mode: firebaseAdminReady ? 'production' : 'local-fallback',
         requiredEnv: ['FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY', 'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID'],
         note: firebaseAdminReady
-          ? 'Conectado ao Firebase Admin e Cloud Firestore.'
-          : 'Usando armazenamento local JSON (server/.data/store.json). Configure Firebase para persistência em nuvem e login real.',
+          ? 'Firebase Admin disponível para validar as sessões e tokens de login.'
+          : 'Firebase Admin não configurado. Configure as credenciais do Firebase para validar login no backend.',
+      },
+      {
+        id: 'supabase',
+        name: 'Supabase PostgreSQL (armazenamento)',
+        category: 'Banco de Dados',
+        configured: Boolean(env.supabaseUrl && env.supabaseServiceRoleKey),
+        mode: env.supabaseUrl && env.supabaseServiceRoleKey ? 'postgresql-brasil' : 'missing',
+        requiredEnv: ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'],
+        note: env.supabaseUrl && env.supabaseServiceRoleKey
+          ? 'Banco PostgreSQL no Brasil conectado pelo backend; acesso protegido por chave secreta.'
+          : 'Banco criado no Brasil. Falta configurar URL e chave secreta de serviço no backend para ativar a persistência.',
       },
       {
         id: 'owner',

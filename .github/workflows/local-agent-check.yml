@@ -1,5 +1,9 @@
 name: Local AI agent checks
 
+concurrency:
+  group: local-ai-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -7,6 +11,7 @@ on:
   pull_request:
     paths:
       - "apps/local-agent/**"
+      - "apps/client/**"
       - "package.json"
       - ".github/workflows/local-agent-check.yml"
 

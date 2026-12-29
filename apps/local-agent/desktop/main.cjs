@@ -37,7 +37,6 @@ app.whenReady().then(async () => {
   ipcMain.handle('max-ai:pair-code', () => pairCode);
   ipcMain.handle('max-ai:status', async () => {
     const response = await fetch('http://127.0.0.1:4317/health', {
-      headers: { host: '127.0.0.1:4317' },
       signal: AbortSignal.timeout(8000)
     });
     if (!response.ok) throw new Error('Não foi possível consultar o agente local.');

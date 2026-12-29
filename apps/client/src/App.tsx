@@ -112,6 +112,7 @@ export default function App() {
   const [localVideoPrompt, setLocalVideoPrompt] = useState('');
   const [localVideoJob, setLocalVideoJob] = useState<any>(null);
   const [localPullJob, setLocalPullJob] = useState<any>(null);
+  const [localWanInstallJob, setLocalWanInstallJob] = useState<any>(null);
 
 
   useEffect(() => {
@@ -531,6 +532,41 @@ export default function App() {
           if (progress.state === 'completed') break;
           if (progress.state === 'failed') throw new Error(progress.status || 'Falha no download do Qwen.');
         }
+      }
+      const statusResponse = await fetch('http://127.0.0.1:4317/health');
+      if (statusResponse.ok) setLocalStatus(await statusResponse.json());
+    } catch (e: any) { setLocalError(e.message); }
+    finally { setLocalBusy(false); }
+  }
+
+
+  async function installLocalWanModels() {
+    if (!localToken || !localStatus?.comfyui?.directoryConfigured) return;
+    const accepted = window.confirm('Baixar os três arquivos do Wan 2.2? O download ocupa aproximadamente 17 GB e exige pelo menos 20 GiB livres. Isso pode consumir bastante banda e tempo. Continuar?');
+    if (!accepted) return;
+    setLocalBusy(true); setLocalError('');
+    try {
+      const response = await fetch('http://127.0.0.1:4317/v1/video/models/install', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
+        body: JSON.stringify({ confirm: true })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível iniciar a instalação Wan 2.2.');
+      setLocalWanInstallJob({ ...data, state: 'downloading' });
+      for (let attempt = 0; attempt < 2400; attempt += 1) {
+        await new Promise(resolve => window.setTimeout(resolve, 3000));
+        const check = await fetch(`http://127.0.0.1:4317/v1/video/models/install/${encodeURIComponent(data.jobId)}`, {
+          headers: { authorization: `Bearer ${localToken}` }
+        });
+        const progress = await check.json().catch(() => ({}));
+        if (!check.ok) throw new Error(progress.message || progress.error || 'Falha ao consultar instalação Wan 2.2.');
+        setLocalWanInstallJob(progress);
+        if (progress.state === 'completed') {
+          setNotice('Modelos Wan 2.2 baixados. Reinicie o ComfyUI para ativar a fábrica de vídeos.');
+          break;
+        }
+        if (progress.state === 'failed') throw new Error(progress.status || 'Falha ao baixar os modelos Wan 2.2.');
       }
       const statusResponse = await fetch('http://127.0.0.1:4317/health');
       if (statusResponse.ok) setLocalStatus(await statusResponse.json());
@@ -1021,6 +1057,10 @@ export default function App() {
                   <b>Wan 2.2 TI2V-5B · ComfyUI</b>
                   <p className="muted">{localStatus?.videoReady ? 'Os três arquivos do modelo foram detectados.' : 'ComfyUI ou arquivos do Wan 2.2 ainda não estão prontos.'}</p>
                   <small>Modelo de vídeo local; requer GPU compatível e cerca de 17 GB para os arquivos de modelo.</small>
+                  {localToken && !localStatus?.videoReady && (localStatus?.comfyui?.directoryConfigured
+                    ? <button type="button" className="secondary" disabled={localBusy} onClick={installLocalWanModels}>Baixar modelos Wan 2.2 (aprox. 17 GB)</button>
+                    : <small>Abra o MAX AI Local e selecione a pasta principal do ComfyUI para habilitar a instalação.</small>)}
+                  {localWanInstallJob && <small>{localWanInstallJob.currentFile || localWanInstallJob.status || localWanInstallJob.state} {localWanInstallJob.completedBytes && localWanInstallJob.totalBytes ? `· ${Math.round((localWanInstallJob.completedBytes / localWanInstallJob.totalBytes) * 100)}%` : ''}</small>}
                 </article>
               </div>
               {localToken && (

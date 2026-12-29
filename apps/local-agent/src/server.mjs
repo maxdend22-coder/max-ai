@@ -258,7 +258,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { token: bearerToken, expiresOnAgentRestart: true }, origin);
     }
 
-    const suppliedToken = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+    const suppliedToken = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     if (!bearerToken || !safeEqual(suppliedToken, bearerToken)) {
       return json(res, 401, { error: 'PAIRING_REQUIRED' }, origin);
     }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVideoProject } from '../src/services/videoOrchestrator.js';
 
-test('video generation uses only the local Wan 2.2 companion', async () => {
+test('video generation rejects legacy cloud provider and requires browser-local execution', async () => {
   const owner = { uid: `video-local-only-${Date.now()}`, email: 'owner@test.invalid', role: 'owner' as const };
   await assert.rejects(
     () => createVideoProject(owner, {

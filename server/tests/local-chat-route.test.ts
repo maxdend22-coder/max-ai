@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 // No production deployment receives these headers or this configuration.
 process.env.NODE_ENV = 'test';
 process.env.DEV_AUTH_ENABLED = 'true';
+process.env.SICOOB_CONFIG_ENCRYPTION_KEY = 'a'.repeat(64);
 
 const [{ default: app }, { deleteRecord, getRecord }] = await Promise.all([
   import('../src/app.js'),
@@ -159,13 +160,24 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(savedAccount.connected, false);
     assert.equal(savedAccount.config.pixKeyType, 'email');
     const storedAccount = await getRecord('ownerIntegrations', 'sicoob');
-    assert.equal(storedAccount?.companyName, 'MAX AI Tecnologia Ltda');
-    assert.equal(storedAccount?.cnpj, '12345678000195');
-    assert.equal(storedAccount?.pixApiRequested, true);
-    assert.equal(storedAccount?.agency, '1234');
-    assert.equal(storedAccount?.accountNumber, '56789-0');
-    assert.equal(storedAccount?.businessAccountEligible, true);
+    assert.equal(storedAccount?.companyName, undefined);
+    assert.equal(storedAccount?.cnpj, undefined);
+    assert.equal(storedAccount?.agency, undefined);
+    assert.equal(storedAccount?.accountNumber, undefined);
+    assert.equal(storedAccount?.pixKey, undefined);
+    assert.equal(storedAccount?.encryptedPayload?.algorithm, 'aes-256-gcm');
     assert.equal(storedAccount?.apiConnectionStatus, 'pending_sicoob_approval_and_backend_validation');
+    assert.equal(JSON.stringify(storedAccount).includes('12345678000195'), false);
+    assert.equal(JSON.stringify(storedAccount).includes('recebimentos@maxai.example'), false);
+
+    const ownerReadBack = await fetch(`${base}/owner/receiving-account-config`, { headers: ownerHeaders });
+    assert.equal(ownerReadBack.status, 200);
+    const decryptedForOwner = await ownerReadBack.json();
+    assert.equal(decryptedForOwner.companyName, 'MAX AI Tecnologia Ltda');
+    assert.equal(decryptedForOwner.cnpj, '12345678000195');
+    assert.equal(decryptedForOwner.agency, '1234');
+    assert.equal(decryptedForOwner.pixKey, 'recebimentos@maxai.example');
+    assert.equal(decryptedForOwner.encryptedPayload, undefined);
   } finally {
     if (videoAttemptId) await deleteRecord('videoLocalAttempts', videoAttemptId).catch(() => false);
     if (savedSessionId) await deleteRecord('chatSessions', savedSessionId).catch(() => false);

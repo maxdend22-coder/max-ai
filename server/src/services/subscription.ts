@@ -356,11 +356,15 @@ export function getIntegrationsStatus() {
 
 export async function getPublicConfig() {
   const saved = await getRecord('appConfig', 'public');
+  const savedBrandName = String(saved?.brand?.name || '').trim();
+  const savedPrimaryColor = String(saved?.brand?.primaryColor || '').trim();
+  const brandName = !savedBrandName || /^max\\s*ia$/i.test(savedBrandName) ? 'MAX AI' : savedBrandName;
+  const primaryColor = !savedPrimaryColor || /^#06b6d4$/i.test(savedPrimaryColor) ? '#315B91' : savedPrimaryColor;
   return {
     brand: {
-      name: saved?.brand?.name || 'max IA', tagline: saved?.brand?.tagline || 'Sua inteligência artificial de criação',
+      name: brandName, tagline: saved?.brand?.tagline || 'Sua inteligência artificial de criação',
       personality: saved?.brand?.personality || 'Analítica, criativa e em português brasileiro.',
-      primaryColor: saved?.brand?.primaryColor || '#06b6d4', voiceLang: saved?.brand?.voiceLang || 'pt-BR',
+      primaryColor, voiceLang: saved?.brand?.voiceLang || 'pt-BR',
     },
     plans: publicPlans,
     trial: { hours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds },

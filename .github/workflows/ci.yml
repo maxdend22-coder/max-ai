@@ -62,7 +62,7 @@ jobs:
             git push origin "HEAD:${GITHUB_HEAD_REF}"
           fi
       - run: npm test
-      - name: Compilar aplicativos Cliente e Proprietário
+      - name: Compilar Cliente, console interno e API para validação
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
@@ -70,19 +70,18 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: npm run build
-      - name: Empacotar aplicativo Cliente e Proprietário
+      - name: Empacotar somente o aplicativo Cliente para distribuição pública
         run: |
           mkdir -p release
           cd apps/client && zip -r ../../release/max-ia-cliente-pwa-web.zip dist README-APP.txt
-          cd ../../apps/owner && zip -r ../../release/max-ia-proprietario-pwa-web.zip dist README-APP.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: max-ia-pwa-apps
-          path: release/*.zip
+          name: max-ai-client-pwa
+          path: release/max-ia-cliente-pwa-web.zip
           if-no-files-found: error
       - name: Criar release no GitHub quando houver tag v*
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: release/*.zip
+          files: release/max-ia-cliente-pwa-web.zip

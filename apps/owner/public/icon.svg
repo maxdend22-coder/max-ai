@@ -1,11 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-<defs>
-<radialGradient id="bg" cx="52%" cy="34%" r="82%"><stop offset="0" stop-color="#0b347a"/><stop offset=".48" stop-color="#061a43"/><stop offset="1" stop-color="#020817"/></radialGradient>
-<linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e75f2" stop-opacity=".65"/><stop offset=".52" stop-color="#1c4fa9" stop-opacity=".14"/><stop offset="1" stop-color="#32b8ff" stop-opacity=".42"/></linearGradient>
-<linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#07347f"/><stop offset=".24" stop-color="#176fe9"/><stop offset=".52" stop-color="#031b55"/><stop offset=".78" stop-color="#0c4fca"/><stop offset="1" stop-color="#020d30"/></linearGradient>
-</defs>
-<rect width="512" height="512" rx="112" fill="url(#bg)"/><rect x="17" y="17" width="478" height="478" rx="100" fill="none" stroke="url(#ring)" stroke-width="3"/><circle cx="256" cy="250" r="190" fill="#0b56d4" opacity=".10"/>
-<path d="M58 424V88h146l52 70 52-70h146v336H334V279l-78 89-78-89v145H58z" fill="#020b28" opacity=".6" transform="translate(0 10)"/>
-<path d="M58 424V88h146l52 70 52-70h146v336H334V279l-78 89-78-89v145H58z" fill="url(#mark)" stroke="#0b3a98" stroke-width="12" stroke-linejoin="bevel"/>
-<path d="M70 103h126l60 70M316 173l60-70h66" fill="none" stroke="#72dcff" stroke-width="7" stroke-linecap="square"/><path d="M177 271l79 90 79-90" fill="none" stroke="#49bdff" stroke-width="8" stroke-linejoin="bevel"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="MAX AI">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081A35"/>
+      <stop offset="1" stop-color="#030C1C"/>
+    </linearGradient>
+    <linearGradient id="corporateBlue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#315B91"/>
+      <stop offset="0.52" stop-color="#7297C3"/>
+      <stop offset="1" stop-color="#315B91"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#background)"/>
+  <path d="M84 396V116h76l96 132 96-132h76v280h-76V235L256 354 160 235v161H84Z" fill="url(#corporateBlue)"/>
 </svg>

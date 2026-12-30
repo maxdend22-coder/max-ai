@@ -15,7 +15,7 @@ export const publicPlans = {
     allowedModes: ['general', 'video', 'programming'] as FeatureMode[],
   },
   VIDEO_PRO: {
-    id: 'VIDEO_PRO', name: 'Video Pro', priceBRL: env.paidPriceBrl,
+    id: 'VIDEO_PRO', name: 'MAX AI Completo', priceBRL: env.paidPriceBrl,
     durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds,
     allowedModes: ['general', 'video', 'programming', 'creative', 'master'] as FeatureMode[],
   },

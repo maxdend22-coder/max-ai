@@ -164,6 +164,7 @@ export default function LocalVideoStudio({
   }
 
   async function loadModel() {
+    if (!window.confirm(t('Confirm model download consent'))) return;
     if (!moduleRef.current) {
       await checkDevice();
       if (!moduleRef.current) return;

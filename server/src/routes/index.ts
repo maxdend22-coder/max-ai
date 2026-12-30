@@ -280,11 +280,51 @@ apiRouter.get('/video/projects', requireAuth, async (req, res) => {
 apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    await assertModeAccess(user, 'video');
-    res.json({ ok: true, provider: 'wan22-local' });
+    // Check eligibility without starting the trial: hardware/ComfyUI can still fail.
+    await assertModeAccess(user, 'video', false);
+    const attemptId = randomUUID();
+    const createdAt = Date.now();
+    await setRecord('videoLocalAttempts', attemptId, {
+      uid: user.uid,
+      status: 'authorized',
+      createdAt,
+      expiresAt: createdAt + 15 * 60 * 1000,
+    }, false);
+    res.json({ ok: true, provider: 'wan22-local', attemptId });
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_ACCESS_ERROR', message: error.message || 'Não foi possível autorizar a geração local.' });
   }
+});
+
+apiRouter.post('/video/local/complete', requireAuth, videoLimiter, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
+    if (!attemptId) return res.status(400).json({ error: 'VIDEO_ATTEMPT_REQUIRED', message: 'Identificador de geração ausente.' });
+    const attempt = await getRecord('videoLocalAttempts', attemptId);
+    if (!attempt || attempt.uid !== user.uid || attempt.status !== 'authorized') {
+      return res.status(404).json({ error: 'VIDEO_ATTEMPT_NOT_FOUND', message: 'Tentativa de geração não encontrada.' });
+    }
+    if (Date.now() > Number(attempt.expiresAt || 0)) {
+      await deleteRecord('videoLocalAttempts', attemptId);
+      return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A autorização de geração expirou. Inicie novamente.' });
+    }
+    await deleteRecord('videoLocalAttempts', attemptId);
+    // Start the five-hour clock only after the local engine returns a completed video.
+    const state = await assertModeAccess(user, 'video');
+    res.json({ ok: true, subscription: state.subscription });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_COMPLETION_ERROR', message: error.message || 'Não foi possível confirmar a geração local.' });
+  }
+});
+
+apiRouter.post('/video/local/cancel', requireAuth, videoLimiter, async (req, res) => {
+  const user = (req as AuthedRequest).user!;
+  const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
+  if (!attemptId) return res.json({ ok: true });
+  const attempt = await getRecord('videoLocalAttempts', attemptId);
+  if (attempt?.uid === user.uid) await deleteRecord('videoLocalAttempts', attemptId);
+  return res.json({ ok: true });
 });
 
 apiRouter.delete('/video/projects/:projectId', requireAuth, async (req, res) => {

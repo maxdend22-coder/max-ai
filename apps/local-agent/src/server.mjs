@@ -18,6 +18,7 @@ const DEFAULT_MODEL = process.env.OLLAMA_MODEL || 'qwen2.5-coder:7b';
 const WORKFLOW_PATH = fileURLToPath(new URL('../workflows/wan22-ti2v-5b.api.json', import.meta.url));
 const ALLOWED_ORIGINS = new Set([
   'https://max-ai-cliente.pages.dev',
+  'https://feature-local-ai-engines.max-ai-cliente.pages.dev',
   'https://vercel-preview.max-ai-cliente.pages.dev',
   'http://localhost:5173',
   'http://127.0.0.1:5173'

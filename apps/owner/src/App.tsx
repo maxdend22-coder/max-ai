@@ -211,7 +211,7 @@ export default function App() {
     return (
       <div className="login-shell">
         <div className="login-card">
-          <div className="owner-logo"><img className="owner-brand-image" src={`${BASE_URL}logo-max-ia.svg`} alt="Logo max IA" /></div>
+          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="MAX AI — Inteligência Artificial" />
           <div className="eyebrow">ACESSO RESTRITO • ADMINISTRAÇÃO</div>
           <h1>max IA <span>OWNER</span></h1>
           <p>{register
@@ -243,7 +243,7 @@ export default function App() {
       <aside className="owner-sidebar">
         <div className="owner-brand">
           <div className="owner-logo small"><img className="owner-brand-image" src={`${BASE_URL}logo-max-ia.svg`} alt="Logo max IA" /></div>
-          <div><b>max IA</b><small>CONTROL CENTER</small></div>
+          <div><b>MAX AI</b><small>CONTROL CENTER</small></div>
         </div>
         <div className="owner-label">GESTÃO</div>
         <nav>

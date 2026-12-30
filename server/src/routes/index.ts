@@ -6,6 +6,7 @@ import { requireAuth, requireOwner } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import type { AuthedRequest, PlanId } from '../types.js';
 import { env } from '../config/env.js';
+import { decryptSicoobConfig, encryptSicoobConfig } from '../services/secureConfig.js';
 import { deleteRecord, getRecord, listRecords, listUserChatSessions, listUserSoftwareProjects, setRecord } from '../store.js';
 import {
   assertModeAccess,
@@ -502,27 +503,73 @@ apiRouter.get('/owner/integrations', requireAuth, requireOwner, async (_req, res
   res.json(getIntegrationsStatus());
 });
 
-// Apenas dados de identificação da conta de recebimento. Certificado, chave privada,
-// senha bancária e Client Secret nunca passam pelo navegador nem são armazenados aqui.
-apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, async (_req, res) => {
-  const config = await getRecord('ownerIntegrations', 'sicoob');
-  res.json(config || {
-    institution: 'Sicoob',
-    companyName: '',
-    cnpj: '',
-    agency: '',
-    accountNumber: '',
-    accountType: 'corrente',
-    businessAccountEligible: false,
-    pixKey: '',
-    pixKeyType: 'aleatoria',
-    pixAutomaticContracted: false,
-    pixApiRequested: false,
-    connected: false,
+// Dados bancários da empresa existem somente no Console Owner.
+// O banco recebe apenas um envelope AES-256-GCM; a descriptografia ocorre após requireOwner.
+const defaultSicoobConfig = {
+  institution: 'Sicoob',
+  companyName: '',
+  cnpj: '',
+  agency: '',
+  accountNumber: '',
+  accountType: 'corrente' as const,
+  businessAccountEligible: false,
+  pixKey: '',
+  pixKeyType: 'aleatoria' as const,
+  pixAutomaticContracted: false,
+  pixApiRequested: false,
+  connected: false,
+};
+
+function sicoobConfigError(res: any, error: any) {
+  const missingKey = error?.message === 'SICOOB_ENCRYPTION_KEY_MISSING_OR_INVALID';
+  return res.status(missingKey ? 503 : 500).json({
+    error: missingKey ? 'SICOOB_ENCRYPTION_NOT_CONFIGURED' : 'SICOOB_CONFIG_READ_FAILED',
+    message: missingKey
+      ? 'O cofre criptográfico do Sicoob ainda não está configurado no backend. O cadastro foi bloqueado para não salvar dados bancários sem criptografia.'
+      : 'Não foi possível acessar a configuração bancária protegida.',
   });
+}
+
+apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, async (_req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  try {
+    const stored = await getRecord('ownerIntegrations', 'sicoob');
+    if (!stored) return res.json(defaultSicoobConfig);
+
+    if (stored.encryptedPayload) {
+      return res.json({
+        ...defaultSicoobConfig,
+        ...decryptSicoobConfig(stored.encryptedPayload),
+        updatedAt: stored.updatedAt,
+        connected: stored.connected === true,
+      });
+    }
+
+    // One-time migration of legacy Owner-only plaintext records: encrypt, replace (not merge),
+    // and return only to the authenticated Owner. No plaintext copy is retained in storage.
+    const legacyConfig = Object.fromEntries(Object.keys(defaultSicoobConfig).map((key) => [key,
+      key === 'institution' ? 'Sicoob' : (stored[key] ?? (defaultSicoobConfig as any)[key]),
+    ]));
+    const encrypted = encryptSicoobConfig(legacyConfig);
+    const migratedAt = Number(stored.updatedAt || Date.now());
+    await setRecord('ownerIntegrations', 'sicoob', {
+      institution: 'Sicoob',
+      encryptedPayload: encrypted,
+      updatedAt: migratedAt,
+      configuredForReceiving: true,
+      connected: false,
+      apiConnectionStatus: 'pending_sicoob_approval_and_backend_validation',
+    }, false);
+    return res.json({ ...legacyConfig, updatedAt: migratedAt, connected: false });
+  } catch (error: any) {
+    return sicoobConfigError(res, error);
+  }
 });
 
 apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
   const current = await getRecord('ownerIntegrations', 'sicoob');
   const companyName = String(req.body?.companyName || '').trim().slice(0, 120);
   const cnpj = String(req.body?.cnpj || '').replace(/\D/g, '').slice(0, 14);
@@ -538,7 +585,7 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
   if (!companyName || cnpj.length !== 14 || !agency || !accountNumber || !pixKey || !businessAccountEligible) {
     return res.status(400).json({ error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED', message: 'Informe razão social, CNPJ válido com 14 dígitos, cooperativa/agência, conta, chave Pix e confirme que a conta PJ pertence a essa empresa.' });
   }
-  const saved = {
+  const config = {
     institution: 'Sicoob',
     companyName,
     cnpj,
@@ -551,12 +598,22 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
     pixAutomaticContracted,
     pixApiRequested,
     updatedAt: Date.now(),
-    configuredForReceiving: true,
     connected: false,
-    apiConnectionStatus: 'pending_sicoob_approval_and_backend_validation',
   };
-  await setRecord('ownerIntegrations', 'sicoob', saved, Boolean(current));
-  res.json({ ok: true, config: saved, connected: false });
+  try {
+    const encryptedPayload = encryptSicoobConfig(config);
+    await setRecord('ownerIntegrations', 'sicoob', {
+      institution: 'Sicoob',
+      encryptedPayload,
+      updatedAt: config.updatedAt,
+      configuredForReceiving: true,
+      connected: false,
+      apiConnectionStatus: 'pending_sicoob_approval_and_backend_validation',
+    }, false);
+    return res.json({ ok: true, config, connected: false, encryptedAtRest: true });
+  } catch (error: any) {
+    return sicoobConfigError(res, error);
+  }
 });
 
 apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (_req, res) => {

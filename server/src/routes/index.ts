@@ -506,7 +506,7 @@ apiRouter.get('/owner/health', requireAuth, requireOwner, (_req, res) => {
   res.json({
     ok: true,
     nodeEnv: env.nodeEnv,
-    videoProviderMode: env.videoProviderMode,
+    videoMode: 'wan22-local',
     demoAuth: env.devAuthEnabled,
     aiMode: 'local-only',
   });

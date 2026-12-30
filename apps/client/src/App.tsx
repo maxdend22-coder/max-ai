@@ -590,9 +590,7 @@ export default function App() {
       setSelectedSoftwareFile(firstFile?.path || '');
       setFileDraft(firstFile?.content || '');
       setSoftwareTab('code');
-      setNotice(true
-        ? 'Projeto gerado pelo Qwen no seu computador, salvo na conta e pronto para edição e exportação em ZIP.'
-        : 'Projeto de software gerado e pronto para edição e exportação em ZIP.');
+      setNotice('Projeto gerado pelo Qwen no seu computador, salvo na conta e pronto para edição e exportação em ZIP.');
     } catch (e: any) { setError(e.message); if (e.message.toLowerCase().includes('teste') || e.message.toLowerCase().includes('plano')) setView('plans'); }
     finally { setBusy(false); }
   }
@@ -861,8 +859,10 @@ export default function App() {
     const effectivePrompt = String(promptOverride ?? localVideoPrompt).trim();
     if (!localToken || !effectivePrompt) return;
     setLocalBusy(true); setLocalError(''); setLocalVideoJob({ state: 'queued' });
+    let attemptId = '';
     try {
-      await request('/video/local/authorize', session!, { method: 'POST' });
+      const authorization = await request<{ attemptId: string }>('/video/local/authorize', session!, { method: 'POST' });
+      attemptId = authorization.attemptId;
       const queued = await fetch('http://127.0.0.1:4317/v1/video', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
@@ -878,11 +878,24 @@ export default function App() {
         });
         const result = await check.json().catch(() => ({}));
         if (!check.ok) throw new Error(result.message || result.error || 'Não foi possível consultar a geração.');
-        if (result.state === 'completed') { setLocalVideoJob(result); setNotice('Vídeo local concluído. O arquivo permanece neste computador.'); return; }
+        if (result.state === 'completed') {
+          await request('/video/local/complete', session!, { method: 'POST', body: JSON.stringify({ attemptId }) });
+          attemptId = '';
+          setLocalVideoJob(result);
+          setNotice('Vídeo local concluído. O arquivo permanece neste computador.');
+          return;
+        }
         if (result.state === 'failed') throw new Error('O ComfyUI informou falha na geração. Verifique os logs locais e a compatibilidade da GPU.');
       }
       throw new Error('A geração ainda está em andamento. Volte a consultar o estado no agente local.');
-    } catch (e: any) { setLocalError(e.message); setError(e.message); setLocalVideoJob((old: any) => old ? { ...old, state: 'failed' } : null); if (String(e.message).toLowerCase().includes('teste') || String(e.message).toLowerCase().includes('plano')) setView('plans'); }
+    } catch (e: any) {
+      if (attemptId && session) {
+        await request('/video/local/cancel', session, { method: 'POST', body: JSON.stringify({ attemptId }) }).catch(() => null);
+      }
+      setLocalError(e.message); setError(e.message);
+      setLocalVideoJob((old: any) => old ? { ...old, state: 'failed' } : null);
+      if (String(e.message).toLowerCase().includes('teste') || String(e.message).toLowerCase().includes('plano')) setView('plans');
+    }
     finally { setLocalBusy(false); }
   }
 
@@ -906,7 +919,6 @@ export default function App() {
     sessionStorage.removeItem('max-ai-local-token');
     setLocalChatAnswer('');
     setLocalVideoJob(null);
-    setSoftwareUseLocalQwen(false);
     setUseLocalChat(false);
     setNotice('Pareamento local removido deste navegador.');
   }

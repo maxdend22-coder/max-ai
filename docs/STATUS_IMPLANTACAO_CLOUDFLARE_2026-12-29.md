@@ -1,68 +1,88 @@
-# Status da implantação Cloudflare — MAX AI
+# Status da implantação e homologação — MAX AI
 
-Data: 2026-12-29
-Repositório: maxdend22-coder/max-ai
-Branch de implantação: cloudflare-deploy
+Atualizado em: 2026-12-30  
+Repositório: https://github.com/maxdend22-coder/max-ai  
+Branch de trabalho: `feature/local-ai-engines`  
+PR: https://github.com/maxdend22-coder/max-ai/pull/1 (Draft)
 
-## Projeto Pages confirmado
+## Pré-visualizações publicadas
 
-- Nome: max-ai-cliente
-- Endereço Pages reservado: https://max-ai-cliente.pages.dev
-- Origem Git: maxdend22-coder/max-ai
-- Branch de produção: cloudflare-deploy
-- Diretório raiz: /
-- Comando: npm ci && npm run build --workspace @max-ia/client
-- Diretório de saída: apps/client/dist
-- Node: 22
+| Componente | Preview |
+|---|---|
+| Aplicativo Cliente | https://feature-local-ai-engines.max-ai-cliente.pages.dev |
+| Painel do Proprietário | https://feature-local-ai-engines.max-ai-owner.pages.dev |
+| API | https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app |
 
-## Estado observado pela API Cloudflare
+O Cliente e o Proprietário são projetos Cloudflare Pages separados e usam o backend Preview no Vercel. O projeto Pages do Proprietário foi criado com `production_deployments_enabled=false`. Os aliases acima apontam para o commit validado `7b288d058d723de5a4d2a854c0044b6cc5593f1b`.
 
-- Projeto Pages existe e está conectado ao GitHub.
-- Configuração de build corresponde à estrutura real do monorepo.
-- Ainda não há deployments registrados para o projeto.
-- O hostname pages.dev está cadastrado, mas isso não comprova que a aplicação esteja publicada ou funcional.
+## Funcionalidades incluídas na branch
 
-## Escopo desta implantação
+- Agente MAX AI Local em `apps/local-agent`, limitado a `127.0.0.1`, com validação de Host/origem, código temporário de pareamento e token.
+- App desktop Electron para Windows x64, com diagnóstico e seleção da pasta ComfyUI.
+- Tela “IA deste computador” na PWA para parear, testar Qwen, instalar modelos após consentimento e iniciar vídeos locais.
+- Qwen 2.5 Coder 7B via Ollama para chat/programação no computador do cliente.
+- Fábrica de Projetos com opção Qwen local para gerar sites, SaaS e PWAs; o backend valida os arquivos e salva o projeto na conta para edição, prévia e exportação ZIP.
+- Conversa principal com seletor explícito “Qwen local”. Quando ativo, a mensagem vai ao agente local, não ao Gemini/cloud. Memórias só entram no prompt quando “Usar memória” está marcado. A resposta é salva na sessão autenticada e identificada como gerada localmente.
+- Rota `POST /api/chat/sessions/local-message` protegida por autenticação e limite de requisições. O registro é associado ao UID da sessão autenticada; outra conta não pode ler a conversa.
+- Wan 2.2 TI2V-5B via ComfyUI para geração local texto-para-vídeo. Downloads de modelos exigem consentimento, seleção da pasta ComfyUI e verificação de espaço livre.
+- Supabase Auth no Preview para Cliente e Proprietário. Firebase permanece como fallback legado no Production.
+- Primeiro acesso do Proprietário pelo próprio painel, com confirmação de e-mail. O backend só concede papel `owner` ao e-mail autorizado em `OWNER_EMAILS`; dados de `user_metadata` não podem promover administrador.
+- Plano único MAX AI Completo: R$ 180 por 30 dias, com programação e vídeo; teste grátis de 5 horas.
 
-Esta etapa publica somente o frontend cliente. A API Express, o painel do proprietário e o worker de vídeo não são considerados publicados por este projeto Pages. A API atual usa runtime Node e processamento FFmpeg; precisa de hospedagem/runtime compatível e configuração de URL/CORS antes de integrar o frontend.
+## Verificações automatizadas aprovadas — commit `7b288d0`
 
-## Segurança
+- GitHub Actions principal: sucesso — instalação de dependências, sincronização do lockfile, 22 testes, compilação Cliente/Proprietário e empacotamento dos PWAs.
+- GitHub Actions IA local: sucesso — verificação de sintaxe, smoke tests do agente e compilação/upload do instalador NSIS x64.
+- Smoke do Preview: sucesso — API HTTP acessível, Supabase Auth configurado, CORS validado para Cliente e Proprietário, leitura real no PostgreSQL, plano público validado e rota de histórico local recusando chamada anônima com HTTP 401.
+- Cloudflare Pages Cliente Preview: deploy concluído para o commit `7b288d0`.
+- Cloudflare Pages Proprietário Preview: deploy concluído para o commit `7b288d0`.
+- Vercel API Preview: deployment Ready. O backend contém a rota autenticada de persistência das conversas Qwen.
+- Bundles divididos: o SDK Supabase está em `supabase-auth`; o chunk principal ficou abaixo de 500 kB nos dois PWAs.
 
-Não colocar chaves Firebase, Gemini, tokens ou outras credenciais no repositório nem no bundle do frontend. Segredos devem ser configurados no serviço de backend apropriado.
+### Artefatos de CI
 
-## Próxima validação
+- PWA Cliente/Proprietário: [artefato max-ia-pwa-apps](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18239897030/zip), expira em 2027-03-30.
+- Instalador Windows: [artefato max-ai-local-windows-installer](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18238559668/zip), expira em 2027-01-13.
 
-O próximo commit nesta branch deve iniciar a compilação automática do Pages. Depois, verificar o resultado do build e abrir a URL publicada antes de declarar o frontend operacional.
+A compilação do instalador foi aprovada; isso não substitui sua instalação e execução numa máquina Windows real.
 
-## Atualização de Preview — 2026-12-30
+## Autenticação, banco e segurança
 
-- A branch `feature/local-ai-engines` compilou e publicou o PWA de cliente no Cloudflare Pages.
-- Alias de Preview da branch: `https://feature-local-ai-engines.max-ai-cliente.pages.dev`.
-- Backend da mesma branch implantado no Vercel como Preview: `https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app`.
-- O `VITE_API_BASE_URL` do Pages está configurado para esse backend somente na configuração de Preview.
-- O Vercel Preview recebe `PAID_PLAN_PRICE_BRL=180` e `CORS_ORIGINS` com origens exatas de Preview; as variáveis Production não foram modificadas.
-- O frontend Preview ainda precisa de teste real no navegador com login e criação de projeto. O backend ainda precisa de `FIREBASE_PROJECT_ID` para autenticação real e a chave Gemini/provedor cloud de vídeo continuam ausentes/desativados.
-- O Preview não é uma liberação comercial. A branch continua Draft e a produção continua na branch `cloudflare-deploy`.
+- Preview usa `AUTH_PROVIDER=supabase`, URL e chave publicável Supabase. A chave publicável é usada no frontend; a chave secreta de servidor nunca é enviada ao navegador.
+- O backend verifica access tokens Supabase no endpoint Auth e cria perfil inicial depois de validar a identidade.
+- A allowlist `OWNER_EMAILS` é a fonte de autorização do Proprietário; somente `maxdend22@gmail.com` está configurado como proprietário.
+- O smoke confirmou `persistentStorageConfigured=true`, `persistentStorageReachable=true` e armazenamento `Supabase PostgreSQL (Brasil)`.
+- A checagem de saúde executa leitura real em `max_ai_records`; não confunde variável configurada com banco alcançável.
+- A chave de servidor é mascarada pela integração Vercel. Sua disponibilidade foi confirmada operacionalmente pela leitura real no PostgreSQL; o valor não foi exibido nem copiado para o repositório.
+- RLS e funções privilegiadas permanecem protegidas. Não usar a chave publicável como substituta da chave secreta.
+- Não habilitar autenticação de demonstração em produção.
 
-## Painel do proprietário — Preview isolado
+## Preço e integrações de IA na nuvem
 
-- Projeto Pages: `max-ai-owner`.
-- Build command: `npm ci && npm run build --workspace @max-ia/owner`.
-- Saída: `apps/owner/dist`.
-- API do Preview: Vercel `feature/local-ai-engines`.
-- A criação do projeto confirmou `production_deployments_enabled=false`; esta integração não publica o painel na branch de produção.
-- O primeiro deployment de Preview será acionado por commit na branch `feature/local-ai-engines`.
-- A autenticação administrativa real ainda requer preencher `FIREBASE_PROJECT_ID` e as variáveis/credenciais Firebase no backend Preview e as variáveis públicas Firebase no build do painel. Demo login não deve ser habilitado em produção.
+- `PAID_PLAN_PRICE_BRL=180` está aplicado somente ao Vercel Preview.
+- O endpoint público confirma R$ 180, 720 horas (30 dias) e 5 horas de teste gratuito; os modos de programação e vídeo estão incluídos no plano.
+- `GEMINI_API_KEY` não está configurada no backend Preview; a IA de nuvem permanece indisponível até o proprietário configurar sua chave no backend.
+- `VIDEO_PROVIDER_MODE=disabled`; geração cloud de vídeo continua desativada. O caminho Wan/ComfyUI local não exige uma chave cloud, mas depende do computador e hardware do cliente.
 
-## Autenticação Supabase no Preview — 2026-12-30
+## Pendências para liberação comercial
 
-- Os PWAs Cliente e Proprietário agora suportam Supabase Auth com `@supabase/supabase-js`; Firebase permanece como fallback no ambiente legado.
-- O backend verifica access tokens Supabase via `/auth/v1/user` usando apenas a chave publicável. Nenhuma chave secreta é enviada ao navegador.
-- Apenas o e-mail listado em `OWNER_EMAILS` recebe o papel inicial de proprietário. `user_metadata` enviado pelo cliente não promove administrador.
-- Contas novas recebem um perfil inicial no armazenamento depois da validação do provedor.
-- Se o backend hospedado estiver usando apenas arquivo local temporário, a API recusa a autenticação com erro explícito em vez de aceitar operações cujos dados desapareceriam depois.
-- Vercel Preview: `AUTH_PROVIDER=supabase` e `SUPABASE_PUBLISHABLE_KEY` configurados. Production não foi alterado.
-- Cloudflare Pages Preview Cliente e Proprietário: `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` configurados. Os valores Production continuam sem essas variáveis, preservando o fallback legado.
-- **Bloqueio persistente ainda aberto:** o valor da variável Vercel `SUPABASE_SECRET_KEY` está vazio. Sem uma chave de backend válida, `store.ts` não consegue usar `public.max_ai_records`; o Preview reporta armazenamento não persistente e a API bloqueia operações autenticadas. Não usar a chave publicável como substituta.
-- Confirmar no Supabase Auth a lista de URLs de redirecionamento: `https://feature-local-ai-engines.max-ai-cliente.pages.dev` e `https://feature-local-ai-engines.max-ai-owner.pages.dev`, além dos endereços locais de desenvolvimento, se forem usados.
-- A validação com usuário real, persistência no Postgres e sessão de proprietário depende da configuração correta do segredo de servidor e da confirmação de e-mail.
+1. Completar teste manual no navegador: cadastro/confirmar e-mail, login Cliente, primeiro cadastro do Proprietário, autorização correta por e-mail, sessão, criação e recuperação de projetos/conversas.
+2. Confirmar no Supabase Auth a lista de URLs de redirecionamento para os aliases de Preview:
+   - `https://feature-local-ai-engines.max-ai-cliente.pages.dev`
+   - `https://feature-local-ai-engines.max-ai-owner.pages.dev`
+3. Instalar o artefato NSIS num Windows limpo e testar inicialização, pareamento, encerramento e remoção.
+4. Executar inferência real do Qwen 2.5 Coder 7B e gerar um site pelo chat/Fábrica de Projetos num computador de teste.
+5. Testar geração Wan 2.2 em GPU compatível, incluindo VRAM, tempo, cancelamento, saída e recuperação de falhas.
+6. Testar Private Network Access/CORS do navegador com o agente local em navegadores suportados.
+7. Fazer teste operacional de pagamento/acesso/expiração; o teste automatizado valida configuração e regras, não uma transação Pix real.
+
+## Produção
+
+- Production/branch `cloudflare-deploy` não foi alterada.
+- Variáveis Production do Vercel e dos Pages não receberam a configuração Supabase do Preview.
+- O projeto Pages do Proprietário não publica Production.
+- O PR permanece Draft e não deve ser mesclado até as pendências manuais e de hardware serem concluídas.
+
+## Registro histórico
+
+A auditoria inicial de 2026-12-29 identificava que os frontends ainda não tinham deployments e que o backend Express/worker de vídeo não poderia ser movido diretamente para Cloudflare Workers. Esse registro foi substituído pela arquitetura Preview descrita acima: Pages hospeda os PWAs, enquanto o backend Node Express permanece no Vercel.

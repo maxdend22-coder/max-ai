@@ -98,6 +98,20 @@ function parseModelJson(text: string): any {
   return JSON.parse(trimmed.slice(first, last + 1));
 }
 
+export function validateLocalSoftwareProjectRequest(rawInput: { title?: unknown; projectType?: unknown; objective?: unknown; generated?: unknown }) {
+  validateSoftwareProjectRequest(rawInput);
+  let generated: unknown = rawInput.generated;
+  if (typeof generated === 'string') {
+    try { generated = parseModelJson(generated); }
+    catch { throw Object.assign(new Error('O Qwen local não retornou um projeto estruturado válido.'), { status: 400, code: 'INVALID_LOCAL_GENERATION' }); }
+  }
+  if (!generated || typeof generated !== 'object' || Array.isArray(generated)) {
+    throw Object.assign(new Error('O Qwen local não retornou um projeto estruturado válido.'), { status: 400, code: 'INVALID_LOCAL_GENERATION' });
+  }
+  try { normalizeGenerated(generated); }
+  catch { throw Object.assign(new Error('Os arquivos gerados são inválidos. Revise o projeto e tente novamente.'), { status: 400, code: 'INVALID_LOCAL_GENERATION' }); }
+}
+
 function normalizeGenerated(data: any): Pick<SoftwareProject, 'summary' | 'architecture' | 'steps' | 'files' | 'runInstructions' | 'deployInstructions' | 'limitations'> {
   const filesRaw = Array.isArray(data.files) ? data.files : [];
   const files: SoftwareFile[] = filesRaw.slice(0, 16)

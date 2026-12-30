@@ -94,13 +94,34 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(beforeVideoCompletion?.subscription.status, 'not_started');
     assert.equal(beforeVideoCompletion?.subscription.trialGrantedAt, null);
 
+    const completedAttemptId = videoAttemptId;
     const completeVideo = await fetch(`${base}/video/local/complete`, {
       method: 'POST',
       headers: headers(videoUid),
-      body: JSON.stringify({ attemptId: videoAttemptId }),
+      body: JSON.stringify({ attemptId: completedAttemptId }),
     });
     assert.equal(completeVideo.status, 200);
-    videoAttemptId = '';
+    const completedRecord = await getRecord('videoLocalAttempts', completedAttemptId);
+    assert.equal(completedRecord?.status, 'completed');
+
+    // A cancel arriving late must not erase a completed video authorization.
+    const lateCancel = await fetch(`${base}/video/local/cancel`, {
+      method: 'POST',
+      headers: headers(videoUid),
+      body: JSON.stringify({ attemptId: completedAttemptId }),
+    });
+    assert.equal(lateCancel.status, 200);
+
+    // Simulate a lost HTTP response: retrying completion is idempotent.
+    const retryCompletion = await fetch(`${base}/video/local/complete`, {
+      method: 'POST',
+      headers: headers(videoUid),
+      body: JSON.stringify({ attemptId: completedAttemptId }),
+    });
+    assert.equal(retryCompletion.status, 200);
+    const retryBody = await retryCompletion.json() as { alreadyCompleted: boolean };
+    assert.equal(retryBody.alreadyCompleted, true);
+
     const afterVideoCompletion = await getRecord('users', videoUid);
     assert.equal(afterVideoCompletion?.subscription.status, 'trial');
     assert.ok(afterVideoCompletion?.subscription.trialGrantedAt > 0);

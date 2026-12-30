@@ -99,14 +99,48 @@ test('assinatura paga permite duração-alvo de até 24 horas', async () => {
   assert.equal(stored?.subscription.planId, 'VIDEO_PRO');
 });
 
-test('quando a assinatura paga completa 720 horas, volta ao teste grátis', async () => {
-  const user = { uid: `test-renew-${Date.now()}`, email: 'renova@local.invalid', role: 'client' as const };
-  await ensureUserAccount(user);
-  await setRecord('users', user.uid, { subscription: { planId: 'VIDEO_PRO', status: 'active', startedAt: Date.now() - 30 * 24 * HOUR_MS, expiresAt: Date.now() - 1, cycle: 0 } }, true);
-  const state = await (await import('../src/services/subscription.js')).getSubscription(user);
-  assert.equal(state.subscription.planId, 'TRIAL');
+test('assinatura paga expirada não concede um segundo teste grátis', async () => {
+  const user = { uid: `test-paid-expired-${Date.now()}`, email: 'renova@local.invalid', role: 'client' as const };
+  const account = await ensureUserAccount(user);
+  const originalTrialGrant = account.trialGrantedAt;
+  await setRecord('users', user.uid, {
+    subscription: {
+      planId: 'VIDEO_PRO',
+      status: 'active',
+      startedAt: Date.now() - 30 * 24 * HOUR_MS,
+      expiresAt: Date.now() - 1,
+      lastPaymentId: 'expired-paid-cycle',
+      processedPaymentIds: ['expired-paid-cycle'],
+      cycle: 0,
+    },
+  }, true);
+
+  const state = await getSubscription(user);
+  assert.equal(state.subscription.planId, 'FREE_EXPIRED');
+  assert.equal(state.subscription.status, 'expired');
   assert.equal(state.subscription.cycle, 1);
-  assert.ok(state.subscription.trialEndsAt > Date.now());
+  assert.equal(state.account.trialGrantedAt, originalTrialGrant);
+  await assert.rejects(
+    () => assertModeAccess(user, 'general'),
+    (error: any) => error.code === 'SUBSCRIPTION_REQUIRED',
+  );
+
+  // Repeated reads/login backfill cannot create a new free period.
+  const accountAfterRead = await ensureUserAccount(user);
+  assert.equal(accountAfterRead.subscription.planId, 'FREE_EXPIRED');
+  assert.equal(accountAfterRead.trialGrantedAt, originalTrialGrant);
+});
+
+test('perfil com teste previamente concedido não recebe trial novamente se o campo subscription sumir', async () => {
+  const user = { uid: `test-trial-backfill-once-${Date.now()}`, email: 'trial-once@local.invalid', role: 'client' as const };
+  const account = await ensureUserAccount(user);
+  const originalTrialGrant = account.trialGrantedAt;
+
+  await setRecord('users', user.uid, { subscription: null }, true);
+  const restored = await ensureUserAccount(user);
+  assert.equal(restored.subscription.planId, 'FREE_EXPIRED');
+  assert.equal(restored.subscription.status, 'expired');
+  assert.equal(restored.trialGrantedAt, originalTrialGrant);
 });
 
 test('quando o teste grátis acaba, o acesso aos modos pagos é bloqueado', async () => {

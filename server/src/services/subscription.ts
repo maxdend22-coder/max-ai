@@ -28,44 +28,76 @@ export const publicPlans = {
 
 export async function ensureUserAccount(user: AuthUser) {
   const existing = await getRecord('users', user.uid);
-  if (existing?.subscription?.planId) return existing;
+  const existingSubscription = existing?.subscription || {};
+  if (existingSubscription.planId) return existing;
 
   const now = Date.now();
+  const previousTrialGrant = Number(
+    existing?.trialGrantedAt
+      || existingSubscription.trialGrantedAt
+      || existingSubscription.trialEndsAt && Number(existingSubscription.startedAt || 0)
+      || 0,
+  );
+
+  if (previousTrialGrant > 0) {
+    const expiredSubscription = {
+      ...existingSubscription,
+      planId: 'FREE_EXPIRED',
+      status: 'expired',
+      startedAt: Number(existingSubscription.startedAt || previousTrialGrant),
+      trialGrantedAt: previousTrialGrant,
+      trialEndsAt: Number(existingSubscription.trialEndsAt || previousTrialGrant + env.freeTrialHours * HOUR_MS),
+      expiredAt: Number(existingSubscription.expiredAt || now),
+      expiresAt: null,
+      cycle: Number(existingSubscription.cycle || 0),
+    };
+    await setRecord('users', user.uid, {
+      email: existing?.email || user.email,
+      role: existing?.role || user.role,
+      disabled: Boolean(existing?.disabled),
+      trialGrantedAt: previousTrialGrant,
+      subscription: expiredSubscription,
+    }, true);
+    return (await getRecord('users', user.uid)) || {
+      ...existing,
+      trialGrantedAt: previousTrialGrant,
+      subscription: expiredSubscription,
+    };
+  }
+
   const initialSubscription = {
     planId: 'TRIAL',
     status: 'trial',
     startedAt: now,
+    trialGrantedAt: now,
     trialEndsAt: now + env.freeTrialHours * HOUR_MS,
     expiresAt: null,
     cycle: 0,
   };
 
+  const accountFields = {
+    email: existing?.email || user.email,
+    role: existing?.role || user.role,
+    disabled: Boolean(existing?.disabled),
+    trialGrantedAt: now,
+    subscription: initialSubscription,
+  };
+
   if (existing) {
-    // Auth middleware may create the identity profile before billing initializes it.
-    // Backfill the trial exactly once for legacy/incomplete profiles without touching
-    // an existing plan, role, suspension flag, or account creation timestamp.
-    await setRecord('users', user.uid, {
-      email: existing.email || user.email,
-      role: existing.role || user.role,
-      disabled: Boolean(existing.disabled),
-      subscription: initialSubscription,
-    }, true);
+    // Auth may create an identity profile before billing initializes it.
+    // Grant the trial exactly once and preserve the profile's original identity data.
+    await setRecord('users', user.uid, accountFields, true);
     return (await getRecord('users', user.uid)) || {
       ...existing,
-      email: existing.email || user.email,
-      role: existing.role || user.role,
-      disabled: Boolean(existing.disabled),
-      subscription: initialSubscription,
+      ...accountFields,
     };
   }
 
   const fresh = {
     uid: user.uid,
-    email: user.email,
-    role: user.role,
+    ...accountFields,
     disabled: false,
     createdAt: now,
-    subscription: initialSubscription,
   };
   await setRecord('users', user.uid, fresh, false);
   return { id: user.uid, ...fresh };
@@ -77,16 +109,20 @@ export async function getSubscription(user: AuthUser) {
   const now = Date.now();
 
   if (subscription.planId === 'VIDEO_PRO' && subscription.expiresAt && now >= subscription.expiresAt) {
-    const cycle = Number(subscription.cycle || 0) + 1;
     subscription = {
-      planId: 'TRIAL', status: 'trial', startedAt: now,
-      trialEndsAt: now + env.freeTrialHours * HOUR_MS,
-      expiresAt: null, cycle,
+      ...subscription,
+      planId: 'FREE_EXPIRED',
+      status: 'expired',
+      expiredAt: now,
+      cycle: Number(subscription.cycle || 0) + 1,
     };
     await setRecord('users', user.uid, { subscription }, true);
   } else if (subscription.planId === 'TRIAL' && subscription.trialEndsAt && now >= subscription.trialEndsAt) {
     subscription = { ...subscription, planId: 'FREE_EXPIRED', status: 'expired', expiredAt: now };
-    await setRecord('users', user.uid, { subscription }, true);
+    await setRecord('users', user.uid, {
+      trialGrantedAt: account.trialGrantedAt || subscription.trialGrantedAt || subscription.startedAt || now,
+      subscription,
+    }, true);
   }
 
   const plan = publicPlans[subscription.planId as keyof typeof publicPlans] || publicPlans.FREE_EXPIRED;

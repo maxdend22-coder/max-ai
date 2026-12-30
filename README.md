@@ -16,7 +16,7 @@ Projeto preservado e evoluído a partir do material original em `docs/original/`
 - **Comandos por voz reais** via Web Speech API (`pt-BR`) e leitura de respostas em voz alta (`SpeechSynthesis`).
 - **Histórico persistente de conversas** salvo no backend (`/api/chat/sessions`).
 - **Fábrica de Projetos aprimorada**: filtro de projetos, editor de arquivos com salvamento no backend, prévia ao vivo em `iframe` isolado, cópia rápida de código, exclusão de projetos e exportação completa em ZIP.
-- **Estúdio de Vídeos**: acesso web assistido ao IMA Video, sem exigir ComfyUI, modelos locais ou chave de API da MAX AI. O prompt é copiado manualmente; a geração e o download ocorrem no site externo.
+- **Estúdio de Vídeos**: geração local no navegador com Diffusers.js + Wan 2.1 via WebGPU. Usa a GPU do próprio celular, notebook ou computador compatível; não exige ComfyUI, Ollama, agente desktop ou chave de API. O modelo é baixado após autorização (aprox. 6,7 GB). IMA Video fica apenas como alternativa externa para aparelhos incompatíveis.
 - **Painel do Proprietário completo**: gestão de usuários/papéis (`client`/`owner`), suspensão/reativação de contas, ativação manual do plano único (`VIDEO_PRO` como identificador interno), teste grátis e expiração (`TRIAL`, `FREE_EXPIRED`), download direto de ZIP/MP4 e painel de **Integrações** (diagnóstico sem expor segredos).
 - **Segurança reforçada**: rate limiting nas rotas de IA/fábrica/vídeo/cobrança, trava de escrita concorrente no armazenamento local JSON e regras/índices do Firestore atualizados (`appConfig`, `softwareProjects`, `chatSessions`).
 - **Pronto para Replit**: arquivos `.replit`, `replit.nix` e scripts `npm run build:replit` / `npm run start:replit`.
@@ -26,12 +26,12 @@ Projeto preservado e evoluído a partir do material original em `docs/original/`
 
 | Regra | Padrão |
 |---|---:|
-| Teste grátis inicial | 5 horas a partir do primeiro login |
-| Vídeo no teste grátis | Atalho para gerador externo IMA Video; regras próprias do fornecedor |
-| Plano único MAX AI Completo (programação + acesso ao gerador externo de vídeo) | R$ 180 / 30 dias |
+| Teste grátis inicial | 5 horas a partir da primeira tarefa concluída com sucesso |
+| Geração de vídeo | Local no navegador; sujeita à compatibilidade WebGPU, espaço/memória do aparelho e perfis curtos de 2–5 segundos |
+| Plano único MAX AI Completo (programação + geração local de vídeo) | R$ 180 / 30 dias |
 | Duração da assinatura paga | 720 horas (30 dias exatos) |
-| Limites de vídeo | Definidos pela IMA; a MAX AI não consegue aplicar ou garantir cotas do serviço externo |
-| Tokens | Sem contador artificial próprio; sujeito às cotas e limites do provedor |
+| Limites de vídeo | Dependem do hardware/navegador; processamento executado no aparelho do cliente |
+| IA de vídeo | Sem cobrança por chamada de API; download inicial do modelo Wan 2.1 (~6,7 GB) |
 | Após expirar plano pago | Volta a um novo período de teste de 5 horas |
 
 ## Comandos principais
@@ -65,7 +65,7 @@ npm run start:replit
 
 ## Publicação e pendências externas
 
-- **Vídeo web:** o Estúdio abre o IMA Video em uma nova aba. A IMA anuncia esse modo como gratuito e sem cota diária, mas isso é uma declaração do fornecedor; a integração é manual, sem API gratuita documentada para geração/importação automática. Consulte [`docs/LOCAL_AI_ENGINES.md`](docs/LOCAL_AI_ENGINES.md) para limites e privacidade.
+- **Geração local de vídeo:** o Estúdio executa Wan 2.1 pelo Diffusers.js/WebGPU no navegador. A compatibilidade é verificada antes do download; a checagem inicial não garante memória suficiente em todos os aparelhos. Leia [`docs/LOCAL_AI_ENGINES.md`](docs/LOCAL_AI_ENGINES.md).
 
 - **Deploy no Replit:** siga [`docs/REPLIT_DEPLOY.md`](docs/REPLIT_DEPLOY.md).
 - **Deploy em VPS/Docker ou Firebase Hosting:** siga [`docs/DEPLOY.md`](docs/DEPLOY.md).

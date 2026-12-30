@@ -25,6 +25,7 @@ function parseOrigins(...values: Array<string | undefined>): string[] {
   return Array.from(origins);
 }
 
+const nodeEnv = process.env.NODE_ENV || 'development';
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const ownerOrigin = process.env.OWNER_ORIGIN || 'http://localhost:5174';
 

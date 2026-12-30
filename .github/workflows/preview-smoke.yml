@@ -67,7 +67,23 @@ jobs:
                 }
               }
 
-              console.log('API Preview acessível e Supabase Auth configurado.');
+              const publicConfigResponse = await fetch(`${base}/api/public-config`, {
+                headers: { origin: origins[0] },
+                signal: AbortSignal.timeout(10_000),
+              });
+              const publicConfig = await publicConfigResponse.json();
+              const paidPlan = publicConfig.plans?.VIDEO_PRO;
+              if (!publicConfigResponse.ok
+                || publicConfig.paid?.priceBRL !== 180
+                || publicConfig.paid?.durationHours !== 720
+                || publicConfig.trial?.hours !== 5
+                || paidPlan?.priceBRL !== 180
+                || !paidPlan.allowedModes?.includes('programming')
+                || !paidPlan.allowedModes?.includes('video')) {
+                throw new Error(`Plano público divergente: ${JSON.stringify(publicConfig)}`);
+              }
+
+              console.log('API Preview acessível, Auth Supabase configurado, CORS correto e plano comercial validado.');
               console.log(JSON.stringify({
                 service: health.service,
                 version: health.version,
@@ -78,9 +94,14 @@ jobs:
                 storage: health.storage,
                 videoProviderMode: health.videoProviderMode,
                 aiConfigured: health.aiConfigured,
+                plan: {
+                  priceBRL: publicConfig.paid.priceBRL,
+                  durationHours: publicConfig.paid.durationHours,
+                  trialHours: publicConfig.trial.hours,
+                  allowedModes: paidPlan.allowedModes,
+                },
                 corsOriginsVerified: origins,
               }, null, 2));
-
               if (health.persistentStorageConfigured !== true || health.persistentStorageReachable !== true) {
                 throw new Error('PostgreSQL do Supabase configurado, mas sem leitura real confirmada. Verifique SUPABASE_SECRET_KEY e a tabela max_ai_records.');
               }

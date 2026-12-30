@@ -1,13 +1,9 @@
-max IA — painel do Proprietário
+MAX AI — Console privado do Proprietário
 
-A logo oficial max IA está aplicada à tela de acesso, à navegação e ao ícone de instalação.
+Esta interface é exclusivamente administrativa e não faz parte do produto público MAX AI Cliente.
 
-Painel separado para consultar contas, analisar pagamentos, ver projetos de vídeo e acompanhar sites, SaaS e aplicativos criados pelos clientes.
+NUNCA publicar apps/owner/dist em Cloudflare Pages público, Vercel público, Replit público, domínio pages.dev, pasta /owner de API pública, GitHub Release ou artefato de distribuição. Nunca entregar o bundle a clientes.
 
-Para instalar como PWA:
-1. Gere o build de produção e publique apps/owner/dist em HTTPS, em endereço separado do cliente.
-2. Configure VITE_API_BASE_URL e VITE_FIREBASE_* antes do build.
-3. Cadastre o e-mail de proprietário em OWNER_EMAILS no backend.
-4. Abra a URL HTTPS no Chrome e escolha “Instalar aplicativo”.
+O projeto Cloudflare max-ai-owner deve permanecer desconectado do Git e sem implantações. Em Production, o servidor MAX AI não serve a pasta Owner. O código fica somente no repositório privado e em ambiente administrativo privado aprovado pelo proprietário.
 
-O pacote de código-fonte não é um APK nem um instalador .exe. Depende da API e das credenciais Firebase em produção.
+O backend concede o papel owner exclusivamente a endereços definidos pelo proprietário em OWNER_EMAILS; cadastro público e dados de perfil não podem conceder essa permissão.

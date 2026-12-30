@@ -12,7 +12,6 @@ import {
   createPayment,
   getPublicConfig,
   getSubscription,
-  activatePaidPlan,
   adminUpdateUser,
   getIntegrationsStatus,
 } from '../services/subscription.js';
@@ -395,15 +394,11 @@ apiRouter.get('/billing/payments/:paymentId', requireAuth, billingLimiter, async
   }
 });
 
-apiRouter.post('/billing/submit-proof', requireAuth, async (req, res) => {
-  const user = (req as AuthedRequest).user!;
-  const paymentId = String(req.body?.paymentId || '');
-  const proofReference = String(req.body?.proofReference || '').trim().slice(0, 200);
-  if (!paymentId || !proofReference) return res.status(400).json({ error: 'INVALID_PROOF', message: 'Informe o identificador do pagamento e do comprovante.' });
-  const payment = await getRecord('payments', paymentId);
-  if (!payment || payment.uid !== user.uid || payment.status !== 'PENDING') return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Cobrança não encontrada ou já processada.' });
-  await setRecord('payments', paymentId, { proofReference, proofSentAt: Date.now(), status: 'PROOF_SENT' }, true);
-  res.json({ ok: true, message: 'Comprovante enviado para análise do proprietário.' });
+apiRouter.post('/billing/submit-proof', requireAuth, async (_req, res) => {
+  return res.status(409).json({
+    error: 'AUTOMATIC_PAYMENT_ONLY',
+    message: 'Envio de comprovante manual está desativado. O Pix será conciliado diretamente com o Sicoob após a integração ser homologada.',
+  });
 });
 
 /* ---------------- Owner Admin Panel ---------------- */
@@ -476,22 +471,11 @@ apiRouter.get('/owner/integrations', requireAuth, requireOwner, async (_req, res
   res.json(getIntegrationsStatus());
 });
 
-apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (req, res) => {
-  const paymentId = String(req.params.paymentId);
-  const approved = req.body?.approved === true;
-  const payment = await getRecord('payments', paymentId);
-  if (!payment) return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Pagamento não encontrado.' });
-  if (payment.status === 'APPROVED' || payment.status === 'REJECTED') return res.status(409).json({ error: 'PAYMENT_ALREADY_PROCESSED', message: 'Este pagamento já foi processado.' });
-  if (approved && payment.status !== 'PROOF_SENT') return res.status(400).json({ error: 'PROOF_REQUIRED', message: 'O cliente precisa enviar o comprovante antes da aprovação.' });
-  if (approved) {
-    // Activate first: if the payment-record write fails, a retry is safe because
-    // activatePaidPlan is idempotent for each payment ID.
-    await activatePaidPlan(payment.uid, paymentId);
-    await setRecord('payments', paymentId, { status: 'APPROVED', approvedAt: Date.now(), approvedBy: (req as AuthedRequest).user!.uid }, true);
-  } else {
-    await setRecord('payments', paymentId, { status: 'REJECTED', rejectedAt: Date.now(), rejectedBy: (req as AuthedRequest).user!.uid }, true);
-  }
-  res.json({ ok: true, status: approved ? 'APPROVED' : 'REJECTED' });
+apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (_req, res) => {
+  return res.status(409).json({
+    error: 'AUTOMATIC_PAYMENT_ONLY',
+    message: 'A MAX AI não aprova comprovantes manualmente. O plano só será ativado após conciliação automática e confirmação bancária do Sicoob.',
+  });
 });
 
 apiRouter.put('/owner/brand', requireAuth, requireOwner, async (req, res) => {

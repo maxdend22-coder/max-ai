@@ -472,11 +472,8 @@ function PaymentsTable({ payments, verifyPayment, saving }: { payments: any[]; v
           <div className="payment-status">
             <span className={`state ${p.status === 'REVIEW_REQUIRED' ? 'rejected' : p.status.toLowerCase()}`}>{p.status === 'APPROVED' ? 'Aprovado' : p.status === 'REJECTED' ? 'Recusado' : p.status === 'PROOF_SENT' ? 'Comprovante enviado' : p.status === 'REVIEW_REQUIRED' ? 'Exige revisão' : 'Pendente'}</span>
           </div>
-          {p.provider !== 'sicoob' && p.status !== 'APPROVED' && p.status !== 'REJECTED' && (
-            <div className="payment-actions">
-              <button disabled={saving || p.status !== 'PROOF_SENT'} className="approve" onClick={() => verifyPayment(p.paymentId, true)}><Check size={14} /> Aprovar</button>
-              <button disabled={saving} className="reject" onClick={() => verifyPayment(p.paymentId, false)}><X size={14} /> Recusar</button>
-            </div>
+          {p.status !== 'APPROVED' && p.status !== 'REJECTED' && (
+            <small className="tiny muted">Aguardando confirmação automática do Sicoob; não aprove comprovantes manualmente.</small>
           )}
         </article>
       ))}

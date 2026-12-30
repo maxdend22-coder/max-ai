@@ -5,15 +5,15 @@ O único produto destinado ao público é o **Aplicativo Cliente**. O Console do
 ## Segurança do proprietário — bloqueador obrigatório
 
 - [ ] Tornar o repositório GitHub max-ai privado. A conexão GitHub usada nesta sessão não oferece a operação de mudança de visibilidade; o proprietário precisa alterar em https://github.com/maxdend22-coder/max-ai/settings (Danger Zone → Change repository visibility → Make private).
-- [x] Desconectar o projeto Cloudflare Pages max-ai-owner do Git.
-- [x] Remover implantações Preview concluídas do projeto Owner.
-- [x] Manter publicação Production do projeto Owner desativada.
+- [x] Configurar Cloudflare Zero Trust/Access para proteger max-ai-owner.pages.dev e *.max-ai-owner.pages.dev.
+- [x] Criar identidade Cloudflare e política Allow restrita ao e-mail/conta do proprietário; sessão de 4 horas.
 - [x] Retirar a criação de ZIP/Release do Owner do workflow principal.
-- [x] Remover a origem Owner do teste público de CORS.
-- [x] Tornar o backend a fonte de autoridade do papel Owner; papéis antigos no banco não concedem acesso.
-- [ ] Após tornar o repositório privado, confirmar que a conexão Cloudflare do Cliente ainda consegue ler o Git e publicar Preview/Production.
-- [ ] Remover ou restringir artefatos históricos do Owner que tenham sido criados antes desta alteração; ao tornar o repositório privado, confirmar que os artifacts antigos não podem ser acessados publicamente.
-- [ ] Definir um endereço de administração privado (VPN/Cloudflare Access ou mecanismo equivalente) antes de voltar a disponibilizar o painel. Não reutilizar o hostname público antigo.
+- [x] Proteger o backend: allowlist OWNER_EMAILS em Supabase/Firebase, requireOwner nas rotas administrativas e bloqueio de bundle Owner em Production.
+- [x] Fazer o smoke test de CORS também validar a origem Owner protegida por Access, necessária para o painel chamar a API.
+- [ ] Tornar o repositório GitHub max-ai privado. O proprietário precisa alterar em https://github.com/maxdend22-coder/max-ai/settings (Danger Zone → Change repository visibility → Make private).
+- [ ] Depois de tornar o repositório privado, confirmar que Cloudflare Pages Cliente e o fluxo de build ainda conseguem acessar o Git.
+- [ ] Auditar e restringir artifacts históricos do Owner criados antes da mudança do workflow.
+- [ ] Revalidar login no Owner via Cloudflare Access com a conta do proprietário em navegador real.
 
 ## Inteligência artificial local
 
@@ -35,19 +35,20 @@ O único produto destinado ao público é o **Aplicativo Cliente**. O Console do
 ## Sicoob e mensalidades
 
 - O plano comercial desejado é MAX AI Completo por R$ 180/30 dias, incluindo programação e geração de vídeo.
-- [ ] Confirmar conta Sicoob PJ elegível e contratação do Pix Automático.
-- [ ] Obter credenciais e certificado oficiais de homologação, Client ID/segredos, chave Pix, endpoints e escopos.
-- [ ] Implementar o canal oficial habilitado pelo Sicoob, autenticação mTLS e webhook seguro.
-- [ ] Homologar autorização, cobrança, liquidação, cancelamento, vencimento, evento repetido e conciliação idempotente.
-- [ ] Depois de homologar, configurar secrets de Production e validar uma cobrança real controlada.
-- Até lá, a criação de cobranças permanece bloqueada e nenhum cliente deve ser anunciado como assinante pago. Não usar comprovante manual como substituto da confirmação bancária.
+- [ ] Confirmar conta Sicoob PJ elegível e contratação/adesão ao Pix Automático no Internet Banking Empresarial.
+- [ ] Para o início manual: criar um contrato no Internet Banking Sicoob para cada cliente, gerar QR Code/Pix Copia e Cola e enviar ao cliente para consentimento.
+- [ ] Conferir a liquidação diretamente no Internet Banking e só então ativar/renovar 30 dias no painel Owner.
+- [ ] Para automatizar a MAX AI: escolher API Pix Recebimentos ou CNAB 750 conforme o canal liberado ao cooperado; obter os layouts/contratos oficiais correspondentes.
+- [ ] Implementar conciliação idempotente, assinatura/segurança de eventos e atualização de plano apenas após liquidação confirmada.
+- [ ] Depois de homologar, configurar secrets de Production e validar cobrança controlada.
+- Até o checkout automático da MAX AI estar integrado, não mostrar como disponível no Cliente e não declarar cobrança automática ativa.
 
 ## Produção, autenticação e qualidade
 
 - [ ] Obter deployment Production READY da API (o registro atual de Production está em ERROR).
 - [ ] Configurar Supabase Auth e armazenamento persistente no ambiente Production.
 - [ ] Configurar VITE_API_BASE_URL, VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no build Production do Cliente; hoje as variáveis Production do Pages não estão configuradas.
-- [ ] Validar CORS somente do domínio Cliente, redirects de autenticação e recuperação de conta.
+- [ ] Validar CORS do Cliente e do Owner protegido por Access, redirects de autenticação e recuperação de conta.
 - [ ] Testar cadastro público como cliente, primeiro login, suspensão, expiração de trial, plano pago e separação de dados.
 - [ ] Executar suíte completa, smoke tests, auditoria de dependências e testes de segurança.
 - [ ] Validar termos, política de privacidade, suporte, cobrança e política de uso justo.

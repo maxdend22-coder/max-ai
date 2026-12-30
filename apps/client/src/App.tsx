@@ -952,14 +952,43 @@ export default function App() {
           <div className="brand-mark small"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
           <div><b>{brand.name}</b><small>ESPAÇO DO CLIENTE</small></div>
         </div>
-        <nav>
+        <div className="workspace-label"><span className="status-dot" /> WORKSPACE MAX AI</div>
+        <nav className="primary-navigation" aria-label="Navegação principal">
+          <div className="nav-section-label">CONVERSAR E CRIAR</div>
           <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><MessageSquare size={17} /> Assistente IA</button>
-          <button className={view === 'video' ? 'active' : ''} onClick={() => setView('video')}><Film size={17} /> Criar vídeos</button>
+          <button className={view === 'video' ? 'active' : ''} onClick={() => setView('video')}><Film size={17} /> Estúdio de vídeos</button>
           <button className={view === 'software' ? 'active' : ''} onClick={() => setView('software')}><Code2 size={17} /> Fábrica de projetos</button>
+          <div className="nav-section-label nav-section-spaced">BIBLIOTECA</div>
           <button className={view === 'memory' ? 'active' : ''} onClick={() => setView('memory')}><Brain size={17} /> Memória</button>
+          <div className="nav-section-label nav-section-spaced">SUA CONTA</div>
           <button className={view === 'plans' ? 'active' : ''} onClick={() => setView('plans')}><CreditCard size={17} /> Planos e assinatura</button>
           <button className={view === 'local' ? 'active' : ''} onClick={() => setView('local')}><Cpu size={17} /> IA deste computador</button>
         </nav>
+        {view === 'chat' && (
+          <section className="sidebar-conversations" aria-label="Histórico de conversas">
+            <div className="sidebar-section-head">
+              <span>RECENTES</span>
+              <button type="button" className="sidebar-new-chat" onClick={startNewChat} title="Nova conversa"><Plus size={15} /></button>
+            </div>
+            <div className="sidebar-conversation-list">
+              {chatSessions.length === 0 ? (
+                <p className="sidebar-empty">Suas conversas aparecerão aqui.</p>
+              ) : (
+                chatSessions.map((s) => (
+                  <div key={s.id} className={`chat-session-item ${activeChatId === s.id ? 'active' : ''}`}>
+                    <button type="button" onClick={() => openChatSession(s.id)}>
+                      <b>{s.title}</b>
+                      <small>{s.messageCount} mensagens</small>
+                    </button>
+                    <button type="button" className="icon-danger" title="Excluir conversa" onClick={() => deleteChatSession(s.id)}>
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        )}
         <div className="sidebar-bottom">
           <div className="user-mini">
             <div className="avatar">{(session.email[0] || 'C').toUpperCase()}</div>
@@ -979,7 +1008,7 @@ export default function App() {
           </div>
         </header>
 
-        <section className="content">
+        <section className={view === 'chat' ? 'content content-chat' : 'content'}>
           <div className="welcome-row">
             <div>
               <div className="eyebrow">CENTRAL DE CRIAÇÃO</div>
@@ -1011,31 +1040,7 @@ export default function App() {
           {notice && <div className="notice-banner"><span>{notice}</span><button onClick={() => setNotice('')}><X size={16} /></button></div>}
 
           {view === 'chat' && (
-            <div className="chat-layout">
-              <aside className="panel chat-history-panel">
-                <div className="chat-history-head">
-                  <b>CONVERSAS</b>
-                  <button type="button" className="new-chat-btn" onClick={startNewChat}><Plus size={14} /> Nova</button>
-                </div>
-                <div className="chat-history-list">
-                  {chatSessions.length === 0 ? (
-                    <p className="tiny muted" style={{ padding: '10px 4px' }}>Suas conversas aparecerão aqui.</p>
-                  ) : (
-                    chatSessions.map((s) => (
-                      <div key={s.id} className={`chat-session-item ${activeChatId === s.id ? 'active' : ''}`}>
-                        <button type="button" onClick={() => openChatSession(s.id)}>
-                          <b>{s.title}</b>
-                          <small>{s.messageCount} msg</small>
-                        </button>
-                        <button type="button" className="icon-danger" title="Excluir conversa" onClick={() => deleteChatSession(s.id)}>
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </aside>
-
+            <div className="chat-layout chat-layout-single">
               <div className="chat-panel panel">
                 <div className="panel-heading">
                   <div className="icon-tile"><Bot size={20} /></div>

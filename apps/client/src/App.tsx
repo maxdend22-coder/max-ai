@@ -188,7 +188,7 @@ export default function App() {
       if (register && !accepted) throw new Error('Aceite a política de privacidade para criar sua conta.');
       if (supabase) {
         const result = register
-          ? await supabase.auth.signUp({ email: email.trim(), password })
+          ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin } })
           : await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
         if (!result.data.session) {

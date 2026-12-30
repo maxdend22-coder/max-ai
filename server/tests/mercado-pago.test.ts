@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { resolveMercadoPagoTestMode } from '../src/config/env.js';
 import {
+  buildMercadoPagoAuthorizationUrl,
   decryptSecret,
   encryptSecret,
   isValidBrazilianCpf,
@@ -9,6 +11,34 @@ import {
 } from '../src/services/mercadoPago.js';
 
 const encryptionKey = 'a'.repeat(64);
+
+test('Preview usa tokens sandbox por padrão e Produção nunca aceita sandbox por engano', () => {
+  assert.equal(resolveMercadoPagoTestMode(undefined, 'development'), true);
+  assert.equal(resolveMercadoPagoTestMode(undefined, 'preview'), true);
+  assert.equal(resolveMercadoPagoTestMode('true', 'development'), true);
+  assert.equal(resolveMercadoPagoTestMode('false', 'development'), false);
+  assert.equal(resolveMercadoPagoTestMode(undefined, 'production'), false);
+  assert.equal(resolveMercadoPagoTestMode('false', 'production'), false);
+  assert.throws(() => resolveMercadoPagoTestMode('true', 'production'));
+  assert.throws(() => resolveMercadoPagoTestMode('maybe', 'development'));
+});
+
+test('URL OAuth Mercado Pago solicita offline_access e protege o fluxo com PKCE S256', () => {
+  const url = new URL(buildMercadoPagoAuthorizationUrl({
+    clientId: 'app-123',
+    redirectUri: 'https://example.invalid/callback',
+    state: 'opaque-state',
+    codeChallenge: 'challenge-value',
+  }));
+  assert.equal(url.origin, 'https://auth.mercadopago.com');
+  assert.equal(url.pathname, '/authorization');
+  assert.equal(url.searchParams.get('client_id'), 'app-123');
+  assert.equal(url.searchParams.get('redirect_uri'), 'https://example.invalid/callback');
+  assert.equal(url.searchParams.get('state'), 'opaque-state');
+  assert.equal(url.searchParams.get('scope'), 'offline_access');
+  assert.equal(url.searchParams.get('code_challenge'), 'challenge-value');
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+});
 
 test('tokens do Mercado Pago são criptografados com autenticação e podem ser recuperados', () => {
   const original = JSON.stringify({

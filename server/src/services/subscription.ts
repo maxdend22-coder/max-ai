@@ -349,7 +349,7 @@ export function getIntegrationsStatus() {
         configured: false,
         mode: 'per-device',
         requiredEnv: [],
-        note: 'A MAX AI não usa Gemini nem chaves de API de IA. Cada cliente conecta o MAX AI Local e executa Qwen no próprio computador; o painel não vê modelos instalados nos dispositivos dos clientes.',
+        note: 'A MAX AI não usa chaves de API para inteligência artificial. Cada cliente conecta o MAX AI Local e executa Qwen no próprio computador; o painel não vê modelos instalados nos dispositivos dos clientes.',
       },
       {
         id: 'wan22-local',

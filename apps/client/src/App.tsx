@@ -127,7 +127,7 @@ export default function App() {
   const [softwareAudience, setSoftwareAudience] = useState('');
   const [softwareFeatures, setSoftwareFeatures] = useState('');
   const [softwareStack, setSoftwareStack] = useState('HTML, CSS e JavaScript');
-  const [softwareUseLocalQwen, setSoftwareUseLocalQwen] = useState(false);
+  const [softwareUseLocalQwen, setSoftwareUseLocalQwen] = useState(true);
   const [activeSoftware, setActiveSoftware] = useState<SoftwareProject | null>(null);
   const [selectedSoftwareFile, setSelectedSoftwareFile] = useState('');
   const [fileDraft, setFileDraft] = useState('');
@@ -138,7 +138,7 @@ export default function App() {
   const [localStatus, setLocalStatus] = useState<any>(null);
   const [localError, setLocalError] = useState('');
   const [localBusy, setLocalBusy] = useState(false);
-  const [useLocalChat, setUseLocalChat] = useState(false);
+  const [useLocalChat, setUseLocalChat] = useState(true);
   const [localChatPrompt, setLocalChatPrompt] = useState('');
   const [localChatAnswer, setLocalChatAnswer] = useState('');
   const [localVideoPrompt, setLocalVideoPrompt] = useState('');
@@ -204,7 +204,7 @@ export default function App() {
 
 
   useEffect(() => {
-    if (view !== 'local' && view !== 'software') return;
+    if (view !== 'local' && view !== 'software' && view !== 'video' && view !== 'chat') return;
     let active = true;
     const refreshLocal = async () => {
       try {
@@ -475,17 +475,7 @@ export default function App() {
         return;
       }
 
-      const answer = await request<any>('/ai/chat', session, {
-        method: 'POST',
-        body: JSON.stringify({ message: current, history, useMemory, language: locale, sessionId: activeChatId || undefined }),
-      });
-      const suffix = answer.demo ? '\n\n[Modo demonstração]' : '';
-      setMessages((old) => [...old, { role: 'assistant', content: String(answer.text || '') + suffix }]);
-      if (answer.sessionId) {
-        setActiveChatId(answer.sessionId);
-        const updatedList = await request<ChatSessionMeta[]>('/chat/sessions', session).catch(() => null);
-        if (updatedList) setChatSessions(updatedList);
-      }
+      throw new Error('A MAX AI não utiliza IA em nuvem. Conecte o MAX AI Local, instale Qwen (Ollama) e deixe o modo local ativado para conversar sem chave de API.');
     } catch (e: any) {
       const detail = e.message || 'Falha ao enviar a mensagem.';
       setError(useLocalChat ? `${detail} A mensagem não foi enviada para a nuvem.` : detail);
@@ -494,17 +484,12 @@ export default function App() {
   }
 
   async function createProject(e: FormEvent) {
-    e.preventDefault(); if (!session) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const project = await request<Project>('/video/projects', session, {
-        method: 'POST',
-        body: JSON.stringify({ title, prompt, targetDurationSeconds: durationMinutes * 60, style: videoStyle }),
-      });
-      setProjects((old) => [project, ...old]); setTitle(''); setPrompt('');
-      setNotice('Projeto audiovisual criado com sucesso.');
-    } catch (e: any) { setError(e.message); if (e.message.toLowerCase().includes('teste') || e.message.toLowerCase().includes('plano')) setView('plans'); }
-    finally { setBusy(false); }
+    e.preventDefault();
+    if (!session || !prompt.trim()) return;
+    if (!localToken) { setError('Conecte o MAX AI Local e prepare o Wan 2.2 em “IA local” para gerar vídeos sem chave de API.'); setView('local'); return; }
+    if (!localStatus?.videoReady) { setError('Wan 2.2 ainda não está pronto. Verifique ComfyUI e instale os três arquivos do modelo em “IA local”.'); setView('local'); return; }
+    const clipPrompt = `${prompt.trim()}\nEstilo visual: ${videoStyle}. Nome do projeto: ${title.trim() || 'Vídeo MAX AI'}. Gere uma cena coerente e visualmente refinada.`;
+    await createLocalVideo(undefined, clipPrompt);
   }
 
   async function deleteVideoProject(projectId: string) {
@@ -599,12 +584,7 @@ export default function App() {
         title: softwareTitle, projectType: softwareType, objective: softwareObjective,
         audience: softwareAudience, features: softwareFeatures, stack: softwareStack,
       };
-      const project = softwareUseLocalQwen
-        ? await generateSoftwareWithLocalQwen(projectInput)
-        : await request<SoftwareProject>('/software/projects', session, {
-            method: 'POST',
-            body: JSON.stringify(projectInput),
-          });
+      const project = await generateSoftwareWithLocalQwen(projectInput);
       setSoftwareProjects((old) => [project, ...old.filter((item) => item.projectId !== project.projectId)]);
       setActiveSoftware(project);
       const firstFile = project.files?.[0];
@@ -758,8 +738,12 @@ export default function App() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error === 'INVALID_PAIR_CODE' ? 'Código incorreto. Confira o código no aplicativo local.' : data.message || 'Não foi possível parear o agente local.');
       setLocalToken(data.token);
+      setUseLocalChat(true);
+      setSoftwareUseLocalQwen(true);
       sessionStorage.setItem('max-ai-local-token', data.token);
       setLocalPairCode('');
+      setUseLocalChat(true);
+      setSoftwareUseLocalQwen(true);
       setNotice('Computador pareado com a MAX AI. Os modelos locais continuam no seu computador.');
     } catch (e: any) { setLocalError(e.message); }
     finally { setLocalBusy(false); }
@@ -874,15 +858,17 @@ export default function App() {
     finally { setLocalBusy(false); }
   }
 
-  async function createLocalVideo(e: FormEvent) {
-    e.preventDefault();
-    if (!localToken || !localVideoPrompt.trim()) return;
+  async function createLocalVideo(e?: FormEvent, promptOverride?: string) {
+    e?.preventDefault();
+    const effectivePrompt = String(promptOverride ?? localVideoPrompt).trim();
+    if (!localToken || !effectivePrompt) return;
     setLocalBusy(true); setLocalError(''); setLocalVideoJob({ state: 'queued' });
     try {
+      await request('/video/local/authorize', session!, { method: 'POST' });
       const queued = await fetch('http://127.0.0.1:4317/v1/video', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
-        body: JSON.stringify({ prompt: localVideoPrompt.trim(), width: 832, height: 480, frames: 49, fps: 24, steps: 20 })
+        body: JSON.stringify({ prompt: effectivePrompt, width: 832, height: 480, frames: 49, fps: 24, steps: 20 })
       });
       const queueData = await queued.json().catch(() => ({}));
       if (!queued.ok) throw new Error(queueData.message || queueData.error || `Falha ao iniciar vídeo: HTTP ${queued.status}`);
@@ -898,7 +884,7 @@ export default function App() {
         if (result.state === 'failed') throw new Error('O ComfyUI informou falha na geração. Verifique os logs locais e a compatibilidade da GPU.');
       }
       throw new Error('A geração ainda está em andamento. Volte a consultar o estado no agente local.');
-    } catch (e: any) { setLocalError(e.message); setLocalVideoJob((old: any) => old ? { ...old, state: 'failed' } : null); }
+    } catch (e: any) { setLocalError(e.message); setError(e.message); setLocalVideoJob((old: any) => old ? { ...old, state: 'failed' } : null); if (String(e.message).toLowerCase().includes('teste') || String(e.message).toLowerCase().includes('plano')) setView('plans'); }
     finally { setLocalBusy(false); }
   }
 
@@ -1130,14 +1116,11 @@ export default function App() {
                   <div><b>{brand.name.toUpperCase()}</b><small>{t('Assistente inteligente')} · {locale}</small></div>
                   <label className="memory-toggle"><input type="checkbox" checked={useMemory} onChange={(e) => setUseMemory(e.target.checked)} /> {t('Usar memória')}</label>
                   {localToken ? (
-                    <label className="memory-toggle local-chat-toggle" title="Quando ativado, a conversa será processada neste computador e não será enviada à IA de nuvem.">
-                      <input type="checkbox" checked={useLocalChat} onChange={(e) => setUseLocalChat(e.target.checked)} />
-                      {t('Qwen local')}
-                    </label>
+                    <span className="memory-toggle local-chat-toggle">Qwen local · sem API</span>
                   ) : (
-                    <button type="button" className="memory-toggle local-chat-link" onClick={() => setView('local')}>{t('Ativar Qwen local')}</button>
+                    <button type="button" className="memory-toggle local-chat-link" onClick={() => setView('local')}>{t('Conectar Qwen local')}</button>
                   )}
-                  <span className="live-pill">{useLocalChat ? t('Local') : t('Ativo')}</span>
+                  <span className="live-pill">{localToken ? t('Local') : t('Conexão necessária')}</span>
                 </div>
                 <div className="chat-messages">
                   {messages.length === 0 && (
@@ -1221,15 +1204,14 @@ export default function App() {
                   </select>
                 </label>
                 <label>{t('Descreva o vídeo')}<textarea required maxLength={12000} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
-                <label>{t('Duração do vídeo')}
-                  <div className="duration-control">
-                    <input type="number" min={1} max={Math.floor((billing?.plan?.videoMaxSeconds || 3600) / 60)} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} />
-                    <span>{t('minutos')} • {formatTime((durationMinutes || 0) * 60)}</span>
-                  </div>
-                  <small className="muted">{t('Seu plano permite até')} {formatTime(billing?.plan?.videoMaxSeconds || 3600)} {t('por projeto')}.</small>
-                </label>
-                <button className="primary" disabled={busy}><Sparkles size={17} />{busy ? t('Enviando projeto...') : t('Criar projeto audiovisual')}</button>
-                <p className="tiny muted">A geração real usa o gateway configurado no backend (<code>VIDEO_PROVIDER_MODE=http</code>). Em modo <code>mock</code>, gera vídeo sintético com FFmpeg para teste.</p>
+                <div className="local-engine-note"><b>Motor de vídeo:</b> Wan 2.2 TI2V-5B + ComfyUI no seu computador. Perfil atual: 832×480, 49 quadros a 24 fps (aprox. 2 segundos por clipe). Vídeos mais longos exigem montagem de várias cenas, que ainda não está implementada.</div>
+                <button className="primary" disabled={localBusy || !prompt.trim() || !localToken || !localStatus?.videoReady}><Sparkles size={17} />{localBusy ? t('Gerando com Wan 2.2...') : t('Gerar clipe com Wan 2.2')}</button>
+                <p className="tiny muted">Sem Gemini e sem chave de API. O vídeo é processado no computador pareado; você precisa ter ComfyUI, os modelos Wan 2.2 e hardware compatível instalados.</p>
+                {!localToken && <button type="button" className="secondary" onClick={() => setView('local')}>Conectar MAX AI Local</button>}
+                {localToken && !localStatus?.videoReady && <button type="button" className="secondary" onClick={() => setView('local')}>Preparar Wan 2.2</button>}
+                {localVideoJob?.state && <p className="tiny muted">Estado do vídeo: {localVideoJob.state}</p>}
+                {localVideoJob?.state === 'completed' && <button type="button" className="download-video" onClick={downloadLocalVideo}><Download size={14} /> Baixar MP4 gerado</button>}
+                {localError && <p className="tiny error">{localError}</p>}
               </form>
 
               <div className="panel projects-panel">
@@ -1345,8 +1327,8 @@ export default function App() {
                       </div>
                       <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> {t('Baixar ZIP')}</button>
                     </div>
-                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial criada sem chamar uma IA externa. Configure o provedor de IA no servidor para geração em nuvem.</p>}
-                    {activeSoftware.generationMode === 'local-qwen' && <p className="tiny muted">Gerado localmente pelo Qwen · não utilizou a API Gemini. Os arquivos foram salvos na sua conta MAX AI.</p>}
+                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial gerada sem o motor Qwen. Conecte o MAX AI Local para gerar código com IA.</p>}
+                    {activeSoftware.generationMode === 'local-qwen' && <p className="tiny muted">Gerado localmente pelo Qwen · sem chave de API ou serviço de nuvem. Os arquivos foram salvos na sua conta MAX AI.</p>}
 
                     <div className="software-tabs">
                       <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> {t('Arquivos & Editor')}</button>
@@ -1490,8 +1472,8 @@ export default function App() {
                   <li><Check size={16} /> Histórico persistente de conversas</li>
                   <li><Check size={16} /> Criação audiovisual</li>
                   <li><Check size={16} /> Fábrica de sites, SaaS e aplicativos com ZIP</li>
-                  <li><Check size={16} /> Até 1 hora por vídeo no teste</li>
-                  <li><Check size={16} /> Até 24 horas por vídeo no plano pago</li>
+                  <li><Check size={16} /> Geração local de clipes curtos com Wan 2.2</li>
+                  <li><Check size={16} /> Sem chave de API de IA; processamento no seu computador</li>
                 </ul>
                 {subscription?.planId !== 'VIDEO_PRO' && (
                   <>

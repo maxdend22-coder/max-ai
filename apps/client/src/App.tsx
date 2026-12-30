@@ -777,10 +777,7 @@ export default function App() {
             {authError && <p className="error">{authError}</p>}
             <button className="primary" type="submit">{register ? 'Criar minha conta' : 'Entrar'}</button>
           </form>
-          {(supabase || auth) && <button className="secondary" onClick={() => {
-            if (supabase) void supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }).then(({ error }) => { if (error) setAuthError(error.message); }).catch((e) => setAuthError(e.message));
-            else if (auth) void signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message));
-          }}>Continuar com Google</button>}
+          {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
           {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Entrar em modo de demonstração</button>}
           <button className="link" onClick={() => setRegister(!register)}>{register ? 'Já tenho conta? Entrar' : 'Criar conta gratuita'}</button>
           <p className="tiny muted">Sua central de criação: inteligência, voz, vídeos, sites, SaaS e aplicativos.</p>

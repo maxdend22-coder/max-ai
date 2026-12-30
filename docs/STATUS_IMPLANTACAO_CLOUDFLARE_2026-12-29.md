@@ -3,7 +3,7 @@
 Atualizado em: 2026-12-30
 Repositório: https://github.com/maxdend22-coder/max-ai
 Branch de trabalho: `feature/local-ai-engines`
-HEAD validado: `f36741b039e11b89dffc8ea8f850dd4ca3d49afd`
+HEAD validado: `d03dd6f0e01547edc2f91b7541a6b59cf50fff98`
 PR: https://github.com/maxdend22-coder/max-ai/pull/1 (Draft)
 
 ## Pré-visualizações publicadas
@@ -30,21 +30,22 @@ Os três endereços apontam para a branch de Preview. Cliente e Proprietário s�
 - Primeiro acesso do Proprietário pelo painel, com confirmação de e-mail. O papel `owner` só é concedido ao e-mail autorizado em `OWNER_EMAILS`.
 - Plano único MAX AI Completo: R$ 180 por 30 dias; teste grátis de 5 horas; programação e vídeo incluídos.
 
-## Validação automatizada — HEAD `f36741b`
+## Validação automatizada — HEAD `d03dd6f`
 
-- GitHub Actions principal: sucesso. **35 testes passaram, zero falharam**; build Cliente/Proprietário e empacotamento PWA concluídos.
+- GitHub Actions principal: sucesso. **37 testes passaram, zero falharam**; build Cliente/Proprietário e empacotamento PWA concluídos.
 - Auditoria de dependências: `npm audit` encontrou **0 vulnerabilidades**; relatório JSON sem findings.
 - GitHub Actions IA local: sucesso. Verificação de sintaxe e testes do agente aprovados; instalador Windows NSIS x64 compilado e enviado como artefato.
+- Testes adicionais Mercado Pago: Preview usa sandbox por padrão; Produção recusa sandbox; URL OAuth inclui `offline_access` e PKCE S256.
 - Smoke de Preview: sucesso. Validou API, Auth Supabase, leitura real no PostgreSQL, CORS dos dois PWAs, configuração de preço/limites, rota autenticada de histórico, callback OAuth do Proprietário e rejeição de webhook Mercado Pago sem assinatura.
 - Health da API confirmou `authProvider=supabase`, `authConfigured=true`, `persistentStorageConfigured=true`, `persistentStorageReachable=true` e `Supabase PostgreSQL (Brasil)`.
 - Configuração pública validada: R$ 180, 720 horas por ciclo e 5 horas de teste.
-- Cloudflare Pages Cliente e Proprietário publicaram o commit `f36741b`.
-- Vercel API Preview foi recompilada no commit `f36741b` e está Ready. Os logs recentes consultados não mostram eventos `error/fatal`.
+- Cloudflare Pages Cliente e Proprietário publicaram o código da branch de Preview.
+- Vercel API Preview foi recompilada no commit `d03dd6f` e está Ready. O alias da branch aponta para essa implantação; os logs recentes consultados não mostram eventos `error/fatal`.
 
 ### Artefatos mais recentes
 
-- [PWA Cliente/Proprietário — max-ia-pwa-apps](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18246008384/zip), 4,47 MB; expira em 2027-03-30.
-- [Instalador Windows x64 — max-ai-local-windows-installer](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18247112673/zip), 121,6 MB; expira em 2027-01-13.
+- [PWA Cliente/Proprietário — max-ia-pwa-apps](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18246867865/zip), 4,47 MB; expira em 2027-03-30.
+- [Instalador Windows x64 — max-ai-local-windows-installer](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18247279027/zip), 121,6 MB; expira em 2027-01-13.
 
 A compilação do instalador foi aprovada; ainda falta instalá-lo e executá-lo num Windows físico limpo.
 
@@ -55,6 +56,7 @@ A compilação do instalador foi aprovada; ainda falta instalá-lo e executá-lo
 - Corrigidas referências de perfil possivelmente nulo na inicialização e expiração do teste, eliminando os erros TypeScript encontrados no build Vercel.
 - Melhorado o fluxo de pagamentos: consulta de status com rate limit, Pix manual só é exibido quando essa modalidade está ativa, e a aprovação manual ativa o plano por operação idempotente antes de marcar a cobrança aprovada.
 - Corrigida a reconexão Mercado Pago: uma autorização nova agora atualiza a conexão anterior, permitindo trocar a conta recebedora sem falhar por tentativa de inserção duplicada.
+- OAuth agora solicita `offline_access`, necessário para manter a renovação automática do token. O Preview envia `test_token=true`; em Produção o padrão é live e `MERCADOPAGO_TEST_MODE=true` é bloqueado.
 - O código de conexão continua usando OAuth com PKCE e tokens criptografados em AES-256-GCM; não há credenciais do provedor no frontend.
 
 ## Recebimentos e Mercado Pago
@@ -68,7 +70,7 @@ A interface de Integrações no Painel do Proprietário já tem a área **Recebi
 - Proteção contra webhook repetido/atrasado para evitar ciclos duplicados.
 - O status de pagamento é consultável pelo cliente; o navegador não concede assinatura por conta própria.
 
-As URLs de callback e webhook e a origem do Owner estão configuradas para Preview. **Ainda faltam as três credenciais criadas pelo proprietário no Mercado Pago Developers:** `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET` e `MERCADOPAGO_WEBHOOK_SECRET`. Elas não são inventadas nem armazenadas no repositório; devem ser coladas diretamente como Secrets no ambiente Preview do backend Vercel. O guia com as URLs exatas e a sequência de conexão está em `docs/PAGAMENTOS_MERCADO_PAGO.md`.
+As URLs de callback e webhook, a origem do Owner e `MERCADOPAGO_TEST_MODE=true` estão configuradas apenas no Preview. O código pede `offline_access` para renovar os tokens e seleciona tokens sandbox no Preview; `NODE_ENV=production` não aceita modo de teste. **Ainda faltam as três credenciais criadas pelo proprietário no Mercado Pago Developers:** `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET` e `MERCADOPAGO_WEBHOOK_SECRET`. Elas não são inventadas nem armazenadas no repositório; devem ser coladas diretamente como Secrets no ambiente Preview do backend Vercel. O guia com as URLs exatas e a sequência de conexão está em `docs/PAGAMENTOS_MERCADO_PAGO.md`.
 
 Após inserir essas três credenciais, o proprietário autoriza a própria conta pelo Owner Preview. Só então o status pode ficar “Pronto para receber”. O teste E2E de Pix ainda precisa ser executado no sandbox do Mercado Pago com uma conta autorizada; o smoke atual valida segurança do callback/webhook inválido, não uma transação real.
 

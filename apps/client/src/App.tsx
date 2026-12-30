@@ -110,7 +110,6 @@ export default function App() {
   const [title, setTitle] = useState('');
   const [prompt, setPrompt] = useState('');
   const [videoStyle, setVideoStyle] = useState('cinematic');
-  const [durationMinutes, setDurationMinutes] = useState(1);
   const [charge, setCharge] = useState<any>(null);
   const [paymentMethod, setPaymentMethod] = useState<any>(null);
   const [payerCpf, setPayerCpf] = useState('');

@@ -18,7 +18,7 @@ import {
 } from '../services/subscription.js';
 import { generateText } from '../providers/gemini.js';
 import { createVideoProject, getProjectsForUser } from '../services/videoOrchestrator.js';
-import { createSoftwareProject, exportSoftwareProject, type SoftwareProject } from '../services/softwareBuilder.js';
+import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, type SoftwareProject } from '../services/softwareBuilder.js';
 
 export const apiRouter = Router();
 
@@ -156,6 +156,17 @@ apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, re
     res.status(201).json(project);
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'SOFTWARE_PROJECT_ERROR', message: error.message || 'Falha ao criar projeto de software.' });
+  }
+});
+
+apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    await assertModeAccess(user, 'programming');
+    const project = await importLocalSoftwareProject(user, req.body || {});
+    res.status(201).json(project);
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.code || 'LOCAL_SOFTWARE_IMPORT_ERROR', message: error.message || 'Falha ao importar o projeto gerado localmente.' });
   }
 });
 

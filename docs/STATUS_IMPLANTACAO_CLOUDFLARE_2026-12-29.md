@@ -1,8 +1,9 @@
 # Status da implantação e homologação — MAX AI
 
-Atualizado em: 2026-12-30  
-Repositório: https://github.com/maxdend22-coder/max-ai  
-Branch de trabalho: `feature/local-ai-engines`  
+Atualizado em: 2026-12-30
+Repositório: https://github.com/maxdend22-coder/max-ai
+Branch de trabalho: `feature/local-ai-engines`
+HEAD validado: `f36741b039e11b89dffc8ea8f850dd4ca3d49afd`
 PR: https://github.com/maxdend22-coder/max-ai/pull/1 (Draft)
 
 ## Pré-visualizações publicadas
@@ -13,91 +14,82 @@ PR: https://github.com/maxdend22-coder/max-ai/pull/1 (Draft)
 | Painel do Proprietário | https://feature-local-ai-engines.max-ai-owner.pages.dev |
 | API | https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app |
 
-O Cliente e o Proprietário são projetos Cloudflare Pages separados e usam o backend Preview no Vercel. O projeto Pages do Proprietário foi criado com `production_deployments_enabled=false`. Os aliases acima apontam para o commit validado `7b288d058d723de5a4d2a854c0044b6cc5593f1b`.
+Os três endereços apontam para a branch de Preview. Cliente e Proprietário são projetos Cloudflare Pages separados; a API Express permanece no Vercel. O projeto Pages do Proprietário tem `production_deployments_enabled=false`.
 
-## Funcionalidades incluídas na branch
+## Funcionalidades incluídas
 
 - Agente MAX AI Local em `apps/local-agent`, limitado a `127.0.0.1`, com validação de Host/origem, código temporário de pareamento e token.
-- App desktop Electron para Windows x64, com diagnóstico e seleção da pasta ComfyUI.
-- Tela “IA deste computador” na PWA para parear, testar Qwen, instalar modelos após consentimento e iniciar vídeos locais.
-- Qwen 2.5 Coder 7B via Ollama para chat/programação no computador do cliente.
-- Fábrica de Projetos com opção Qwen local para gerar sites, SaaS e PWAs; o backend valida os arquivos e salva o projeto na conta para edição, prévia e exportação ZIP.
-- Conversa principal com seletor explícito “Qwen local”. Quando ativo, a mensagem vai ao agente local, não ao Gemini/cloud. Memórias só entram no prompt quando “Usar memória” está marcado. A resposta é salva na sessão autenticada e identificada como gerada localmente.
-- Rota `POST /api/chat/sessions/local-message` protegida por autenticação e limite de requisições. O registro é associado ao UID da sessão autenticada; outra conta não pode ler a conversa.
-- Wan 2.2 TI2V-5B via ComfyUI para geração local texto-para-vídeo. Downloads de modelos exigem consentimento, seleção da pasta ComfyUI e verificação de espaço livre.
-- Supabase Auth no Preview para Cliente e Proprietário. Firebase permanece como fallback legado no Production.
-- Primeiro acesso do Proprietário pelo próprio painel, com confirmação de e-mail. O backend só concede papel `owner` ao e-mail autorizado em `OWNER_EMAILS`; dados de `user_metadata` não podem promover administrador.
-- Plano único MAX AI Completo: R$ 180 por 30 dias, com programação e vídeo; teste grátis de 5 horas.
+- Companion Electron para Windows x64, com diagnóstico e seleção da pasta ComfyUI.
+- PWA “IA deste computador” para pareamento, diagnóstico, Qwen local e geração local com Wan.
+- Qwen 2.5 Coder 7B via Ollama para chat e programação no computador do cliente.
+- Fábrica de Projetos usando Qwen local para gerar sites, SaaS e PWAs; arquivos são validados pelo backend e salvos na conta para edição, prévia e exportação ZIP.
+- Chat principal com seletor explícito “Qwen local”. Quando ativo, usa o agente local sem fallback silencioso para IA cloud; as memórias só entram no contexto quando selecionadas. Respostas ficam salvas na sessão autenticada.
+- Rota autenticada `POST /api/chat/sessions/local-message`, com limite de requisições e controle de propriedade das conversas.
+- Wan 2.2 TI2V-5B via ComfyUI para geração local texto-para-vídeo. O download exige consentimento, seleção da pasta ComfyUI e espaço livre suficiente.
+- Supabase Auth em Preview para Cliente e Proprietário; Firebase fica como fallback legado no Production.
+- Primeiro acesso do Proprietário pelo painel, com confirmação de e-mail. O papel `owner` só é concedido ao e-mail autorizado em `OWNER_EMAILS`.
+- Plano único MAX AI Completo: R$ 180 por 30 dias; teste grátis de 5 horas; programação e vídeo incluídos.
 
-## Verificações automatizadas aprovadas — commit `7b288d0`
+## Validação automatizada — HEAD `f36741b`
 
-- GitHub Actions principal: sucesso — instalação de dependências, sincronização do lockfile, 22 testes, compilação Cliente/Proprietário e empacotamento dos PWAs.
-- GitHub Actions IA local: sucesso — verificação de sintaxe, smoke tests do agente e compilação/upload do instalador NSIS x64.
-- Smoke do Preview: sucesso — API HTTP acessível, Supabase Auth configurado, CORS validado para Cliente e Proprietário, leitura real no PostgreSQL, plano público validado e rota de histórico local recusando chamada anônima com HTTP 401.
-- Cloudflare Pages Cliente Preview: deploy concluído para o commit `7b288d0`.
-- Cloudflare Pages Proprietário Preview: deploy concluído para o commit `7b288d0`.
-- Vercel API Preview: deployment Ready. O backend contém a rota autenticada de persistência das conversas Qwen.
-- Bundles divididos: o SDK Supabase está em `supabase-auth`; o chunk principal ficou abaixo de 500 kB nos dois PWAs.
+- GitHub Actions principal: sucesso. **35 testes passaram, zero falharam**; build Cliente/Proprietário e empacotamento PWA concluídos.
+- Auditoria de dependências: `npm audit` encontrou **0 vulnerabilidades**; relatório JSON sem findings.
+- GitHub Actions IA local: sucesso. Verificação de sintaxe e testes do agente aprovados; instalador Windows NSIS x64 compilado e enviado como artefato.
+- Smoke de Preview: sucesso. Validou API, Auth Supabase, leitura real no PostgreSQL, CORS dos dois PWAs, configuração de preço/limites, rota autenticada de histórico, callback OAuth do Proprietário e rejeição de webhook Mercado Pago sem assinatura.
+- Health da API confirmou `authProvider=supabase`, `authConfigured=true`, `persistentStorageConfigured=true`, `persistentStorageReachable=true` e `Supabase PostgreSQL (Brasil)`.
+- Configuração pública validada: R$ 180, 720 horas por ciclo e 5 horas de teste.
+- Cloudflare Pages Cliente e Proprietário publicaram o commit `f36741b`.
+- Vercel API Preview foi recompilada no commit `f36741b` e está Ready. Os logs recentes consultados não mostram eventos `error/fatal`.
 
-### Artefatos de CI
+### Artefatos mais recentes
 
-- PWA Cliente/Proprietário: [artefato max-ia-pwa-apps](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18239897030/zip), expira em 2027-03-30.
-- Instalador Windows: [artefato max-ai-local-windows-installer](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18238559668/zip), expira em 2027-01-13.
+- [PWA Cliente/Proprietário — max-ia-pwa-apps](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18246008384/zip), 4,47 MB; expira em 2027-03-30.
+- [Instalador Windows x64 — max-ai-local-windows-installer](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18247112673/zip), 121,6 MB; expira em 2027-01-13.
 
-A compilação do instalador foi aprovada; isso não substitui sua instalação e execução numa máquina Windows real.
+A compilação do instalador foi aprovada; ainda falta instalá-lo e executá-lo num Windows físico limpo.
 
-## Autenticação, banco e segurança
+## Correções importantes desta rodada
 
-- Preview usa `AUTH_PROVIDER=supabase`, URL e chave publicável Supabase. A chave publicável é usada no frontend; a chave secreta de servidor nunca é enviada ao navegador.
-- O backend verifica access tokens Supabase no endpoint Auth e cria perfil inicial depois de validar a identidade.
-- A allowlist `OWNER_EMAILS` é a fonte de autorização do Proprietário; somente `maxdend22@gmail.com` está configurado como proprietário.
-- O smoke confirmou `persistentStorageConfigured=true`, `persistentStorageReachable=true` e armazenamento `Supabase PostgreSQL (Brasil)`.
-- A checagem de saúde executa leitura real em `max_ai_records`; não confunde variável configurada com banco alcançável.
-- A chave de servidor é mascarada pela integração Vercel. Sua disponibilidade foi confirmada operacionalmente pela leitura real no PostgreSQL; o valor não foi exibido nem copiado para o repositório.
-- RLS e funções privilegiadas permanecem protegidas. Não usar a chave publicável como substituta da chave secreta.
-- Não habilitar autenticação de demonstração em produção.
-
-## Preço e integrações de IA na nuvem
-
-- `PAID_PLAN_PRICE_BRL=180` está aplicado somente ao Vercel Preview.
-- O endpoint público confirma R$ 180, 720 horas (30 dias) e 5 horas de teste gratuito; os modos de programação e vídeo estão incluídos no plano.
-- `GEMINI_API_KEY` não está configurada no backend Preview; a IA de nuvem permanece indisponível até o proprietário configurar sua chave no backend.
-- `VIDEO_PROVIDER_MODE=disabled`; geração cloud de vídeo continua desativada. O caminho Wan/ComfyUI local não exige uma chave cloud, mas depende do computador e hardware do cliente.
+- Corrigido o provisionamento de teste grátis para perfis Supabase criados antes da inicialização da assinatura; o teste cobre a concessão e preserva dados de perfil existentes. Uma concessão anterior não volta a ser reaberta como novo teste.
+- Corrigido o crash do Preview Vercel: o Firebase Admin era carregado estaticamente mesmo quando Supabase Auth era selecionado. A importação agora é dinâmica e ocorre só quando Firebase é o provedor escolhido, evitando o conflito `ERR_REQUIRE_ESM` entre `jwks-rsa` e `jose`.
+- Corrigidas referências de perfil possivelmente nulo na inicialização e expiração do teste, eliminando os erros TypeScript encontrados no build Vercel.
+- Melhorado o fluxo de pagamentos: consulta de status com rate limit, Pix manual só é exibido quando essa modalidade está ativa, e a aprovação manual ativa o plano por operação idempotente antes de marcar a cobrança aprovada.
+- Corrigida a reconexão Mercado Pago: uma autorização nova agora atualiza a conexão anterior, permitindo trocar a conta recebedora sem falhar por tentativa de inserção duplicada.
+- O código de conexão continua usando OAuth com PKCE e tokens criptografados em AES-256-GCM; não há credenciais do provedor no frontend.
 
 ## Recebimentos e Mercado Pago
 
-A branch inclui uma integração Mercado Pago no backend e no Painel do Proprietário:
+A interface de Integrações no Painel do Proprietário já tem a área **Recebimentos da sua agência**, com conexão/troca da conta Mercado Pago. O backend contém:
 
-- OAuth Authorization Code com PKCE para o próprio proprietário autorizar a conta recebedora.
-- Tokens de acesso/renovação criptografados em repouso com AES-256-GCM; segredos não são enviados ao frontend.
-- Pix dinâmico com chave de idempotência, QR Code, Pix Copia e Cola e validade.
-- Webhook HMAC; a API consulta a transação ao Mercado Pago e confere referência, conta recebedora, valor, moeda e meio Pix antes de ativar o plano.
-- Proteção contra webhook repetido/atrasado para não conceder ciclos de assinatura duplicados.
-- A interface do Cliente mostra QR/Copia e Cola e permite consultar o estado. O painel do Proprietário mostra o estado de conexão e o botão de autorizar a conta.
+- OAuth Authorization Code com PKCE para o proprietário autorizar a conta que recebe os valores.
+- Tokens de acesso/renovação criptografados em repouso; chave AES-256 própria do Preview no cofre Vercel.
+- Pix dinâmico, QR Code, Pix Copia e Cola, validade e chave de idempotência.
+- Webhook HMAC; a API consulta a transação ao provedor e confere referência, conta recebedora, valor, moeda BRL e meio Pix antes de ativar o plano.
+- Proteção contra webhook repetido/atrasado para evitar ciclos duplicados.
+- O status de pagamento é consultável pelo cliente; o navegador não concede assinatura por conta própria.
 
-As variáveis públicas de callback, webhook e origem do proprietário foram configuradas apenas para Preview; uma chave AES-256 de Preview foi criada no cofre da Vercel. **Client ID, Client Secret e Webhook Secret ainda não foram fornecidos/configurados**, portanto o botão de conexão não estará liberado e nenhuma cobrança automática real é possível. O proprietário deverá criar o aplicativo Mercado Pago e inserir essas três credenciais diretamente nos Secrets da Vercel Preview, nunca no chat/GitHub. O passo a passo está em `docs/PAGAMENTOS_MERCADO_PAGO.md`.
+As URLs de callback e webhook e a origem do Owner estão configuradas para Preview. **Ainda faltam as três credenciais criadas pelo proprietário no Mercado Pago Developers:** `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET` e `MERCADOPAGO_WEBHOOK_SECRET`. Elas não são inventadas nem armazenadas no repositório; devem ser coladas diretamente como Secrets no ambiente Preview do backend Vercel. O guia com as URLs exatas e a sequência de conexão está em `docs/PAGAMENTOS_MERCADO_PAGO.md`.
 
-A alternativa Pix manual continua condicionada à configuração de chave manual e exige conferência bancária/aprovação do proprietário. Reembolso/contestação entra em revisão; não deve ser tratado como pagamento novo aprovado.
+Após inserir essas três credenciais, o proprietário autoriza a própria conta pelo Owner Preview. Só então o status pode ficar “Pronto para receber”. O teste E2E de Pix ainda precisa ser executado no sandbox do Mercado Pago com uma conta autorizada; o smoke atual valida segurança do callback/webhook inválido, não uma transação real.
 
-## Pendências para liberação comercial
+## Pendências antes da liberação comercial
 
-1. Completar teste manual no navegador: cadastro/confirmar e-mail, login Cliente, primeiro cadastro do Proprietário, autorização correta por e-mail, sessão, criação e recuperação de projetos/conversas.
-2. Confirmar no Supabase Auth a lista de URLs de redirecionamento para os aliases de Preview:
+1. No Supabase Auth, confirmar a allowlist de redirect URLs:
    - `https://feature-local-ai-engines.max-ai-cliente.pages.dev`
    - `https://feature-local-ai-engines.max-ai-owner.pages.dev`
-3. Instalar o artefato NSIS num Windows limpo e testar inicialização, pareamento, encerramento e remoção.
-4. Executar inferência real do Qwen 2.5 Coder 7B e gerar um site pelo chat/Fábrica de Projetos num computador de teste.
-5. Testar geração Wan 2.2 em GPU compatível, incluindo VRAM, tempo, cancelamento, saída e recuperação de falhas.
-6. Testar Private Network Access/CORS do navegador com o agente local em navegadores suportados.
-7. Criar o aplicativo Mercado Pago, configurar OAuth/PKCE e webhook, conectar a conta recebedora pelo Owner Preview e executar teste Pix completo em ambiente de testes. O CI não realizou uma transação real.
+2. Teste manual no navegador: cadastro, confirmação de e-mail, login Cliente e primeiro acesso do Proprietário.
+3. Instalar e executar o instalador Windows num computador limpo; testar inicialização, pareamento, encerramento e remoção.
+4. Executar inferência Qwen real e gerar um site pela Fábrica/Chat num computador com Ollama e modelo instalado.
+5. Testar geração Wan 2.2 em GPU compatível, incluindo VRAM, duração, cancelamento e recuperação de falhas.
+6. Testar Private Network Access/CORS em navegadores reais com o agente local.
+7. Criar o app Mercado Pago, cadastrar OAuth/PKCE e webhook, conectar a conta recebedora pelo Owner Preview e executar Pix completo em ambiente de testes.
+8. Antes de live: cadastrar URLs de produção, credenciais live, efetuar teste real controlado e revisar obrigações comerciais/legais.
 
-## Produção
+## Segurança e Produção
 
 - Production/branch `cloudflare-deploy` não foi alterada.
-- Variáveis Production do Vercel e dos Pages não receberam a configuração Supabase do Preview.
-- O projeto Pages do Proprietário não publica Production.
-- O PR permanece Draft e não deve ser mesclado até as pendências manuais e de hardware serem concluídas.
-
-## Registro histórico
-
-A auditoria inicial de 2026-12-29 identificava que os frontends ainda não tinham deployments e que o backend Express/worker de vídeo não poderia ser movido diretamente para Cloudflare Workers. Esse registro foi substituído pela arquitetura Preview descrita acima: Pages hospeda os PWAs, enquanto o backend Node Express permanece no Vercel.
+- As variáveis Production do Vercel/Cloudflare não receberam as variáveis Supabase de Preview.
+- O Pages do Proprietário permanece com publicação de Produção desativada.
+- Nenhuma chave secreta vai ao bundle frontend ou ao GitHub.
+- O agente local não escuta externamente e não executa shell arbitrário.
+- PR continua Draft e não deve ser mesclado antes das verificações manuais, de hardware e do pagamento sandbox.

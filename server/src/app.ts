@@ -75,7 +75,9 @@ if (env.serveStatic) {
   const ownerDist = resolve(process.cwd(), env.ownerDistDir);
   const clientDist = resolve(process.cwd(), env.clientDistDir);
 
-  if (existsSync(ownerDist)) {
+  // O Console Owner nunca é servido pelo servidor público em Production.
+  // O bundle administrativo só pode ser acessado em desenvolvimento local.
+  if (env.nodeEnv !== 'production' && existsSync(ownerDist)) {
     app.use('/owner', express.static(ownerDist));
     app.get(/^\/owner(\/.*)?$/, (_req, res) => {
       res.sendFile(join(ownerDist, 'index.html'));

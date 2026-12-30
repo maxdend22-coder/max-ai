@@ -1,0 +1,96 @@
+name: Preview runtime smoke
+
+on:
+  push:
+    branches:
+      - feature/local-ai-engines
+    paths:
+      - "server/**"
+      - "apps/client/**"
+      - "apps/owner/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/preview-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-runtime-smoke
+  cancel-in-progress: true
+
+jobs:
+  api-preview:
+    name: Verificar API Preview, Auth e CORS
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Aguardar e validar API publicada
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const base = 'https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app';
+          const origins = [
+            'https://feature-local-ai-engines.max-ai-cliente.pages.dev',
+            'https://feature-local-ai-engines.max-ai-owner.pages.dev',
+          ];
+          const deadline = Date.now() + 240_000;
+          let lastError = 'API ainda não respondeu';
+
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch(`${base}/health`, {
+                headers: { origin: origins[0] },
+                signal: AbortSignal.timeout(10_000),
+              });
+              const health = await response.json();
+              if (!response.ok || health.ok !== true) {
+                throw new Error(`health HTTP ${response.status}: ${JSON.stringify(health)}`);
+              }
+              if (health.authProvider !== 'supabase' || health.authConfigured !== true) {
+                throw new Error(`Auth Preview não está pronto: ${JSON.stringify({
+                  authProvider: health.authProvider,
+                  authConfigured: health.authConfigured
+                })}`);
+              }
+
+              for (const origin of origins) {
+                const corsResponse = await fetch(`${base}/health`, {
+                  headers: { origin },
+                  signal: AbortSignal.timeout(10_000),
+                });
+                const allowedOrigin = corsResponse.headers.get('access-control-allow-origin');
+                const credentials = corsResponse.headers.get('access-control-allow-credentials');
+                if (!corsResponse.ok || allowedOrigin !== origin || credentials !== 'true') {
+                  throw new Error(`CORS inválido para ${origin}: status=${corsResponse.status}, allow-origin=${allowedOrigin}, credentials=${credentials}`);
+                }
+              }
+
+              console.log('API Preview acessível e Supabase Auth configurado.');
+              console.log(JSON.stringify({
+                service: health.service,
+                version: health.version,
+                authProvider: health.authProvider,
+                authConfigured: health.authConfigured,
+                persistentStorageConfigured: health.persistentStorageConfigured,
+                storage: health.storage,
+                videoProviderMode: health.videoProviderMode,
+                aiConfigured: health.aiConfigured,
+                corsOriginsVerified: origins,
+              }, null, 2));
+
+              if (health.persistentStorageConfigured !== true) {
+                console.warn('BLOQUEIO CONHECIDO: o segredo de servidor do Supabase ainda não está configurado; persistência continua indisponível.');
+              }
+              process.exit(0);
+            } catch (error) {
+              lastError = error instanceof Error ? error.message : String(error);
+              console.log(`Aguardando API Preview: ${lastError}`);
+              await new Promise(resolve => setTimeout(resolve, 5_000));
+            }
+          }
+
+          console.error(`Falha na validação da API Preview: ${lastError}`);
+          process.exit(1);
+          NODE

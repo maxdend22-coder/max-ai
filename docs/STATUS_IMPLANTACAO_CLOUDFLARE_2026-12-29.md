@@ -7,16 +7,17 @@
 - O Console Owner não pode ser publicado em URL pública, incluído em ZIP/Release ou entregue a clientes.
 - O repositório GitHub ainda precisa ser tornado **Private** pelo proprietário nas configurações do GitHub. A conexão disponível nesta sessão não possui operação administrativa para alterar a visibilidade.
 
-## Segurança do Console Owner
+## Segurança e acesso do Console Owner
 
-- Projeto Cloudflare Pages max-ai-owner foi desconectado do Git.
-- Foram removidas 143 implantações Preview concluídas anteriormente.
-- A consulta posterior mostrou zero implantações Preview concluídas e nenhum alias ativo para o último registro.
-- Publicação Production já estava desativada e continua desativada.
-- O workflow do GitHub foi alterado para empacotar e publicar somente o PWA Cliente.
-- A autorização administrativa agora depende da allowlist OWNER_EMAILS no backend, tanto em Supabase quanto em Firebase. O papel Owner antigo no banco não concede acesso.
-- Foi adicionado teste para impedir que um perfil antigo Owner ignore a allowlist ou uma suspensão.
-- Ainda é necessário tornar o repositório privado e validar que os artifacts históricos do GitHub deixaram de ser públicos.
+- O Console Owner permanece no código-fonte, mas não é empacotado em ZIP/Release nem distribuído aos clientes.
+- O workflow do GitHub empacota somente o PWA Cliente.
+- O servidor Express não serve apps/owner/dist em Production.
+- O projeto Pages max-ai-owner permanece como host de Preview, mas foi colocado atrás do Cloudflare Access. A organização Zero Trust MAX AI foi criada, com login pela identidade Cloudflare e política que permite somente a conta/e-mail do proprietário.
+- A aplicação Access protege max-ai-owner.pages.dev e os subdomínios *.max-ai-owner.pages.dev, incluindo nomes de deployment e Preview; a sessão expira em 4 horas.
+- O backend continua exigindo autenticação e requireOwner. A allowlist OWNER_EMAILS é a única fonte do papel owner em Supabase e Firebase; perfil antigo, metadados ou cadastro público não elevam privilégio.
+- Foi adicionado teste para impedir que um perfil Owner persistido ignore a allowlist ou uma suspensão.
+- O repositório GitHub ainda está público e precisa ser alterado para Private pelo proprietário. O conector disponível não oferece a operação de mudança de visibilidade.
+- Os artefatos históricos de Owner criados antes da mudança de CI precisam ser verificados depois de tornar o repositório privado.
 
 ## Aplicativo Cliente e Preview
 
@@ -44,8 +45,9 @@
 
 - Plano único: R$ 180 por 30 dias, programação e vídeo incluídos.
 - Teste gratuito: 5 horas, iniciado somente quando a primeira tarefa válida for concluída com sucesso.
-- Sicoob: a conta recebedora pode ser cadastrada, mas API Pix Automático, credenciais, certificado/mTLS, webhook e homologação ainda não foram implementados.
-- A API mantém criação de cobranças e aprovação de comprovantes bloqueadas até integração bancária confiável. Não cobrar clientes enquanto isso estiver pendente.
+- Sicoob: o painel Owner tem campos protegidos para agência/cooperativa, conta, chave Pix e tipo da chave. Esses dados não aparecem no Cliente.
+- O Sicoob oferece Pix Automático pelo Internet Banking PJ, sem API: o proprietário pode criar contratos e gerar QR Code/Pix Copia e Cola diretamente no banco. O cliente autoriza no app bancário, e o proprietário acompanha a liquidação no Internet Banking. A MAX AI ainda não importa contratos nem recebe eventos bancários automaticamente.
+- A API/checkout interno permanece bloqueado até haver um fluxo de conciliação confiável. Para o caminho manual do Internet Banking, o proprietário deve conferir a liquidação antes de ativar/renovar o plano no painel.
 
 ## Estado de lançamento
 

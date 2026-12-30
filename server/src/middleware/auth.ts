@@ -55,7 +55,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         if (!authAdmin) return res.status(503).json({ error: 'AUTH_NOT_CONFIGURED', message: 'Configure Firebase Authentication no backend.' });
         const decoded = await authAdmin.verifyIdToken(token);
         const email = (decoded.email || '').toLowerCase();
-        const ownerClaim = decoded.role === 'owner' || decoded.owner === true || env.ownerEmails.includes(email);
+        // Somente a allowlist gerenciada no backend pode conceder o painel; claims antigos não bastam.
+        const ownerClaim = env.ownerEmails.includes(email);
         user = { uid: decoded.uid, email, role: ownerClaim ? 'owner' : 'client' };
       }
     }

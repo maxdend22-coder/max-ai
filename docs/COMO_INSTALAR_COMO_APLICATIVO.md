@@ -1,30 +1,39 @@
-# Como instalar a max IA como aplicativo
+# Como instalar a MAX AI como aplicativo
 
-A max IA tem dois aplicativos web progressivos (PWA): o espaço do Cliente e o Painel do Proprietário. A logo oficial já foi incluída nos dois.
+A versão destinada ao público é somente o **Aplicativo Cliente**. Ele pode ser instalado como PWA a partir de um endereço HTTPS. O Console do Proprietário é privado e não tem URL pública nem pacote de instalação para clientes.
 
 ## Antes de instalar
 
-Os aplicativos precisam estar publicados em HTTPS. O ZIP do repositório contém o código-fonte e os recursos de instalação; um ZIP não instala um programa sozinho. O workflow do GitHub compila os PWAs e publica os ZIPs de distribuição como artefatos quando os testes e o build passam.
-
-Também é necessário publicar e configurar a API e o worker na nuvem, Firebase, Gemini e o provedor de vídeo. Sem essas integrações, a instalação visual do PWA não ativa os serviços de backend.
+- O Cliente precisa estar publicado em HTTPS.
+- O backend e Supabase Auth precisam estar configurados no mesmo ambiente.
+- O ZIP de distribuição contém o build web do Cliente; não é APK nem instalador .exe.
+- O workflow de distribuição pública gera somente o pacote do Cliente.
 
 ## Google Chrome no Windows
 
-1. Publique `apps/client/dist` em HTTPS e abra o endereço do Cliente no Chrome.
-2. Clique no botão **Instalar app** dentro da max IA ou use o menu do Chrome e escolha **Instalar max IA** (o texto pode variar por versão).
-3. Para o proprietário, abra o endereço HTTPS separado do painel e repita a instalação.
-4. Os atalhos aparecem no menu Iniciar e abrem em janela própria.
+1. Abra o endereço HTTPS do Aplicativo Cliente no Chrome.
+2. Clique em Instalar aplicativo, se o botão estiver disponível, ou abra o menu do Chrome e escolha Instalar MAX AI.
+3. Confirme a instalação. O Cliente passa a abrir em janela própria.
 
 ## Chrome no Android
 
 1. Abra o endereço HTTPS do Cliente no Chrome.
-2. Toque em **Instalar aplicativo** ou use Menu > **Instalar app** / **Adicionar à tela inicial**.
-3. Repita no endereço do Proprietário para instalar o painel administrativo.
+2. Toque em Instalar aplicativo ou use Menu → Adicionar à tela inicial.
+3. Abra o ícone MAX AI na tela inicial.
 
-## O que esta entrega não é
+## Geração de vídeo e IA local
 
-- Não é um instalador `.exe` do Windows.
-- Não é um APK Android assinado nem uma publicação na Google Play.
-- Não é um servidor 24 horas. O backend e o worker precisam estar publicados em um serviço de nuvem.
+- O Estúdio de Vídeos utiliza Wan 2.1/WebGPU no navegador. O modelo pode exigir cerca de 6,7 GB de download, consentimento, GPU/WebGPU, memória e codec MP4 compatíveis.
+- Chat e programação local podem usar Qwen/Ollama via MAX AI Local, um companheiro separado que o cliente instala no computador.
+- O suporte depende do aparelho, navegador, driver e espaço disponível; não há garantia universal.
+- O fallback IMA é externo e requer ação explícita e aviso de privacidade.
 
-Um `.exe` ou APK nativo exigiria uma etapa de empacotamento, compilação para o sistema de destino, assinatura e testes específicos. A instalação PWA pelo Chrome é o formato já preparado neste repositório.
+## O que não faz parte da distribuição pública
+
+- O Console do Proprietário não é instalado nem distribuído a clientes.
+- Não existe uma página pública /owner.
+- O projeto Owner não gera ZIP/Release público.
+- Não é um APK Android assinado nem publicação na Google Play.
+- Não é um instalador nativo .exe para o Cliente.
+
+Um instalador nativo exigiria empacotamento, assinatura e testes específicos para o sistema de destino. O formato atualmente preparado para o público é o PWA Cliente pelo navegador.

@@ -35,7 +35,7 @@ async function request<T>(path: string, session: Session, init: RequestInit = {}
 
 function isValidCpf(value: string): boolean {
   const cpf = String(value || '').replace(/\D/g, '');
-  if (!/^\\d{11}$/.test(cpf) || /^(\\d)\\1{10}$/.test(cpf)) return false;
+  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
   const digits = cpf.split('').map(Number);
   const first = digits.slice(0, 9).reduce((sum, digit, index) => sum + digit * (10 - index), 0);
   const firstCheck = (first * 10) % 11 % 10;

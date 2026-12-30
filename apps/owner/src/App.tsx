@@ -33,6 +33,7 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [register, setRegister] = useState(false);
   const [authError, setAuthError] = useState('');
   const [data, setData] = useState<any>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -82,15 +83,26 @@ export default function App() {
     e.preventDefault(); setAuthError('');
     try {
       if (supabase) {
-        const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const result = register
+          ? await supabase.auth.signUp({
+              email: email.trim(),
+              password,
+              options: { emailRedirectTo: window.location.origin },
+            })
+          : await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
+        if (!result.data.session) {
+          setAuthError('Conta criada. Confira seu e-mail para confirmar o cadastro. Depois volte ao painel e entre com a mesma senha. O acesso OWNER só é concedido pelo servidor ao e-mail autorizado.');
+          return;
+        }
         setSession({
-          uid: result.data.user.id,
-          email: result.data.user.email || email,
+          uid: result.data.user?.id || result.data.session.user.id,
+          email: result.data.user?.email || email,
           token: result.data.session.access_token,
         });
         return;
       }
+      if (register) throw new Error('O primeiro cadastro do proprietário exige Supabase Auth configurado no Preview.');
       if (!auth) throw new Error('Configure o Supabase Auth no ambiente Preview ou o Firebase no ambiente legado.');
       const result = await signInWithEmailAndPassword(auth, email, password);
       setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
@@ -196,13 +208,18 @@ export default function App() {
           <div className="owner-logo"><img className="owner-brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt="Logo max IA" /></div>
           <div className="eyebrow">ACESSO RESTRITO • ADMINISTRAÇÃO</div>
           <h1>max IA <span>OWNER</span></h1>
-          <p>Entre com a conta autorizada do proprietário para administrar usuários, planos, pagamentos e integrações do sistema.</p>
+          <p>{register
+            ? 'Crie a conta usando o e-mail autorizado do proprietário. O servidor valida a lista OWNER_EMAILS e só então concede acesso administrativo.'
+            : 'Entre com a conta autorizada do proprietário para administrar usuários, planos, pagamentos e integrações do sistema.'}</p>
           <form onSubmit={login}>
-            <input type="email" required placeholder="E-mail do proprietário" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input type="password" required placeholder="Senha" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input type="email" required autoComplete="email" placeholder="E-mail do proprietário" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="password" required autoComplete={register ? 'new-password' : 'current-password'} placeholder="Senha" value={password} onChange={(e) => setPassword(e.target.value)} />
             {authError && <div className="error">{authError}</div>}
-            <button className="primary">Entrar no painel</button>
+            <button className="primary">{register ? 'Criar conta do proprietário' : 'Entrar no painel'}</button>
           </form>
+          {supabase && <button className="secondary" onClick={() => { setRegister(!register); setAuthError(''); }}>
+            {register ? 'Já tenho conta — voltar ao login' : 'Primeiro acesso? Criar conta'}
+          </button>}
           {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
           {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Abrir demonstração do proprietário</button>}
           <small>O modo demo só funciona em desenvolvimento e não concede acesso em produção.</small>

@@ -1,79 +1,63 @@
-# max IA — plataforma completa (v1.1.0)
+# MAX AI — aplicativo de inteligência artificial
 
-![Logo oficial max IA](branding/logo-max-ia-original.webp)
+A MAX AI possui duas áreas com níveis de acesso diferentes:
 
-A logo oficial enviada pelo proprietário está integrada ao ícone instalável, favicon, tela de login e identidade visual dos PWAs Cliente e Proprietário.
+- **Aplicativo Cliente (apps/client):** produto público, distribuído como PWA instalável por HTTPS.
+- **Console do Proprietário (apps/owner):** ferramenta administrativa interna e privada. Não é um produto, não deve ser publicado em Pages público, não deve ser incluído em ZIP/Release nem entregue a clientes. O acesso administrativo é decidido exclusivamente pelo backend, pela allowlist OWNER_EMAILS.
 
-Projeto preservado e evoluído a partir do material original em `docs/original/`. A arquitetura separa:
+O repositório também contém server (API), apps/local-agent (companheiro opcional para Qwen/Ollama) e documentação. O repositório precisa permanecer **privado**. A página pública da MAX AI é somente o aplicativo Cliente.
 
-- `apps/client`: aplicativo/PWA dos clientes (Chat IA + Voz, Histórico persistente, Estúdio de Vídeos, Fábrica de Projetos com editor/prévia/ZIP, Memória autorizada e Planos);
-- `apps/owner`: painel administrativo/PWA exclusivo do proprietário (Visão geral, Usuários/Permissões/Planos, Pagamentos Pix, Projetos com exportação ZIP/MP4, Status de Integrações e Identidade da Marca);
-- `server`: API Express 5, autenticação Firebase Admin, regras de plano, rate limiting, worker de vídeo, construtor de software e modo opcional de porta única (`SERVE_STATIC=true`, `EMBEDDED_WORKER=true`) para Replit;
-- `docs`: arquitetura, deploy, fluxo web de vídeo, privacidade e pendências pré-lançamento.
+## Funcionalidades do Cliente
 
-## Novidades da versão 1.1.0
+- Chat e programação com Qwen executado no computador do cliente via MAX AI Local/Ollama, sem fallback silencioso para IA em nuvem.
+- Fábrica de sites, SaaS e aplicativos web/PWA com edição, prévia e exportação ZIP, usando o motor local suportado.
+- Estúdio de Vídeos com Wan 2.1 T2V 1.3B via Diffusers.js/WebGPU diretamente no navegador. O modelo (~6,7 GB) é baixado após consentimento e o MP4 é exportado no dispositivo.
+- Voz, histórico persistente, idiomas/localização e memória sob controle do usuário.
+- Plano MAX AI Completo: R$ 180 por 30 dias, incluindo programação e geração de vídeo. O teste gratuito de 5 horas começa apenas quando a primeira tarefa válida é concluída com sucesso.
 
-- **Comandos por voz reais** via Web Speech API (`pt-BR`) e leitura de respostas em voz alta (`SpeechSynthesis`).
-- **Histórico persistente de conversas** salvo no backend (`/api/chat/sessions`).
-- **Fábrica de Projetos aprimorada**: filtro de projetos, editor de arquivos com salvamento no backend, prévia ao vivo em `iframe` isolado, cópia rápida de código, exclusão de projetos e exportação completa em ZIP.
-- **Estúdio de Vídeos**: geração local no navegador com Diffusers.js + Wan 2.1 via WebGPU. Usa a GPU do próprio celular, notebook ou computador compatível; não exige ComfyUI, Ollama, agente desktop ou chave de API. O modelo é baixado após autorização (aprox. 6,7 GB). IMA Video fica apenas como alternativa externa para aparelhos incompatíveis.
-- **Painel do Proprietário completo**: gestão de usuários/papéis (`client`/`owner`), suspensão/reativação de contas, ativação manual do plano único (`VIDEO_PRO` como identificador interno), teste grátis e expiração (`TRIAL`, `FREE_EXPIRED`), download direto de ZIP/MP4 e painel de **Integrações** (diagnóstico sem expor segredos).
-- **Segurança reforçada**: rate limiting nas rotas de IA/fábrica/vídeo/cobrança, trava de escrita concorrente no armazenamento local JSON e regras/índices do Firestore atualizados (`appConfig`, `softwareProjects`, `chatSessions`).
-- **Pronto para Replit**: arquivos `.replit`, `replit.nix` e scripts `npm run build:replit` / `npm run start:replit`.
-- **Correções de compilação TypeScript**: adição de `vite-env.d.ts` nos dois frontends e correção de tipagem do Firebase Auth.
+## Geração de vídeo
 
-## Regras comerciais configuradas
+O motor atual é Wan 2.1 no navegador com WebGPU. Não exige Gemini, chave de API de vídeo, ComfyUI ou Ollama. Exige navegador/driver com WebGPU, codificação MP4 compatível, espaço e memória suficientes. A verificação inicial não garante que todo dispositivo suportará o modelo. O fallback IMA é externo e só deve ser usado com consentimento explícito e aviso de privacidade.
 
-| Regra | Padrão |
-|---|---:|
-| Teste grátis inicial | 5 horas a partir da primeira tarefa concluída com sucesso |
-| Geração de vídeo | Local no navegador; sujeita à compatibilidade WebGPU, espaço/memória do aparelho e perfis curtos de 2–5 segundos |
-| Plano único MAX AI Completo (programação + geração local de vídeo) | R$ 180 / 30 dias |
-| Duração da assinatura paga | 720 horas (30 dias exatos) |
-| Limites de vídeo | Dependem do hardware/navegador; processamento executado no aparelho do cliente |
-| IA de vídeo | Sem cobrança por chamada de API; download inicial do modelo Wan 2.1 (~6,7 GB) |
-| Após expirar plano pago | Volta a um novo período de teste de 5 horas |
+Veja docs/LOCAL_AI_ENGINES.md.
 
-## Comandos principais
+## Desenvolvimento
 
-```bash
-npm install
-cp .env.example .env
-npm run dev
-```
+Requisitos: Node.js 24 e npm.
 
-Endereços locais (modo desenvolvimento):
-- Cliente: `http://localhost:5173`
-- Proprietário: `http://localhost:5174`
-- API / Saúde: `http://localhost:8080/health`
+Comandos:
+- npm install
+- cp .env.example .env
+- npm run dev
+
+Endereços locais de desenvolvimento:
+- Cliente: http://localhost:5173
+- Console interno (somente desenvolvimento local): http://localhost:5174
+- API/health: http://localhost:8080/health
 
 Testes e build:
-```bash
-npm test
-npm run build
-```
+- npm test
+- npm run build
+- npm run check:local-agent
+- npm run test:local-agent
 
-Modo porta única (Replit / HTTPS único):
-```bash
-npm run build:replit
-npm run start:replit
-```
-- Cliente: `/`
-- Proprietário: `/owner/`
-- API: `/api/*`
-- Healthcheck: `/health`
+O build pode compilar o console interno para validação técnica, mas **somente o PWA Cliente pode ser empacotado, anexado a Releases ou distribuído publicamente**.
 
-## Publicação e pendências externas
+## Publicação
 
-- **Geração local de vídeo:** o Estúdio executa Wan 2.1 pelo Diffusers.js/WebGPU no navegador. A compatibilidade é verificada antes do download; a checagem inicial não garante memória suficiente em todos os aparelhos. Leia [`docs/LOCAL_AI_ENGINES.md`](docs/LOCAL_AI_ENGINES.md).
+- Publique somente apps/client/dist em hospedagem HTTPS.
+- Publique a API no Vercel ou serviço equivalente com banco persistente e segredos no backend.
+- Nunca publique apps/owner/dist, seu PWA, seu bundle ou uma URL pública para ele.
+- Mantenha o projeto Pages antigo max-ai-owner desconectado do Git e sem implantações públicas.
+- O repositório GitHub deve estar definido como **Private** antes de qualquer lançamento.
+- Configure o ambiente Production do Cliente e da API separadamente; Preview pronto não significa Production pronto.
 
-- **Deploy no Replit:** siga [`docs/REPLIT_DEPLOY.md`](docs/REPLIT_DEPLOY.md).
-- **Deploy em VPS/Docker ou Firebase Hosting:** siga [`docs/DEPLOY.md`](docs/DEPLOY.md).
-
-- **Checklist antes de vender:** consulte [`docs/PENDENCIAS_ANTES_LANCAMENTO.md`](docs/PENDENCIAS_ANTES_LANCAMENTO.md).
+Consulte docs/DEPLOY.md e docs/PENDENCIAS_ANTES_LANCAMENTO.md.
 
 ## Segurança
 
-- Chaves secretas ficam exclusivamente no backend / Replit Secrets.
-- Nunca faça commit de `.env` ou credenciais privadas.
-- `DEV_AUTH_ENABLED=true` é bloqueado automaticamente quando `NODE_ENV=production`.
+- OWNER_EMAILS no backend é a única fonte de autorização do painel Owner, tanto com Supabase quanto com Firebase.
+- Papel gravado no banco, metadados de usuário ou cadastro público não concedem privilégio de proprietário.
+- DEV_AUTH_ENABLED=true é proibido em Production.
+- Segredos bancários, certificados e chaves privadas ficam exclusivamente no cofre do backend.
+- Não faça commit de .env, tokens ou credenciais.

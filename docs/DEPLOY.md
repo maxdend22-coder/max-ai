@@ -8,8 +8,9 @@ Apenas o **Aplicativo Cliente** é público. O Console do Proprietário é um si
 - Não crie URLs Pages públicas, artefatos ZIP, Releases ou instaladores do Owner.
 - A pipeline pode compilar Owner para validar o TypeScript, mas não pode empacotar nem publicar seu dist.
 - Mantenha o repositório GitHub max-ai como **Private**. A visibilidade precisa ser alterada nas configurações do GitHub pelo proprietário.
-- O projeto Cloudflare Pages max-ai-owner deve permanecer desconectado do Git e sem implantações publicadas.
-- O usuário público só deve encontrar o aplicativo Cliente.
+- O hostname do Console Owner pode existir somente atrás de Cloudflare Access, com identidade Cloudflare e policy Allow restrita ao proprietário para max-ai-owner.pages.dev e *.max-ai-owner.pages.dev.
+- Não liberar as URLs de Preview do Owner sem Access; a política deve cobrir o hostname principal e subdomínios.
+- O usuário público só deve encontrar o aplicativo Cliente sem autenticação administrativa.
 
 A separação da interface não substitui a segurança do backend: toda rota administrativa precisa de autenticação e requireOwner; o papel owner só pode vir da allowlist de e-mails no backend (OWNER_EMAILS). Cadastro público e campos de perfil não podem conceder acesso administrativo.
 
@@ -57,14 +58,14 @@ Variáveis de ambiente do backend (configurar pelo cofre do Vercel, nunca no fro
 - SUPABASE_PUBLISHABLE_KEY
 - SUPABASE_SECRET_KEY
 - OWNER_EMAILS — somente o(s) endereço(s) pessoal(is) do proprietário.
-- CLIENT_ORIGIN e CORS_ORIGINS com os domínios reais do Cliente.
+- CLIENT_ORIGIN e CORS_ORIGINS com o domínio Cliente e, separadamente, a origem Owner protegida por Cloudflare Access.
 - DEV_AUTH_ENABLED=false
 - DEV_MOCK_AI=false
 - PAID_PLAN_PRICE_BRL=180
 - PAID_PLAN_DURATION_HOURS=720
 - FREE_TRIAL_HOURS=5
 
-Configure redirect URLs do Supabase Auth para o domínio Cliente de Production e o Preview de teste. Não é necessário permitir que o domínio público do Cliente acesse páginas administrativas; as rotas Owner permanecem protegidas também no servidor.
+Configure redirect URLs do Supabase Auth para o domínio Cliente de Production e o Preview de teste. Não é necessário permitir que o domínio público do Cliente acesse páginas administrativas. O Origin Owner é aceito pela API apenas como origem confiável; Cloudflare Access restringe o site e o backend continua exigindo requireOwner em todas as rotas administrativas.
 
 ## IA e geração de vídeo
 

@@ -40,3 +40,27 @@
 .merchant-connection .primary{justify-self:start;display:inline-flex;align-items:center;gap:8px}
 .merchant-connection .warning,.merchant-connection .success{margin:0;font-size:11px;line-height:1.6}
 .merchant-connection .tiny{margin:0;font-size:10px;line-height:1.5}
+
+
+/* MAX AI — identidade visual unificada em azul profundo e cobalto */
+:root{color-scheme:dark;color:#e8f1ff;background:#030a1d}
+body{background:radial-gradient(ellipse at 75% -10%,rgba(15,64,166,.38),transparent 38%),radial-gradient(ellipse at 10% 100%,rgba(8,43,112,.22),transparent 44%),#030a1d}
+.eyebrow,.login-card h1 span{color:#62aaff}
+.login-card{border-color:#1c4385;background:rgba(5,17,43,.96);box-shadow:0 30px 90px rgba(0,0,0,.55)}
+.login-card input,.settings-form input{border-color:#1e417d;background:#040f2b;color:#eef6ff}
+.login-card input:focus,.settings-form input:focus{border-color:#3c91f6;box-shadow:0 0 0 3px rgba(39,119,235,.15)}
+.primary{background:linear-gradient(110deg,#1245bb 0%,#096bdc 58%,#1687f4 100%);color:#f6faff;box-shadow:0 9px 28px rgba(10,81,207,.3)}
+.secondary{border-color:#28529a;background:linear-gradient(145deg,#0c2450,#081a3b);color:#d9e8ff}
+.ghost{color:#91baff}
+.owner-sidebar{background:linear-gradient(180deg,#030b20,#04132f);border-right-color:#17366d}
+.owner-sidebar nav button.active{border-color:#225db6;background:linear-gradient(90deg,rgba(12,58,144,.7),rgba(6,26,63,.92));color:#d9ebff}
+.owner-sidebar nav button:hover{background:#0b2550;color:#edf6ff}
+.owner-logo{border-color:#1e5cb0;background:#04112d;box-shadow:0 0 34px rgba(16,83,190,.3)}
+.owner-topbar,.topbar{background:rgba(3,11,29,.88);border-bottom-color:#18396f}
+.owner-content,.content,.panel,.card{border-color:#1b4387}
+.panel,.card{background:linear-gradient(145deg,#091b3d,#06142e);box-shadow:0 18px 52px rgba(0,0,0,.25)}
+.action-chip{border-color:#285494;background:#0b2450;color:#cce2ff}
+.action-chip.pro{border-color:#276b94;background:#0a2b56;color:#91d8ff}
+.owner-search{border-color:#1d4380;background:#061633;color:#91b9ee}
+.owner-search input{color:#edf5ff}
+.state,.badge{border-color:#24518e;background:#0a2148;color:#a8d4ff}

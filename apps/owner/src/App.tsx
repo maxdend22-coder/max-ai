@@ -109,6 +109,22 @@ export default function App() {
       setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
     } catch (e: any) { setAuthError(e.message); }
   }
+  async function resendConfirmation() {
+    if (!supabase) return;
+    const targetEmail = email.trim();
+    setAuthError(''); setAuthNotice('');
+    if (!targetEmail) { setAuthError('Informe o e-mail do proprietário para reenviar a confirmação.'); return; }
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: targetEmail,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (error) throw error;
+      setAuthNotice('Novo e-mail de confirmação enviado. Abra o link mais recente; ele deve retornar a este endereço HTTPS.');
+    } catch (error: any) { setAuthError(error.message || 'Não foi possível reenviar a confirmação.'); }
+  }
+
   function demoLogin() { setSession({ uid: 'demo-owner', email: 'proprietario@demo.local', demo: true }); }
 
   async function load() {
@@ -208,9 +224,10 @@ export default function App() {
             {authNotice && <div className="notice">{authNotice}</div>}
             <button className="primary">{register ? 'Criar conta do proprietário' : 'Entrar no painel'}</button>
           </form>
-          {supabase && <button className="secondary" onClick={() => { setRegister(!register); setAuthError(''); }}>
+          {supabase && <button className="secondary" type="button" onClick={() => { setRegister(!register); setAuthError(''); setAuthNotice(''); }}>
             {register ? 'Já tenho conta — voltar ao login' : 'Primeiro acesso? Criar conta'}
           </button>}
+          {supabase && <button className="secondary" type="button" onClick={resendConfirmation}>Reenviar confirmação por e-mail</button>}
           {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
           {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Abrir demonstração do proprietário</button>}
           <small>O modo demo só funciona em desenvolvimento e não concede acesso em produção.</small>

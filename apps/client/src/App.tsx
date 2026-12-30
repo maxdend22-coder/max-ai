@@ -387,7 +387,7 @@ export default function App() {
       `Funcionalidades: ${input.features || 'proponha o conjunto mínimo adequado'}`,
       `Stack: ${input.stack}`,
       'Gere o projeto completo no formato JSON obrigatório.'
-    ].join('\\n');
+    ].join('\n');
 
     const response = await fetch('http://127.0.0.1:4317/v1/chat', {
       method: 'POST',

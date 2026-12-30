@@ -8,13 +8,17 @@ Este documento registra o que ainda precisa ser comprovado antes de receber clie
 - Testar pareamento, instalação do Qwen, conversa, criação de software, persistência por usuário, desconexão e tratamento de computador offline.
 - Confirmar que o chat não faz fallback silencioso para serviços externos.
 
-## Geração de vídeo
+## Geração de vídeo local (WebGPU)
 
-- O Estúdio de Vídeos abre o IMA Video em uma nova aba; não exige ComfyUI, modelos locais, GPU dedicada ou chave de API da MAX AI para esse caminho web.
-- A página da IMA declara uso gratuito sem cota diária e sem conta, mas avisa sobre filas em horários de pico. Validar disponibilidade, idioma, país e funcionamento em navegadores reais antes do lançamento; não transformar declaração comercial em garantia contratual.
-- A integração atual é um redirecionamento assistido com cópia manual do prompt. Não existe importação automática do MP4 nem API pública gratuita documentada para essa modalidade.
-- Exibir o aviso de privacidade antes de redirecionar: prompts, imagens e vídeos enviados ao terceiro são tratados pela IMA e por fornecedores descritos na política deles. Não prometer “100% de segurança”; não recomendar o envio de dados pessoais/confidenciais sem autorização.
-- Testar o fluxo em desktop e celular, incluindo fila, erro, retorno à MAX AI, cópia de prompt e download direto no site externo. Não afirmar que um vídeo foi gerado dentro da MAX AI.
+- O Estúdio usa Diffusers.js no navegador e o Wan 2.1 T2V 1.3B (Apache 2.0), com inferência local por WebGPU; não exige ComfyUI, Ollama, agente desktop ou chave de API de IA.
+- O primeiro download do modelo é de aproximadamente 6,7 GB; validar consentimento, espaço do navegador, cancelamento, retomada/cache e re-download após limpeza do cache.
+- Não usar o CausVid LoRA do exemplo de quatro passos: a licença é não comercial e a MAX AI tem plano pago. O pipeline comercial usa o modelo-base, sem esse adaptador, e por isso pode demorar mais.
+- Testar `WanPipeline.checkAvailability`, WebGPU, WebCodecs/H.264, `device_map: "cpu"`, CPU offload e exportação MP4 em navegadores e aparelhos representativos.
+- Medir tempo, memória, erros de GPU, estabilidade, bateria/aquecimento, cancelamento e recuperação em Android compatível, Safari/iOS compatível, notebooks e desktops. O teste de WebGPU não garante que o aparelho consiga carregar o modelo completo.
+- Validar os três perfis de saída (aprox. 2, 3 e 5 segundos a 16 fps) com o modelo-base em 30 passos; ajustar o perfil automático somente com medições reais de dispositivos.
+- Verificar que prompts, frames e MP4 não são enviados à API MAX AI: o backend recebe somente autorização/identificador da tentativa e confirmação de conclusão. A confirmação online é necessária para aplicar as regras de plano e iniciar o período de teste após tarefa bem-sucedida.
+- Em aparelhos incompatíveis, a interface deve explicar a limitação e oferecer o IMA Video apenas como fallback externo, mediante ação explícita e aviso de privacidade. Não chamar esse fallback de processamento local.
+- Validar o MP4 final em Chrome/Edge e Safari compatíveis; o encoder H.264/WebCodecs é uma dependência separada da inferência WebGPU.
 
 ## Sicoob e mensalidades
 

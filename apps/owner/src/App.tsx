@@ -10,7 +10,7 @@ import { auth, googleProvider, supabase } from './firebase';
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
 type IntegrationItem = { id: string; name: string; category: string; configured: boolean; mode: string; requiredEnv: string[]; note: string };
 type AdminUser = { uid: string; email: string; role: 'owner' | 'client'; disabled: boolean; createdAt: number | null; subscription: { planId: string; status: string; expiresAt?: number | null; trialEndsAt?: number | null } };
-type ReceivingAccount = { companyName: string; cnpj: string; agency: string; accountNumber: string; accountType: 'corrente'; businessAccountEligible: boolean; pixKey: string; pixKeyType: 'cpf' | 'cnpj' | 'email' | 'telefone' | 'aleatoria'; pixAutomaticContracted: boolean; pixApiRequested: boolean; updatedAt?: number; connected?: boolean };
+type ReceivingAccount = { agency: string; accountNumber: string; accountType: 'corrente'; pixKey: string; pixKeyType: 'cpf' | 'cnpj' | 'email' | 'telefone' | 'aleatoria'; pixAutomaticContracted: boolean; pixApiRequested: boolean; updatedAt?: number; connected?: boolean };
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 const DEFAULT_API = import.meta.env.DEV
@@ -50,7 +50,7 @@ export default function App() {
   const [view, setView] = useState<'overview' | 'users' | 'payments' | 'projects' | 'integrations' | 'settings'>('overview');
   const [saving, setSaving] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
-  const [receivingAccount, setReceivingAccount] = useState<ReceivingAccount>({ companyName: '', cnpj: '', agency: '', accountNumber: '', accountType: 'corrente', businessAccountEligible: false, pixKey: '', pixKeyType: 'aleatoria', pixAutomaticContracted: false, pixApiRequested: false });
+  const [receivingAccount, setReceivingAccount] = useState<ReceivingAccount>({ agency: '', accountNumber: '', accountType: 'corrente', pixKey: '', pixKeyType: 'aleatoria', pixAutomaticContracted: false, pixApiRequested: false });
 
   useEffect(() => {
     const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
@@ -141,12 +141,9 @@ export default function App() {
       setData(overview);
       setUsers(userList);
       setReceivingAccount({
-        companyName: receiving.companyName || '',
-        cnpj: receiving.cnpj || '',
         agency: receiving.agency || '',
         accountNumber: receiving.accountNumber || '',
         accountType: 'corrente',
-        businessAccountEligible: receiving.businessAccountEligible === true,
         pixKey: receiving.pixKey || '',
         pixKeyType: receiving.pixKeyType || 'aleatoria',
         pixAutomaticContracted: receiving.pixAutomaticContracted === true,
@@ -230,15 +227,14 @@ export default function App() {
 
   async function copySicoobRequest() {
     const requestText = [
-      'Olá! Sou cooperado Pessoa Jurídica do Sicoob e solicito habilitação da API Pix Recebimentos para integrar o sistema próprio da minha empresa à conta recebedora.',
-      `Empresa: ${receivingAccount.companyName || '[razão social]'}`,
-      `CNPJ: ${receivingAccount.cnpj || '[CNPJ]'}`,
-      `Cooperativa/agência: ${receivingAccount.agency || '[cooperativa/agência]'}`,
-      `Conta: ${receivingAccount.accountNumber || '[conta]'}`,
+      'Olá! Sou cooperado do Sicoob e gostaria de consultar a habilitação da API Pix Recebimentos para minha conta.',
+      `Agência/cooperativa: ${receivingAccount.agency || '[agência/cooperativa]'}`,
+      `Conta: ${receivingAccount.accountNumber || '[número da conta]'}`,
+      `Chave Pix (opcional): ${receivingAccount.pixKey || '[não informada]'}`,
       '',
-      'Por favor, informem os critérios de elegibilidade, processo de aprovação do aplicativo, ambiente de homologação, documentação técnica vigente, escopos e credenciais que serão fornecidos, requisitos de segurança/certificado e procedimento para liberação em produção.',
+      'Por favor, informem se esta conta é elegível, quais são as etapas de habilitação, os requisitos de segurança, a documentação técnica vigente e o processo de homologação e liberação em produção.',
       'Obrigado.',
-    ].join('\n');
+    ].join('\\n');
     try {
       await navigator.clipboard.writeText(requestText);
       setNotice('Solicitação copiada. Envie o texto à sua cooperativa ou gerente Sicoob.');
@@ -253,8 +249,7 @@ export default function App() {
     setSession(null); setData(null); setUsers([]); setError(''); setNotice('');
   }
 
-  const cnpjDigits = receivingAccount.cnpj.replace(/\D/g, '');
-  const sicoobAccountComplete = Boolean(receivingAccount.companyName.trim() && cnpjDigits.length === 14 && receivingAccount.agency.trim() && receivingAccount.accountNumber.trim() && receivingAccount.pixKey.trim() && receivingAccount.businessAccountEligible);
+  const sicoobAccountComplete = Boolean(receivingAccount.agency.trim() && receivingAccount.accountNumber.trim());
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -469,7 +464,7 @@ export default function App() {
                 </div>
 
                 <div className="env-summary">
-                  <span><b>Conta recebedora:</b> Sicoob PJ</span>
+                  <span><b>Conta recebedora:</b> Sicoob</span>
                   <span><b>Plano MAX AI:</b> R$ 180 / 30 dias</span>
                   <span><b>Recebimento:</b> Pix</span>
                 </div>
@@ -477,12 +472,12 @@ export default function App() {
                   <article className={sicoobAccountComplete ? 'sicoob-progress done' : 'sicoob-progress current'}>
                     <span>ETAPA 01</span>
                     <b>Identificar sua conta</b>
-                    <small>{sicoobAccountComplete ? 'Dados empresariais e bancários preenchidos.' : 'Preencha os dados da empresa e da conta recebedora abaixo.'}</small>
+                    <small>{sicoobAccountComplete ? 'Agência e conta bancária preenchidas.' : 'Informe a agência/cooperativa e o número da conta.'}</small>
                   </article>
                   <article className={receivingAccount.pixApiRequested ? 'sicoob-progress current' : 'sicoob-progress'}>
                     <span>ETAPA 02</span>
                     <b>Habilitar no Sicoob</b>
-                    <small>{receivingAccount.pixApiRequested ? 'Você registrou que já solicitou a habilitação. Aguarde a liberação da cooperativa.' : 'Solicite à sua cooperativa a API Pix Recebimentos para sua conta PJ.'}</small>
+                    <small>{receivingAccount.pixApiRequested ? 'Você registrou que já solicitou a habilitação. Aguarde a liberação da cooperativa.' : 'Consulte o Sicoob sobre a disponibilidade da API Pix Recebimentos para esta conta.'}</small>
                   </article>
                   <article className={receivingAccount.connected ? 'sicoob-progress done' : 'sicoob-progress'}>
                     <span>ETAPA 03</span>
@@ -491,25 +486,18 @@ export default function App() {
                   </article>
                 </div>
 
-                <p className="tiny muted">Esta área existe somente no Console do Proprietário. Os dados bancários são criptografados no backend com AES-256-GCM antes de serem gravados no banco e só são descriptografados em rotas autenticadas do Owner. O app Cliente não recebe nem consulta agência, conta, CNPJ ou chave Pix da sua empresa. A MAX AI nunca recebe sua senha bancária.</p>
+                <p className="tiny muted">Esta área existe somente no Console do Proprietário. Os dados da conta são criptografados no backend com AES-256-GCM antes de serem gravados e só são descriptografados em rotas autenticadas do Owner. O app Cliente não recebe nem consulta agência, conta ou chave Pix. A MAX AI nunca recebe sua senha bancária.</p>
                 <div className="sicoob-fields-grid">
-                  <label>Razão social da empresa
-                    <input required maxLength={120} value={receivingAccount.companyName} onChange={(e) => setReceivingAccount((old) => ({ ...old, companyName: e.target.value }))} placeholder="Nome cadastrado no Sicoob" />
+                  <label>Agência / cooperativa Sicoob
+                    <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => setReceivingAccount((old) => ({ ...old, agency: e.target.value }))} placeholder="Código da agência/cooperativa" />
                   </label>
-                  <label>CNPJ da empresa
-                    <input required inputMode="numeric" maxLength={18} value={receivingAccount.cnpj} onChange={(e) => setReceivingAccount((old) => ({ ...old, cnpj: e.target.value.replace(/\D/g, '').slice(0, 14) }))} placeholder="Somente números" />
-                  </label>
-                  <label>Cooperativa / agência Sicoob
-                    <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => setReceivingAccount((old) => ({ ...old, agency: e.target.value }))} placeholder="Código da cooperativa ou agência" />
-                  </label>
-                  <label>Número da conta corrente PJ
-                    <input required maxLength={30} value={receivingAccount.accountNumber} onChange={(e) => setReceivingAccount((old) => ({ ...old, accountNumber: e.target.value }))} placeholder="Conta que receberá as mensalidades" />
+                  <label>Número da conta corrente
+                    <input required maxLength={30} value={receivingAccount.accountNumber} onChange={(e) => setReceivingAccount((old) => ({ ...old, accountNumber: e.target.value }))} placeholder="Conta que receberá os pagamentos" />
                   </label>
                 </div>
-                <label className="check"><input type="checkbox" checked={receivingAccount.businessAccountEligible} onChange={(e) => setReceivingAccount((old) => ({ ...old, businessAccountEligible: e.target.checked }))} /> Confirmo que a conta é empresarial (PJ), vinculada a este CNPJ ativo e elegível aos serviços Pix do Sicoob.</label>
                 <div className="sicoob-fields-grid">
                   <label>Chave Pix da conta recebedora
-                    <input required maxLength={140} value={receivingAccount.pixKey} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKey: e.target.value }))} placeholder="Chave vinculada à conta Sicoob" />
+                    <input maxLength={140} value={receivingAccount.pixKey} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKey: e.target.value }))} placeholder="Chave vinculada à conta Sicoob" />
                   </label>
                   <label>Tipo da chave Pix
                     <select value={receivingAccount.pixKeyType} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKeyType: e.target.value as ReceivingAccount['pixKeyType'] }))}>
@@ -525,8 +513,8 @@ export default function App() {
                 <div className="sicoob-next-step">
                   <div>
                     <span className="sicoob-step-label">ETAPA 02 · AUTORIZAÇÃO DO BANCO</span>
-                    <b>Solicite a API Pix Recebimentos para a sua cooperativa</b>
-                    <p className="tiny muted">O material oficial do Sicoob orienta o cooperado a solicitar à cooperativa a integração do sistema da empresa. Abra o Portal Developers e peça a habilitação do produto Pix Recebimentos para o CNPJ e a conta cadastrados. A aprovação e as credenciais são fornecidas pelo próprio Sicoob.</p>
+                    <b>Consulte a habilitação da API Pix Recebimentos para sua conta</b>
+                    <p className="tiny muted">Abra o Portal Developers e consulte com o Sicoob se a API Pix Recebimentos está disponível para sua conta. O banco informará diretamente se exige algum cadastro ou documento adicional e quais credenciais e etapas de homologação são necessárias.</p>
                   </div>
                   <a className="sicoob-external-link" href="https://developers.sicoob.com.br/portal/" target="_blank" rel="noreferrer">Abrir Portal Developers Sicoob ↗</a>
                   <label className="check"><input type="checkbox" checked={receivingAccount.pixApiRequested} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixApiRequested: e.target.checked }))} /> Já solicitei à minha cooperativa a habilitação da API Pix Recebimentos para esta conta.</label>
@@ -544,7 +532,7 @@ export default function App() {
                 <div className="sicoob-alternative">
                   <b>Quer começar pelo Pix Automático sem integração de API?</b>
                   <p className="tiny muted">O Sicoob também permite aderir, criar contratos, gerar QR Code/Pix Copia e Cola e acompanhar cobranças pelo Internet Banking PJ, sem integração técnica adicional. Nesse caminho, a conferência da liquidação e a ativação do plano na MAX AI continuam manuais.</p>
-                  <label className="check"><input type="checkbox" checked={receivingAccount.pixAutomaticContracted} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixAutomaticContracted: e.target.checked }))} /> Já contratei/ativei o Pix Automático no Internet Banking Empresarial para esta conta PJ.</label>
+                  <label className="check"><input type="checkbox" checked={receivingAccount.pixAutomaticContracted} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixAutomaticContracted: e.target.checked }))} /> Já contratei/ativei o Pix Automático no Internet Banking para esta conta.</label>
                   <a className="sicoob-external-link" href="https://www.sicoob.com.br/sicoobnet/login" target="_blank" rel="noreferrer">Abrir Internet Banking Sicoob ↗</a>
                   <a className="sicoob-external-link" href="https://www.sicoob.com.br/documents/20128/263767294/Guia%2Bdo%2BPix%2BAutom%C3%A1tico.pdf/a3495011-e838-8d29-9503-34ca58384c47?download=true&t=1756901551161&version=1.0" target="_blank" rel="noreferrer">Consultar guia oficial do Pix Automático ↗</a>
                 </div>

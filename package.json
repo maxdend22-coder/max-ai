@@ -27,6 +27,11 @@
     "desktop:local-agent": "npm run desktop:dev --workspace @max-ia/local-agent",
     "build:local-agent:win": "npm run desktop:build:win --workspace @max-ia/local-agent"
   },
+  "overrides": {
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    }
+  },
   "devDependencies": {
     "concurrently": "^9.1.2"
   }

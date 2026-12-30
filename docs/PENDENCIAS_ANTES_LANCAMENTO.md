@@ -18,7 +18,8 @@ Este documento registra o que ainda precisa ser comprovado antes de receber clie
 ## Sicoob e mensalidades
 
 - A área administrativa permite registrar os dados da conta recebedora. Salvar agência, conta e chave Pix não é uma conexão bancária.
-- Confirmar que o Sicoob habilita Pix Automático para a conta PJ do proprietário e concluir a adesão no canal empresarial.
+- Confirmar que a conta do proprietário tem CNPJ ativo, é conta corrente PJ elegível e concluir a adesão do Pix Automático no Sicoob.
+- Definir com o Sicoob qual canal a cooperativa habilitará (API própria/Portal Developers ou arquivos CNAB 750) e implementar o fluxo autorizado correspondente.
 - Obter credenciais e certificado oficiais, configurar Secrets apenas no backend, implementar API/webhook conforme o contrato do banco e homologar o ciclo de autorização, cobrança e liquidação.
 - Testar recorrência autorizada, cancelamento, cobrança vencida, evento repetido, valor divergente e conciliação idempotente.
 - Até a homologação, novas cobranças permanecem bloqueadas e nenhum cliente deve ser anunciado como assinante pago.

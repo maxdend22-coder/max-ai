@@ -86,3 +86,8 @@ body{background:radial-gradient(ellipse at 75% -10%,rgba(15,64,166,.38),transpar
 .action-chip.pro{border-color:#276b94;background:#0a2b56;color:#91d8ff}
 .owner-search{border-color:#1d4380;background:#061633;color:#91b9ee}
 .owner-search input{color:#edf5ff}
+
+
+/* MAX AI corporate mark: flat, clean, balanced */
+.owner-logo{border:1px solid #29486f;background:#07162b;box-shadow:none}
+.owner-brand-image{object-fit:contain;padding:3px}

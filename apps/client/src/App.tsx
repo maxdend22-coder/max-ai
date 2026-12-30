@@ -1172,34 +1172,34 @@ export default function App() {
               <form className="panel create-panel" onSubmit={createProject}>
                 <div className="panel-heading">
                   <div className="icon-tile"><Film size={20} /></div>
-                  <div><b>NOVO PROJETO</b><small>Defina a ideia, estilo e duração desejada.</small></div>
+                  <div><b>{t('Novo projeto').toUpperCase()}</b><small>{t('Defina a ideia, estilo e duração desejada.')}</small></div>
                 </div>
-                <label>Título do projeto<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Documentário sobre o oceano" /></label>
-                <label>Estilo visual
+                <label>{t('Título do projeto')}<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Ex.: Documentário sobre o oceano')} /></label>
+                <label>{t('Estilo visual')}
                   <select value={videoStyle} onChange={(e) => setVideoStyle(e.target.value)}>
-                    <option value="cinematic">Cinematográfico</option>
-                    <option value="documentary">Documentário</option>
-                    <option value="animation">Animação / Motion</option>
-                    <option value="commercial">Comercial / Anúncio</option>
-                    <option value="minimal">Minimalista</option>
+                    <option value="cinematic">{t('Cinematográfico')}</option>
+                    <option value="documentary">{t('Documentário')}</option>
+                    <option value="animation">{t('Animação / Motion')}</option>
+                    <option value="commercial">{t('Comercial / Anúncio')}</option>
+                    <option value="minimal">{t('Minimalista')}</option>
                   </select>
                 </label>
-                <label>Descreva o vídeo<textarea required maxLength={12000} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Conte a história, o estilo visual, o público e os detalhes que deseja..." /></label>
-                <label>Duração do vídeo
+                <label>{t('Descreva o vídeo')}<textarea required maxLength={12000} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
+                <label>{t('Duração do vídeo')}
                   <div className="duration-control">
                     <input type="number" min={1} max={Math.floor((billing?.plan?.videoMaxSeconds || 3600) / 60)} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} />
-                    <span>minutos • {formatTime((durationMinutes || 0) * 60)}</span>
+                    <span>{t('minutos')} • {formatTime((durationMinutes || 0) * 60)}</span>
                   </div>
-                  <small className="muted">Seu plano permite até {formatTime(billing?.plan?.videoMaxSeconds || 3600)} por projeto.</small>
+                  <small className="muted">{t('Seu plano permite até')} {formatTime(billing?.plan?.videoMaxSeconds || 3600)} {t('por projeto')}.</small>
                 </label>
-                <button className="primary" disabled={busy}><Sparkles size={17} />{busy ? 'Enviando projeto...' : 'Criar projeto audiovisual'}</button>
+                <button className="primary" disabled={busy}><Sparkles size={17} />{busy ? t('Enviando projeto...') : t('Criar projeto audiovisual')}</button>
                 <p className="tiny muted">A geração real usa o gateway configurado no backend (<code>VIDEO_PROVIDER_MODE=http</code>). Em modo <code>mock</code>, gera vídeo sintético com FFmpeg para teste.</p>
               </form>
 
               <div className="panel projects-panel">
-                <div className="panel-heading"><div><b>MEUS PROJETOS</b><small>Histórico e progresso</small></div><span className="count-pill">{projects.length}</span></div>
+                <div className="panel-heading"><div><b>{t('Meus projetos').toUpperCase()}</b><small>{t('Histórico e progresso')}</small></div><span className="count-pill">{projects.length}</span></div>
                 {projects.length === 0 ? (
-                  <div className="empty-small"><Film size={26} /><p>Seus projetos aparecerão aqui.</p></div>
+                  <div className="empty-small"><Film size={26} /><p>{t('Seus projetos aparecerão aqui.')}</p></div>
                 ) : (
                   projects.map((p) => (
                     <article className="project-card" key={p.projectId}>
@@ -1207,9 +1207,9 @@ export default function App() {
                         <b>{p.title}</b>
                         <div className="project-line-actions">
                           <span className={`state ${p.status}`}>
-                            {p.status === 'completed' ? 'Concluído' : p.status === 'processing' ? 'Processando' : p.status === 'queued' ? 'Na fila' : p.status === 'failed' ? 'Falhou' : 'Aguardando provedor'}
+                            {p.status === 'completed' ? t('Concluído') : p.status === 'processing' ? t('Processando') : p.status === 'queued' ? t('Na fila') : p.status === 'failed' ? t('Falhou') : t('Aguardando provedor')}
                           </span>
-                          <button type="button" className="icon-danger" title="Excluir projeto" onClick={() => deleteVideoProject(p.projectId)}>
+                          <button type="button" className="icon-danger" title={t('Excluir projeto')} onClick={() => deleteVideoProject(p.projectId)}>
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -1218,7 +1218,7 @@ export default function App() {
                       <small>{formatTime(p.targetDurationSeconds)} • {p.style || 'cinematic'} • {p.progress || 0}%</small>
                       {p.providerWarning && <p className="tiny warning">{p.providerWarning}</p>}
                       {p.errorMessage && <p className="tiny error">{p.errorMessage}</p>}
-                      {p.status === 'completed' && <button className="download-video" type="button" onClick={() => downloadProject(p)}><Download size={14} /> Baixar vídeo final</button>}
+                      {p.status === 'completed' && <button className="download-video" type="button" onClick={() => downloadProject(p)}><Download size={14} /> {t('Baixar vídeo final')}</button>}
                     </article>
                   ))
                 )}
@@ -1231,19 +1231,19 @@ export default function App() {
               <form className="panel software-builder" onSubmit={createSoftware}>
                 <div className="panel-heading">
                   <div className="icon-tile"><Code2 size={20} /></div>
-                  <div><b>FÁBRICA DE PROJETOS</b><small>Crie sites, SaaS e aplicativos web com arquivos editáveis e exportação ZIP.</small></div>
-                  <span className="live-pill">GUIADO</span>
+                  <div><b>{t('Fábrica de projetos').toUpperCase()}</b><small>{t('Crie sites, SaaS e aplicativos web com arquivos editáveis e exportação ZIP.')}</small></div>
+                  <span className="live-pill">{t('GUIADO')}</span>
                 </div>
                 <div className="software-type-grid">
-                  <button type="button" className={softwareType === 'website' ? 'selected' : ''} onClick={() => setSoftwareType('website')}><Globe size={20} /><b>Site</b><small>Institucional, landing page ou portfólio</small></button>
-                  <button type="button" className={softwareType === 'saas' ? 'selected' : ''} onClick={() => setSoftwareType('saas')}><Layers3 size={20} /><b>SaaS</b><small>Plataforma, painel e produto por assinatura</small></button>
-                  <button type="button" className={softwareType === 'app' ? 'selected' : ''} onClick={() => setSoftwareType('app')}><Smartphone size={20} /><b>Aplicativo</b><small>Aplicativo web instalável (PWA)</small></button>
+                  <button type="button" className={softwareType === 'website' ? 'selected' : ''} onClick={() => setSoftwareType('website')}><Globe size={20} /><b>{t('Site')}</b><small>{t('Institucional, landing page ou portfólio')}</small></button>
+                  <button type="button" className={softwareType === 'saas' ? 'selected' : ''} onClick={() => setSoftwareType('saas')}><Layers3 size={20} /><b>SaaS</b><small>{t('Plataforma, painel e produto por assinatura')}</small></button>
+                  <button type="button" className={softwareType === 'app' ? 'selected' : ''} onClick={() => setSoftwareType('app')}><Smartphone size={20} /><b>{t('Aplicativo')}</b><small>{t('Aplicativo web instalável (PWA)')}</small></button>
                 </div>
-                <label>Nome do projeto<input required maxLength={90} value={softwareTitle} onChange={(e) => setSoftwareTitle(e.target.value)} placeholder="Ex.: Minha loja, sistema de agendamento..." /></label>
-                <label>O que esse projeto precisa fazer?<textarea required minLength={20} maxLength={5000} rows={4} value={softwareObjective} onChange={(e) => setSoftwareObjective(e.target.value)} placeholder="Explique o problema que resolve, como será usado e quais telas ou funções precisa ter..." /></label>
-                <label>Quem vai usar?<input maxLength={600} value={softwareAudience} onChange={(e) => setSoftwareAudience(e.target.value)} placeholder="Ex.: clientes, equipe interna, profissionais autônomos" /></label>
-                <label>Funcionalidades desejadas<textarea rows={3} maxLength={1800} value={softwareFeatures} onChange={(e) => setSoftwareFeatures(e.target.value)} placeholder="Uma por linha: cadastro, painel, busca, relatórios, agendamento..." /></label>
-                <label>Preferência de tecnologia
+                <label>{t('Nome do projeto')}<input required maxLength={90} value={softwareTitle} onChange={(e) => setSoftwareTitle(e.target.value)} placeholder={t('Ex.: Minha loja, sistema de agendamento...')} /></label>
+                <label>{t('O que esse projeto precisa fazer?')}<textarea required minLength={20} maxLength={5000} rows={4} value={softwareObjective} onChange={(e) => setSoftwareObjective(e.target.value)} placeholder={t('Explique o problema que resolve, como será usado e quais telas ou funções precisa ter...')} /></label>
+                <label>{t('Quem vai usar?')}<input maxLength={600} value={softwareAudience} onChange={(e) => setSoftwareAudience(e.target.value)} placeholder={t('Ex.: clientes, equipe interna, profissionais autônomos')} /></label>
+                <label>{t('Funcionalidades desejadas')}<textarea rows={3} maxLength={1800} value={softwareFeatures} onChange={(e) => setSoftwareFeatures(e.target.value)} placeholder={t('Uma por linha: cadastro, painel, busca, relatórios, agendamento...')} /></label>
+                <label>{t('Preferência de tecnologia')}
                   <select value={softwareStack} onChange={(e) => setSoftwareStack(e.target.value)}>
                     <option>HTML, CSS e JavaScript</option>
                     <option>React e TypeScript</option>
@@ -1254,31 +1254,31 @@ export default function App() {
                 {localToken ? (
                   <label className="check">
                     <input type="checkbox" checked={softwareUseLocalQwen} disabled={!localStatus?.chatReady || busy} onChange={(e) => setSoftwareUseLocalQwen(e.target.checked)} />
-                    Gerar este projeto com Qwen local neste computador (sem Gemini)
+                    {t('Gerar este projeto com Qwen local neste computador (sem Gemini)')}
                   </label>
                 ) : (
-                  <p className="tiny muted">Para gerar sites e projetos com Qwen sem API em nuvem, pareie seu computador em “IA deste computador” e instale o modelo local.</p>
+                  <p className="tiny muted">{t('Para gerar sites e projetos com Qwen sem API em nuvem, pareie seu computador em “IA deste computador” e instale o modelo local.')}</p>
                 )}
                 {localToken && !localStatus?.chatReady && <p className="tiny warning">Qwen local ainda não está pronto. Abra “IA deste computador” e instale qwen2.5-coder:7b.</p>}
                 <div className="software-guidance">
-                  <b><Rocket size={16} /> Fluxo da Fábrica</b>
+                  <b><Rocket size={16} /> {t('Fluxo da Fábrica')}</b>
                   <ol>
-                    <li>Descreva o site, SaaS ou aplicativo desejado.</li>
-                    <li>Revise e edite os arquivos diretamente no navegador.</li>
-                    <li>Visualize a prévia ao vivo (quando houver <code>index.html</code>).</li>
-                    <li>Exporte o projeto completo em ZIP pronto para publicar.</li>
+                    <li>{t('Descreva o site, SaaS ou aplicativo desejado.')}</li>
+                    <li>{t('Revise e edite os arquivos diretamente no navegador.')}</li>
+                    <li>{t('Visualize a prévia ao vivo (quando houver')} <code>index.html</code>).</li>
+                    <li>{t('Exporte o projeto completo em ZIP pronto para publicar.')}</li>
                   </ol>
                 </div>
-                <button className="primary" disabled={busy || softwareTitle.trim().length < 2 || softwareObjective.trim().length < 20}><Sparkles size={17} />{busy ? 'Preparando seu projeto...' : 'Criar projeto de software'}</button>
+                <button className="primary" disabled={busy || softwareTitle.trim().length < 2 || softwareObjective.trim().length < 20}><Sparkles size={17} />{busy ? t('Preparando seu projeto...') : t('Criar projeto de software')}</button>
               </form>
 
               <div className="panel software-results">
-                <div className="panel-heading"><div><b>MEUS PROJETOS DE SOFTWARE</b><small>Histórico, editor, prévia e exportação ZIP</small></div><span className="count-pill">{softwareProjects.length}</span></div>
+                <div className="panel-heading"><div><b>{t('Meus projetos de software').toUpperCase()}</b><small>{t('Histórico, editor, prévia e exportação ZIP')}</small></div><span className="count-pill">{softwareProjects.length}</span></div>
                 {softwareProjects.length > 0 && (
                   <>
                     <div className="software-search">
                       <Search size={14} />
-                      <input value={softwareSearch} onChange={(e) => setSoftwareSearch(e.target.value)} placeholder="Filtrar projetos por nome ou tipo..." />
+                      <input value={softwareSearch} onChange={(e) => setSoftwareSearch(e.target.value)} placeholder={t('Filtrar projetos por nome ou tipo...')} />
                     </div>
                     <div className="software-history">
                       {filteredSoftware.map((project) => (
@@ -1298,7 +1298,7 @@ export default function App() {
                 )}
 
                 {!activeSoftware ? (
-                  <div className="empty-small"><FileCode2 size={28} /><p>Depois de criar ou selecionar um projeto, os arquivos, prévia e ZIP aparecerão aqui.</p></div>
+                  <div className="empty-small"><FileCode2 size={28} /><p>{t('Depois de criar ou selecionar um projeto, os arquivos, prévia e ZIP aparecerão aqui.')}</p></div>
                 ) : (
                   <div className="software-output">
                     <div className="software-output-head">
@@ -1307,14 +1307,14 @@ export default function App() {
                         <h3>{activeSoftware.title}</h3>
                         <p>{activeSoftware.summary}</p>
                       </div>
-                      <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> Baixar ZIP</button>
+                      <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> {t('Baixar ZIP')}</button>
                     </div>
                     {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial criada sem chamar uma IA externa. Configure o provedor de IA no servidor para geração em nuvem.</p>}
                     {activeSoftware.generationMode === 'local-qwen' && <p className="tiny muted">Gerado localmente pelo Qwen · não utilizou a API Gemini. Os arquivos foram salvos na sua conta MAX AI.</p>}
 
                     <div className="software-tabs">
-                      <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> Arquivos & Editor</button>
-                      {previewHtml && <button type="button" className={softwareTab === 'preview' ? 'active' : ''} onClick={() => setSoftwareTab('preview')}><Eye size={14} /> Prévia ao vivo</button>}
+                      <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> {t('Arquivos & Editor')}</button>
+                      {previewHtml && <button type="button" className={softwareTab === 'preview' ? 'active' : ''} onClick={() => setSoftwareTab('preview')}><Eye size={14} /> {t('Prévia ao vivo')}</button>}
                     </div>
 
                     {softwareTab === 'preview' && previewHtml ? (
@@ -1350,11 +1350,11 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="software-section"><b>Arquitetura</b><ul>{activeSoftware.architecture?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
-                    <div className="software-section"><b>Passo a passo</b><ol className="software-steps">{activeSoftware.steps?.map((step, index) => <li key={index}><b>{index + 1}. {step.title}</b><span>{step.description}</span></li>)}</ol></div>
-                    <div className="software-section"><b>Como executar</b><ul>{activeSoftware.runInstructions?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
-                    <div className="software-section"><b>Como publicar</b><ol>{activeSoftware.deployInstructions?.map((item, index) => <li key={index}>{item}</li>)}</ol></div>
-                    {activeSoftware.limitations?.length > 0 && <div className="software-notes"><b>Antes de colocar no ar</b><ul>{activeSoftware.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                    <div className="software-section"><b>{t('Arquitetura')}</b><ul>{activeSoftware.architecture?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+                    <div className="software-section"><b>{t('Passo a passo')}</b><ol className="software-steps">{activeSoftware.steps?.map((step, index) => <li key={index}><b>{index + 1}. {step.title}</b><span>{step.description}</span></li>)}</ol></div>
+                    <div className="software-section"><b>{t('Como executar')}</b><ul>{activeSoftware.runInstructions?.map((item, index) => <li key={index}>{item}</li>)}</ul></div>
+                    <div className="software-section"><b>{t('Como publicar')}</b><ol>{activeSoftware.deployInstructions?.map((item, index) => <li key={index}>{item}</li>)}</ol></div>
+                    {activeSoftware.limitations?.length > 0 && <div className="software-notes"><b>{t('Antes de colocar no ar')}</b><ul>{activeSoftware.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
                   </div>
                 )}
               </div>
@@ -1363,13 +1363,13 @@ export default function App() {
 
           {view === 'memory' && (
             <div className="panel memory-panel">
-              <div className="panel-heading"><div className="icon-tile"><Brain size={20} /></div><div><b>MEMÓRIA AUTORIZADA</b><small>Você controla o que fica salvo e quando a IA pode usar.</small></div></div>
+              <div className="panel-heading"><div className="icon-tile"><Brain size={20} /></div><div><b>{t('Memória autorizada').toUpperCase()}</b><small>{t('Você controla o que fica salvo e quando a IA pode usar.')}</small></div></div>
               <form onSubmit={addMemory} className="memory-form">
                 <textarea rows={3} value={memoryDraft} onChange={(e) => setMemoryDraft(e.target.value)} placeholder="Ex.: Prefiro respostas em tópicos e vídeos em formato horizontal." />
-                <button className="primary" disabled={!memoryDraft.trim()}><Check size={16} /> Salvar memória</button>
+                <button className="primary" disabled={!memoryDraft.trim()}><Check size={16} /> {t('Salvar memória')}</button>
               </form>
               <div className="memory-list">
-                {memories.length === 0 ? <div className="empty-small">Nenhuma memória salva ainda.</div> : memories.map((item) => (
+                {memories.length === 0 ? <div className="empty-small">{t('Nenhuma memória salva ainda.')}</div> : memories.map((item) => (
                   <article className="memory-item" key={item.id}>
                     <p>{item.content}</p>
                     <button onClick={() => deleteMemory(item.id)} title="Excluir memória"><Trash2 size={15} /></button>
@@ -1383,22 +1383,22 @@ export default function App() {
 
           {view === 'local' && (
             <div className="panel memory-panel">
-              <div className="panel-heading"><div className="icon-tile"><Cpu size={20} /></div><div><b>MOTORES LOCAIS</b><small>Qwen para conversa e programação. Wan 2.2 para geração de vídeos.</small></div></div>
+              <div className="panel-heading"><div className="icon-tile"><Cpu size={20} /></div><div><b>{t('Motores locais').toUpperCase()}</b><small>{t('Qwen para conversa e programação. Wan 2.2 para geração de vídeos.')}</small></div></div>
               <div className="usage-strip">
-                <div><span className={localStatus ? 'status-dot' : 'status-dot warning'} /> {localStatus ? 'Agente local detectado' : 'Aguardando aplicativo local'}</div>
-                <button className="secondary" type="button" onClick={() => fetch('http://127.0.0.1:4317/health').then(r => r.json()).then(setLocalStatus).catch(() => setLocalError('Agente local não encontrado.'))}>Atualizar</button>
+                <div><span className={localStatus ? 'status-dot' : 'status-dot warning'} /> {localStatus ? t('Agente local detectado') : t('Aguardando aplicativo local')}</div>
+                <button className="secondary" type="button" onClick={() => fetch('http://127.0.0.1:4317/health').then(r => r.json()).then(setLocalStatus).catch(() => setLocalError('Agente local não encontrado.'))}>{t('Atualizar')}</button>
               </div>
               {localError && <p className="error">{localError}</p>}
               {!localToken ? (
                 <form className="memory-form" onSubmit={(e) => { e.preventDefault(); pairLocalAgent(); }}>
-                  <p className="muted">Abra o aplicativo MAX AI Local neste computador e digite o código de pareamento exibido na tela dele.</p>
-                  <input inputMode="numeric" maxLength={6} value={localPairCode} onChange={(e) => setLocalPairCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Código de 6 dígitos" />
-                  <button className="primary" disabled={localBusy || localPairCode.length !== 6}>Conectar este computador</button>
+                  <p className="muted">{t('Abra o aplicativo MAX AI Local neste computador e digite o código de pareamento exibido na tela dele.')}</p>
+                  <input inputMode="numeric" maxLength={6} value={localPairCode} onChange={(e) => setLocalPairCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('Código de 6 dígitos')} />
+                  <button className="primary" disabled={localBusy || localPairCode.length !== 6}>{t('Conectar este computador')}</button>
                 </form>
               ) : (
                 <div className="memory-form">
-                  <p className="success">Este navegador está pareado com o MAX AI Local.</p>
-                  <button type="button" className="secondary" onClick={disconnectLocalAgent}>Desconectar computador</button>
+                  <p className="success">{t('Este navegador está pareado com o MAX AI Local.')}</p>
+                  <button type="button" className="secondary" onClick={disconnectLocalAgent}>{t('Desconectar computador')}</button>
                 </div>
               )}
               <div className="memory-list">
@@ -1406,7 +1406,7 @@ export default function App() {
                   <b>Qwen · Ollama</b>
                   <p className="muted">{localStatus?.chatReady ? 'Modelo Qwen pronto para uso local.' : 'Instale o Ollama e baixe qwen2.5-coder:7b neste computador.'}</p>
                   <small>{localStatus?.ollama?.installedModels?.join(', ') || 'Nenhum modelo detectado'}</small>
-                  {localToken && !localStatus?.chatReady && <button type="button" className="secondary" disabled={localBusy} onClick={downloadLocalQwen}>Baixar Qwen 7B (aprox. 4–5 GB)</button>}
+                  {localToken && !localStatus?.chatReady && <button type="button" className="secondary" disabled={localBusy} onClick={downloadLocalQwen}>{t('Baixar Qwen 7B (aprox. 4–5 GB)')}</button>}
                   {localPullJob && <small>{localPullJob.status || localPullJob.state}{localPullJob.total ? ` · ${Math.round((localPullJob.completed / localPullJob.total) * 100)}%` : ''}</small>}
                 </article>
                 <article className="memory-item">
@@ -1414,7 +1414,7 @@ export default function App() {
                   <p className="muted">{localStatus?.videoReady ? 'Os três arquivos do modelo foram detectados.' : 'ComfyUI ou arquivos do Wan 2.2 ainda não estão prontos.'}</p>
                   <small>Modelo de vídeo local; requer GPU compatível e cerca de 17 GB para os arquivos de modelo.</small>
                   {localToken && !localStatus?.videoReady && (localStatus?.comfyui?.directoryConfigured
-                    ? <button type="button" className="secondary" disabled={localBusy} onClick={installLocalWanModels}>Baixar modelos Wan 2.2 (aprox. 17 GB)</button>
+                    ? <button type="button" className="secondary" disabled={localBusy} onClick={installLocalWanModels}>{t('Baixar modelos Wan 2.2 (aprox. 17 GB)')}</button>
                     : <small>Abra o MAX AI Local e selecione a pasta principal do ComfyUI para habilitar a instalação.</small>)}
                   {localWanInstallJob && <small>{localWanInstallJob.currentFile || localWanInstallJob.status || localWanInstallJob.state} {localWanInstallJob.completedBytes && localWanInstallJob.totalBytes ? `· ${Math.round((localWanInstallJob.completedBytes / localWanInstallJob.totalBytes) * 100)}%` : ''}</small>}
                 </article>
@@ -1422,19 +1422,19 @@ export default function App() {
               {localToken && (
                 <>
                   <form className="memory-form" onSubmit={runLocalChat}>
-                    <h3>Testar Qwen local</h3>
+                    <h3>{t('Testar Qwen local')}</h3>
                     <textarea rows={3} value={localChatPrompt} onChange={(e) => setLocalChatPrompt(e.target.value)} placeholder="Peça ao Qwen para criar uma função, revisar um código ou explicar uma ideia..." />
                     <button className="primary" disabled={localBusy || !localChatPrompt.trim()}>Enviar para Qwen neste computador</button>
                     {localChatAnswer && <pre className="code-preview">{localChatAnswer}</pre>}
                   </form>
                   <form className="memory-form" onSubmit={createLocalVideo}>
-                    <h3>Gerar vídeo com Wan 2.2</h3>
+                    <h3>{t('Gerar vídeo com Wan 2.2')}</h3>
                     <textarea rows={3} value={localVideoPrompt} onChange={(e) => setLocalVideoPrompt(e.target.value)} placeholder="Descreva a cena que deseja gerar..." />
-                    <button type="button" className="secondary" disabled={localBusy || !localVideoPrompt.trim()} onClick={refineLocalVideoPrompt}>Refinar roteiro com Qwen</button>
+                    <button type="button" className="secondary" disabled={localBusy || !localVideoPrompt.trim()} onClick={refineLocalVideoPrompt}>{t('Refinar roteiro com Qwen')}</button>
                     <p className="tiny muted">Perfil inicial: 832×480, 49 quadros, 24 fps. A geração pode demorar bastante e usa os recursos deste computador.</p>
-                    <button className="primary" disabled={localBusy || !localVideoPrompt.trim() || !localStatus?.videoReady}>Gerar vídeo localmente</button>
+                    <button className="primary" disabled={localBusy || !localVideoPrompt.trim() || !localStatus?.videoReady}>{t('Gerar vídeo localmente')}</button>
                     {localVideoJob?.state && <p className="muted">Estado da geração: {localVideoJob.state}</p>}
-                    {localVideoJob?.state === 'completed' && <button type="button" className="secondary" onClick={downloadLocalVideo}><Download size={15} /> Baixar vídeo gerado</button>}
+                    {localVideoJob?.state === 'completed' && <button type="button" className="secondary" onClick={downloadLocalVideo}><Download size={15} /> {t('Baixar vídeo gerado')}</button>}
                   </form>
                 </>
               )}
@@ -1445,7 +1445,7 @@ export default function App() {
           {view === 'plans' && (
             <div className="plans-layout">
               <div className="panel plan-card">
-                <div className="eyebrow">PLANO ATUAL</div>
+                <div className="eyebrow">{t('Plano atual').toUpperCase()}</div>
                 <h3>{planName}</h3>
                 <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? 'Acesso por 30 dias, com vídeos de até 24 horas por projeto.' : 'Assine o MAX AI Completo para continuar com todos os recursos.'}</p>
                 <div className="plan-price">{subscription?.planId === 'VIDEO_PRO' ? `R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}` : 'Grátis'}<small>{subscription?.planId === 'VIDEO_PRO' ? '/ 30 dias' : ''}</small></div>

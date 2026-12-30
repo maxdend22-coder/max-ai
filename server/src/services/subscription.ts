@@ -373,7 +373,7 @@ export function getIntegrationsStatus() {
       },
       {
         id: 'sicoob',
-        name: 'Sicoob Pix (API Pix Recebimentos)',
+        name: 'Sicoob Pix Automático (mensalidades)',
         category: 'Pagamentos',
         configured: false,
         mode: 'implementation-pending',
@@ -381,10 +381,10 @@ export function getIntegrationsStatus() {
           'Client ID e credenciais conforme contrato oficial do Sicoob',
           'Certificado digital e chave privada para mTLS',
           'Chave Pix da conta recebedora',
-          'URLs e escopos oficiais da API Pix Recebimentos',
+          'URLs e escopos oficiais da API Pix Automático',
           'Webhook com autenticação mTLS e conciliação bancária',
         ],
-        note: 'Sicoob é a instituição recebedora escolhida. A integração de API Pix, certificado/mTLS, webhook seguro e homologação ainda estão pendentes; novas cobranças permanecem bloqueadas. O cliente poderá pagar por qualquer banco via Pix.',
+        note: 'Sicoob é a instituição recebedora escolhida para mensalidades recorrentes via Pix Automático. A adesão da conta PJ, API, certificado/mTLS, notificações/webhook e homologação ainda estão pendentes; novas cobranças permanecem bloqueadas. Cada cliente autoriza a recorrência no próprio banco.',
       },
     ],
   };

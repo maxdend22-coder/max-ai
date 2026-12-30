@@ -5,15 +5,13 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
-    branches:
-      - feature/local-ai-engines
   pull_request:
     paths:
       - "apps/local-agent/**"
       - "apps/client/**"
       - "package.json"
       - ".github/workflows/local-agent-check.yml"
+  workflow_dispatch:
 
 jobs:
   syntax:

@@ -610,3 +610,59 @@ body{
 @media(prefers-reduced-motion:reduce){
   .new-chat-primary,.sidebar nav.primary-navigation button,.suggestion-grid button,.composer-add,.composer input,.model-switcher{transition:none}
 }
+
+
+/* MAX AI — região, horário local e preferências antes/depois do login */
+.brand-caption{
+  display:block;margin-top:4px;color:#70a4b6;font:500 8px 'DM Mono',monospace;
+  letter-spacing:.12em;text-transform:uppercase;
+}
+.region-picker{
+  display:inline-flex;align-items:center;gap:7px;min-width:0;height:34px;padding:0 9px;
+  border:1px solid rgba(75,137,158,.26);border-radius:9px;
+  background:rgba(10,36,53,.72);color:#91cbd3;
+}
+.region-picker>svg{flex:none;color:#68dce6}
+.region-select{
+  min-width:0;max-width:154px;border:0;outline:0;background:transparent;
+  color:#b8d2df;font:10px Manrope,Inter,system-ui,sans-serif;cursor:pointer;
+}
+.region-select option{background:#0a1c30;color:#eaf6ff}
+.region-clock{
+  flex:none;padding-left:8px;border-left:1px solid rgba(75,137,158,.22);
+  color:#7194a8;font:9px 'DM Mono',monospace;font-variant-numeric:tabular-nums;
+}
+.region-picker:focus-within,.region-select:focus-visible{
+  outline:2px solid rgba(67,206,220,.55);outline-offset:2px;
+}
+.auth-preferences{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin:0 0 18px;
+}
+.auth-preferences .region-picker,.auth-preferences .language-picker{
+  width:100%;min-width:0;justify-content:center;margin:0;padding:0 8px;
+}
+.auth-preferences .region-select,.auth-preferences .language-select{
+  min-width:0;max-width:none;flex:1;
+}
+@media(max-width:1050px){
+  .region-select{max-width:126px}
+  .region-clock{display:none}
+  .language-select{max-width:125px}
+  .install-button{font-size:0;width:34px;height:34px;justify-content:center;padding:0}
+  .install-button svg{width:15px;height:15px}
+}
+@media(max-width:760px){
+  .topbar{padding:0 12px}
+  .top-actions{gap:6px}
+  .region-picker{height:32px;padding:0 7px;gap:5px}
+  .region-select{max-width:112px;font-size:9px}
+  .language-select{max-width:106px}
+}
+@media(max-width:650px){
+  .region-clock{display:none}
+  .region-picker{height:31px;padding:0 6px;gap:4px}
+  .region-picker>svg{width:13px;height:13px}
+  .region-select{max-width:76px;font-size:8px}
+  .auth-preferences{grid-template-columns:1fr;gap:7px}
+  .auth-preferences .region-picker,.auth-preferences .language-picker{min-height:36px}
+}

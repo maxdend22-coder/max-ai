@@ -1,92 +1,52 @@
-# Status da implantação e homologação — MAX AI
+# Status atual da MAX AI — 30/12/2026
 
-Atualizado em: 2026-12-30
-Repositório: https://github.com/maxdend22-coder/max-ai
-Branch de trabalho: `feature/local-ai-engines`
-HEAD validado: `d03dd6f0e01547edc2f91b7541a6b59cf50fff98`
-PR: https://github.com/maxdend22-coder/max-ai/pull/1 (Draft)
+## Regra de produto e privacidade
 
-## Pré-visualizações publicadas
+- **Público:** somente o aplicativo Cliente.
+- **Privado:** Console do Proprietário, de uso exclusivo do dono da MAX AI.
+- O Console Owner não pode ser publicado em URL pública, incluído em ZIP/Release ou entregue a clientes.
+- O repositório GitHub ainda precisa ser tornado **Private** pelo proprietário nas configurações do GitHub. A conexão disponível nesta sessão não possui operação administrativa para alterar a visibilidade.
 
-| Componente | Preview |
-|---|---|
-| Aplicativo Cliente | https://feature-local-ai-engines.max-ai-cliente.pages.dev |
-| Painel do Proprietário | https://feature-local-ai-engines.max-ai-owner.pages.dev |
-| API | https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app |
+## Segurança do Console Owner
 
-Os três endereços apontam para a branch de Preview. Cliente e Proprietário são projetos Cloudflare Pages separados; a API Express permanece no Vercel. O projeto Pages do Proprietário tem `production_deployments_enabled=false`.
+- Projeto Cloudflare Pages max-ai-owner foi desconectado do Git.
+- Foram removidas 143 implantações Preview concluídas anteriormente.
+- A consulta posterior mostrou zero implantações Preview concluídas e nenhum alias ativo para o último registro.
+- Publicação Production já estava desativada e continua desativada.
+- O workflow do GitHub foi alterado para empacotar e publicar somente o PWA Cliente.
+- A autorização administrativa agora depende da allowlist OWNER_EMAILS no backend, tanto em Supabase quanto em Firebase. O papel Owner antigo no banco não concede acesso.
+- Foi adicionado teste para impedir que um perfil antigo Owner ignore a allowlist ou uma suspensão.
+- Ainda é necessário tornar o repositório privado e validar que os artifacts históricos do GitHub deixaram de ser públicos.
 
-## Funcionalidades incluídas
+## Aplicativo Cliente e Preview
 
-- Agente MAX AI Local em `apps/local-agent`, limitado a `127.0.0.1`, com validação de Host/origem, código temporário de pareamento e token.
-- Companion Electron para Windows x64, com diagnóstico e seleção da pasta ComfyUI.
-- PWA “IA deste computador” para pareamento, diagnóstico, Qwen local e geração local com Wan.
-- Qwen 2.5 Coder 7B via Ollama para chat e programação no computador do cliente.
-- Fábrica de Projetos usando Qwen local para gerar sites, SaaS e PWAs; arquivos são validados pelo backend e salvos na conta para edição, prévia e exportação ZIP.
-- Chat principal com seletor explícito “Qwen local”. Quando ativo, usa o agente local sem fallback silencioso para IA cloud; as memórias só entram no contexto quando selecionadas. Respostas ficam salvas na sessão autenticada.
-- Rota autenticada `POST /api/chat/sessions/local-message`, com limite de requisições e controle de propriedade das conversas.
-- Wan 2.2 TI2V-5B via ComfyUI para geração local texto-para-vídeo. O download exige consentimento, seleção da pasta ComfyUI e espaço livre suficiente.
-- Supabase Auth em Preview para Cliente e Proprietário; Firebase fica como fallback legado no Production.
-- Primeiro acesso do Proprietário pelo painel, com confirmação de e-mail. O papel `owner` só é concedido ao e-mail autorizado em `OWNER_EMAILS`.
-- Plano único MAX AI Completo: R$ 180 por 30 dias; teste grátis de 5 horas; programação e vídeo incluídos.
+- Projeto Cloudflare Pages: max-ai-cliente.
+- Preview anteriormente publicado: https://feature-local-ai-engines.max-ai-cliente.pages.dev
+- O projeto Cliente está conectado à branch feature/local-ai-engines; a produção continua na branch cloudflare-deploy.
+- A Production atual do Cliente é antiga e o build não tem VITE_API_BASE_URL, VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY configuradas. Portanto, ela ainda não está pronta para abrir cadastro público.
+- Após tornar o repositório privado, confirmar que a integração Cloudflare ainda pode ler o Git e publicar o Cliente.
 
-## Validação automatizada — HEAD `d03dd6f`
+## API Preview e Production
 
-- GitHub Actions principal: sucesso. **37 testes passaram, zero falharam**; build Cliente/Proprietário e empacotamento PWA concluídos.
-- Auditoria de dependências: `npm audit` encontrou **0 vulnerabilidades**; relatório JSON sem findings.
-- GitHub Actions IA local: sucesso. Verificação de sintaxe e testes do agente aprovados; instalador Windows NSIS x64 compilado e enviado como artefato.
-- A auditoria anterior também cobriu o fluxo legado Mercado Pago, agora aposentado por decisão do proprietário; esses testes não contam como homologação Sicoob.
-- Smoke de Preview: sucesso. Validou API, Auth Supabase, leitura real no PostgreSQL, CORS dos dois PWAs, configuração de preço/limites, rota autenticada de histórico, callback OAuth do Proprietário e rejeição do webhook legado Mercado Pago sem assinatura (não representa teste da integração Sicoob).
-- Health da API confirmou `authProvider=supabase`, `authConfigured=true`, `persistentStorageConfigured=true`, `persistentStorageReachable=true` e `Supabase PostgreSQL (Brasil)`.
-- Configuração pública validada: R$ 180, 720 horas por ciclo e 5 horas de teste.
-- Cloudflare Pages Cliente e Proprietário publicaram o código da branch de Preview.
-- Vercel API Preview foi recompilada no commit `d03dd6f` e está Ready. O alias da branch aponta para essa implantação; os logs recentes consultados não mostram eventos `error/fatal`.
+- Projeto Vercel: max-ai-api.
+- A implantação Preview anterior em 00854173 ficou READY e o healthcheck confirmou Supabase Auth e PostgreSQL persistente alcançáveis.
+- Foram feitas novas correções de autenticação, autorização Owner e identificação do motor de vídeo depois dessa implantação. É necessário aguardar e testar uma nova implantação Preview do HEAD atualizado.
+- A única implantação Production consultada está em estado ERROR; não há produção operacional confirmada.
+- A API ainda deve ser validada em Production antes de qualquer abertura comercial.
 
-### Artefatos mais recentes
+## Motores de IA
 
-- [PWA Cliente/Proprietário — max-ia-pwa-apps](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18246867865/zip), 4,47 MB; expira em 2027-03-30.
-- [Instalador Windows x64 — max-ai-local-windows-installer](https://api.github.com/repos/maxdend22-coder/max-ai/actions/artifacts/18247279027/zip), 121,6 MB; expira em 2027-01-13.
+- Chat e programação: Qwen via MAX AI Local/Ollama no dispositivo do cliente, sem chave de API de IA em nuvem.
+- Vídeo: Wan 2.1 T2V 1.3B via Diffusers.js/WebGPU no navegador, sem ComfyUI, Ollama, agente desktop ou Gemini. Download inicial aproximado de 6,7 GB, com consentimento. O vídeo é processado e exportado no aparelho.
+- O teste de WebGPU não garante memória suficiente nem compatibilidade universal. Testes em Android, iOS/Safari, notebook e desktop físicos ainda são necessários.
 
-A compilação do instalador foi aprovada; ainda falta instalá-lo e executá-lo num Windows físico limpo.
+## Plano e cobrança
 
-## Correções importantes desta rodada
+- Plano único: R$ 180 por 30 dias, programação e vídeo incluídos.
+- Teste gratuito: 5 horas, iniciado somente quando a primeira tarefa válida for concluída com sucesso.
+- Sicoob: a conta recebedora pode ser cadastrada, mas API Pix Automático, credenciais, certificado/mTLS, webhook e homologação ainda não foram implementados.
+- A API mantém criação de cobranças e aprovação de comprovantes bloqueadas até integração bancária confiável. Não cobrar clientes enquanto isso estiver pendente.
 
-- Corrigido o provisionamento de teste grátis para perfis Supabase criados antes da inicialização da assinatura; o teste cobre a concessão e preserva dados de perfil existentes. Uma concessão anterior não volta a ser reaberta como novo teste.
-- Corrigido o crash do Preview Vercel: o Firebase Admin era carregado estaticamente mesmo quando Supabase Auth era selecionado. A importação agora é dinâmica e ocorre só quando Firebase é o provedor escolhido, evitando o conflito `ERR_REQUIRE_ESM` entre `jwks-rsa` e `jose`.
-- Corrigidas referências de perfil possivelmente nulo na inicialização e expiração do teste, eliminando os erros TypeScript encontrados no build Vercel.
-- Melhorado o fluxo de pagamentos: consulta de status com rate limit, Pix manual só é exibido quando essa modalidade está ativa, e a aprovação manual ativa o plano por operação idempotente antes de marcar a cobrança aprovada.
-- Corrigida a reconexão Mercado Pago: uma autorização nova agora atualiza a conexão anterior, permitindo trocar a conta recebedora sem falhar por tentativa de inserção duplicada.
-- OAuth agora solicita `offline_access`, necessário para manter a renovação automática do token. O Preview envia `test_token=true`; em Produção o padrão é live e `MERCADOPAGO_TEST_MODE=true` é bloqueado.
-- O código de conexão continua usando OAuth com PKCE e tokens criptografados em AES-256-GCM; não há credenciais do provedor no frontend.
+## Estado de lançamento
 
-## Recebimentos Pix via Sicoob
-
-A decisão do proprietário é usar a própria conta Sicoob como recebedora. O cliente poderá pagar por qualquer banco participante do Pix. O provedor Mercado Pago não será utilizado.
-
-O painel do proprietário está sendo ajustado para mostrar o Sicoob como destino escolhido, sem botão para conectar Mercado Pago. **A emissão de cobranças Sicoob, autenticação com certificado/mTLS, webhook seguro, consulta/conciliação e teste E2E ainda não foram implementados nem homologados.** A cobrança permanece bloqueada até essa etapa estar concluída.
-
-Requisitos pendentes: autorização de aplicativo com Pix Recebimentos no Portal Developers Sicoob, credenciais oficiais, certificado e chave privada compatíveis com mTLS, chave Pix recebedora, URLs/escopos oficiais e configuração do webhook conforme as exigências do banco. Os segredos devem ser inseridos diretamente no cofre do backend e nunca enviados no chat ou colocados no frontend/GitHub.
-
-O guia atualizado está em `docs/PAGAMENTOS_SICOOB.md`. O documento Mercado Pago foi aposentado.
-
-## Pendências antes da liberação comercial
-
-1. No Supabase Auth, confirmar a allowlist de redirect URLs:
-   - `https://feature-local-ai-engines.max-ai-cliente.pages.dev`
-   - `https://feature-local-ai-engines.max-ai-owner.pages.dev`
-2. Teste manual no navegador: cadastro, confirmação de e-mail, login Cliente e primeiro acesso do Proprietário.
-3. Instalar e executar o instalador Windows num computador limpo; testar inicialização, pareamento, encerramento e remoção.
-4. Executar inferência Qwen real e gerar um site pela Fábrica/Chat num computador com Ollama e modelo instalado.
-5. Testar geração Wan 2.2 em GPU compatível, incluindo VRAM, duração, cancelamento e recuperação de falhas.
-6. Testar Private Network Access/CORS em navegadores reais com o agente local.
-7. Obter a autorização da API Pix Recebimentos no Sicoob, implementar mTLS e webhook seguro, configurar os Secrets do Preview e executar Pix completo em ambiente de homologação.
-8. Antes de live: cadastrar URLs de produção, credenciais live, efetuar teste real controlado e revisar obrigações comerciais/legais.
-
-## Segurança e Produção
-
-- Production/branch `cloudflare-deploy` não foi alterada.
-- As variáveis Production do Vercel/Cloudflare não receberam as variáveis Supabase de Preview.
-- O Pages do Proprietário permanece com publicação de Produção desativada.
-- Nenhuma chave secreta vai ao bundle frontend ou ao GitHub.
-- O agente local não escuta externamente e não executa shell arbitrário.
-- PR continua Draft e não deve ser mesclado antes das verificações manuais, de hardware e do pagamento sandbox.
+A MAX AI ainda não pode ser considerada pronta para lançamento comercial. Os bloqueadores são: repositório privado, deploy/variáveis de Production, API Production READY, homologação Sicoob, testes físicos de IA e validação legal/privacidade/suporte.

@@ -491,7 +491,7 @@ export default function App() {
                   </article>
                 </div>
 
-                <p className="tiny muted">Os dados desta tela são protegidos pela área privada do Proprietário. A MAX AI não recebe sua senha bancária. Agência, conta e chave Pix identificam o destino, mas não dão acesso à sua conta nem conectam a API.</p>
+                <p className="tiny muted">Esta área existe somente no Console do Proprietário. Os dados bancários são criptografados no backend com AES-256-GCM antes de serem gravados no banco e só são descriptografados em rotas autenticadas do Owner. O app Cliente não recebe nem consulta agência, conta, CNPJ ou chave Pix da sua empresa. A MAX AI nunca recebe sua senha bancária.</p>
                 <div className="sicoob-fields-grid">
                   <label>Razão social da empresa
                     <input required maxLength={120} value={receivingAccount.companyName} onChange={(e) => setReceivingAccount((old) => ({ ...old, companyName: e.target.value }))} placeholder="Nome cadastrado no Sicoob" />
@@ -549,7 +549,7 @@ export default function App() {
                   <a className="sicoob-external-link" href="https://www.sicoob.com.br/documents/20128/263767294/Guia%2Bdo%2BPix%2BAutom%C3%A1tico.pdf/a3495011-e838-8d29-9503-34ca58384c47?download=true&t=1756901551161&version=1.0" target="_blank" rel="noreferrer">Consultar guia oficial do Pix Automático ↗</a>
                 </div>
 
-                <p className="tiny muted">Nunca cole neste painel nem no ChatGPT senha do Internet Banking, Client Secret, certificado A1/PFX, chave privada ou senha do certificado. Não disponibilize esses dados no Cliente ou no GitHub. O botão de salvar registra somente os dados da conta e as etapas informativas; ele não cria cobranças, não movimenta dinheiro e não confirma pagamento.</p>
+                <p className="tiny muted">Nunca cole neste painel nem no ChatGPT senha do Internet Banking, Client Secret, certificado A1/PFX, chave privada ou senha do certificado. Não disponibilize esses dados no Cliente ou no GitHub. O formulário envia os dados somente ao backend; o armazenamento usa AES-256-GCM e a chave de criptografia fica em um Secret do servidor. Salvar registra a conta, mas não cria cobranças, não movimenta dinheiro nem confirma pagamento.</p>
               </form>
               <div className="integration-grid">
                 {integrations.map((item) => {

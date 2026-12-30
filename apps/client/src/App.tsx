@@ -963,7 +963,7 @@ export default function App() {
     return (
       <div className="auth-shell">
         <div className="auth-card">
-          <div className="brand-mark"><img className="brand-image" src={`${BASE_URL}logo-max-ia.svg`} alt={`Logo ${brand.name}`} /></div>
+          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="MAX AI — Inteligência Artificial" />
           <div className="eyebrow">INTELIGÊNCIA ARTIFICIAL MULTIFUNCIONAL</div>
           <h1>{brand.name}</h1>
           <p className="muted">{t('Sua central de criação')}</p>

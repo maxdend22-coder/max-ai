@@ -78,7 +78,7 @@ export default function App() {
   const region = REGION_OPTIONS.find((option) => option.value === regionCode) || REGION_OPTIONS[0];
   const locale = localePreference === 'auto' ? getRegionLocale(regionCode) || detectBrowserLocale() : localePreference;
   const deviceTimeZone = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : 'UTC';
-  const localTime = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: deviceTimeZone }).format(nowTick);
+  const localTime = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: deviceTimeZone }).format(Date.now());
   const t = (key: string) => translate(locale, key);
   const [brand, setBrand] = useState<BrandConfig>({ name: 'max IA', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
   const [email, setEmail] = useState('');

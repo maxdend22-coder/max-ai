@@ -1396,7 +1396,7 @@ export default function App() {
                           onChange={(e) => setPayerCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
                           placeholder="Somente números"
                         />
-                        <small>O CPF é enviado diretamente à API de pagamentos para identificar o pagador; a MAX AI não o armazena no cadastro.</small>
+                        <small>O backend envia o CPF ao Mercado Pago para identificar o pagador; a MAX AI não o grava no banco.</small>
                       </label>
                     )}
                     <button

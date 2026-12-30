@@ -439,7 +439,10 @@ export default function App() {
                   </span>
                 </div>
                 {!data.integrations?.paymentProvider?.credentialsConfigured && (
-                  <p className="warning">Primeiro, cadastre no backend os dados do aplicativo Mercado Pago: Client ID, Client Secret e segredo do webhook. Nenhum desses dados deve ser inserido no navegador ou no GitHub.</p>
+                  <p className="warning">Primeiro, cadastre no cofre do backend o Client ID, o Client Secret e a chave de criptografia da MAX AI. Não coloque esses dados no navegador ou no GitHub.</p>
+                )}
+                {data.integrations?.paymentProvider?.credentialsConfigured && !data.integrations?.paymentProvider?.webhookConfigured && (
+                  <p className="warning">O aplicativo está configurado. Para liberar Pix automático, cadastre o MERCADOPAGO_WEBHOOK_SECRET no backend e registre a URL de webhook do Preview no Mercado Pago Developers. A conexão da conta pode ser feita agora, mas as cobranças continuam bloqueadas até isso ficar pronto.</p>
                 )}
                 {data.integrations?.paymentProvider?.connected && (
                   <p className="muted">

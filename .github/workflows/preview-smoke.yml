@@ -94,7 +94,48 @@ jobs:
                 throw new Error(`Rota de persistência do Qwen local não está protegida: HTTP ${localChatGuard.status} / ${JSON.stringify(guardBody)}`);
               }
 
-              console.log('API Preview acessível, Auth Supabase configurado, CORS correto e plano comercial validado.');
+              const protectedRoutes = [
+            { path: '/api/billing/payment-method', method: 'GET' },
+            { path: '/api/owner/integrations', method: 'GET' },
+            { path: '/api/owner/payments/mercadopago/connect', method: 'POST', body: {} },
+          ];
+          for (const route of protectedRoutes) {
+            const response = await fetch(base + route.path, {
+              method: route.method,
+              headers: { origin: origins[0], 'content-type': 'application/json' },
+              ...(route.body ? { body: JSON.stringify(route.body) } : {}),
+              signal: AbortSignal.timeout(10_000),
+            });
+            const responseBody = await response.json().catch(() => ({}));
+            if (response.status !== 401 || responseBody.error !== 'AUTH_REQUIRED') {
+              throw new Error(`Rota protegida sem autenticação: ${route.method} ${route.path} retornou HTTP ${response.status} / ${JSON.stringify(responseBody)}`);
+            }
+          }
+
+          const callbackResponse = await fetch(
+            `${base}/api/owner/payments/mercadopago/callback?error=access_denied`,
+            { redirect: 'manual', signal: AbortSignal.timeout(10_000) },
+          );
+          const callbackLocation = callbackResponse.headers.get('location');
+          if (callbackResponse.status !== 303
+            || callbackLocation !== `${origins[1]}/?mercadopago=error`) {
+            throw new Error(`Callback OAuth não retornou ao painel proprietário esperado: HTTP ${callbackResponse.status}, Location=${callbackLocation}`);
+          }
+
+          const invalidWebhook = await fetch(
+            `${base}/api/billing/mercadopago/webhook?data.id=123456789`,
+            {
+              method: 'POST',
+              headers: { origin: origins[0], 'content-type': 'application/json' },
+              body: JSON.stringify({ type: 'payment', data: { id: '123456789' } }),
+              signal: AbortSignal.timeout(10_000),
+            },
+          );
+          if (invalidWebhook.status !== 401) {
+            throw new Error(`Webhook Mercado Pago sem assinatura válida deveria retornar HTTP 401, recebeu ${invalidWebhook.status}`);
+          }
+
+          console.log('API Preview, Auth, PostgreSQL, CORS, rotas protegidas, OAuth callback e rejeição de webhook inválido validados.');
               console.log(JSON.stringify({
                 service: health.service,
                 version: health.version,

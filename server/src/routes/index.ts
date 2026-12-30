@@ -570,7 +570,6 @@ apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, asyn
 apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Pragma', 'no-cache');
-  const current = await getRecord('ownerIntegrations', 'sicoob');
   const companyName = String(req.body?.companyName || '').trim().slice(0, 120);
   const cnpj = String(req.body?.cnpj || '').replace(/\D/g, '').slice(0, 14);
   const agency = String(req.body?.agency || '').trim().slice(0, 20);

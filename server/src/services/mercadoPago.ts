@@ -143,6 +143,7 @@ export async function createMercadoPagoConnectUrl(ownerUid: string): Promise<str
   authorization.searchParams.set('platform_id', 'mp');
   authorization.searchParams.set('redirect_uri', env.mercadoPagoRedirectUri);
   authorization.searchParams.set('state', state);
+  authorization.searchParams.set('scope', 'offline_access');
   authorization.searchParams.set('code_challenge', codeChallenge);
   authorization.searchParams.set('code_challenge_method', 'S256');
   return authorization.toString();
@@ -204,7 +205,7 @@ export async function completeMercadoPagoOAuth(code: string, state: string): Pro
     code_verifier: String(pending.codeVerifier),
     grant_type: 'authorization_code',
     redirect_uri: env.mercadoPagoRedirectUri,
-    test_token: 'false',
+    test_token: env.mercadoPagoTestMode ? 'true' : 'false',
   });
   const now = Date.now();
   const bundle: MercadoPagoTokenBundle = {

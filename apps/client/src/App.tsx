@@ -660,8 +660,8 @@ export default function App() {
       const created = await request<any>('/billing/create-charge', session, { method: 'POST', body: JSON.stringify(payload) });
       setCharge(created);
       setProof('');
-      setNotice(created.provider === 'mercadopago'
-        ? 'Pix gerado. O acesso será liberado automaticamente após a confirmação do Mercado Pago.'
+      setNotice(created.provider === 'sicoob'
+        ? 'Pix gerado. O acesso será liberado automaticamente após a confirmação do Sicoob.'
         : 'Solicitação Pix criada. Envie o identificador do comprovante após pagar.');
     } catch (e: any) { setError(e.message); }
     finally { setPaymentBusy(false); }
@@ -677,7 +677,7 @@ export default function App() {
         setBilling(status);
         setNotice('Pagamento confirmado! Seu MAX AI Completo já está ativo.');
       } else if (result.status === 'REJECTED') {
-        setNotice('O Mercado Pago não aprovou este pagamento. Você pode gerar uma nova cobrança.');
+        setNotice('O Sicoob informou que este pagamento não foi concluído. Você pode gerar uma nova cobrança.');
       } else if (result.status === 'REVIEW_REQUIRED') {
         setNotice('O pagamento entrou em análise. O plano não foi alterado automaticamente.');
       } else {
@@ -696,7 +696,7 @@ export default function App() {
     }
   }
   async function submitProof(e: FormEvent) {
-    e.preventDefault(); if (!session || !charge || charge.provider === 'mercadopago') return;
+    e.preventDefault(); if (!session || !charge || charge.provider === 'sicoob') return;
     try {
       await request('/billing/submit-proof', session, { method: 'POST', body: JSON.stringify({ paymentId: charge.paymentId, proofReference: proof }) });
       setNotice('Comprovante enviado. Aguarde a análise do proprietário.');
@@ -1396,7 +1396,7 @@ export default function App() {
                           onChange={(e) => setPayerCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
                           placeholder="Somente números"
                         />
-                        <small>O backend envia o CPF ao Mercado Pago para identificar o pagador; a MAX AI não o grava no banco.</small>
+                        <small>O CPF só será solicitado se o Sicoob exigir identificação do pagador para aquela cobrança.</small>
                       </label>
                     )}
                     <button
@@ -1417,11 +1417,11 @@ export default function App() {
                     <p>Valor: R$ {Number(charge.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                     <p>Status: <strong>{charge.status === 'APPROVED' ? 'Pago' : charge.status === 'REJECTED' ? 'Recusado' : charge.status === 'PROOF_SENT' ? 'Comprovante enviado' : charge.status === 'REVIEW_REQUIRED' ? 'Em análise' : 'Aguardando pagamento'}</strong></p>
                     <p>{charge.instructions}</p>
-                    {charge.provider === 'mercadopago' && charge.qrCodeBase64 && (
-                      <div className="mercadopago-pix">
+                    {charge.provider === 'sicoob' && charge.qrCodeBase64 && (
+                      <div className="sicoob-pix">
                         <img
                           src={`data:image/png;base64,${charge.qrCodeBase64}`}
-                          alt="QR Code Pix do Mercado Pago"
+                          alt="QR Code Pix do Sicoob"
                           width={220}
                           height={220}
                         />
@@ -1429,12 +1429,12 @@ export default function App() {
                           <textarea readOnly rows={4} value={charge.qrCode} onFocus={(e) => e.currentTarget.select()} />
                         </label>
                         <button type="button" className="secondary" onClick={copyPixCode}>Copiar código Pix</button>
-                        {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir página segura do Mercado Pago</a>}
+                        {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir detalhes da cobrança</a>}
                         <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação do Pix</button>
                         {charge.expiresAt && <small>Válido até {new Date(charge.expiresAt).toLocaleString('pt-BR')}</small>}
                       </div>
                     )}
-                    {charge.provider !== 'mercadopago' && (
+                    {charge.provider !== 'sicoob' && (
                       <>
                         {charge.pixKey ? <p>Chave Pix: <strong>{charge.pixKey}</strong></p> : <p className="warning">A chave Pix ainda precisa ser cadastrada pelo proprietário.</p>}
                         {charge.status === 'PENDING' && (

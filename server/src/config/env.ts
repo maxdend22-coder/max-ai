@@ -25,11 +25,25 @@ function parseOrigins(...values: Array<string | undefined>): string[] {
   return Array.from(origins);
 }
 
+export function resolveMercadoPagoTestMode(raw: string | undefined, nodeEnv: string): boolean {
+  if (raw === undefined || raw.trim() === '') return nodeEnv !== 'production';
+  const value = raw.trim().toLowerCase();
+  if (value !== 'true' && value !== 'false') {
+    throw new Error('Variável MERCADOPAGO_TEST_MODE inválida. Use true ou false.');
+  }
+  if (nodeEnv === 'production' && value === 'true') {
+    throw new Error('MERCADOPAGO_TEST_MODE=true não pode ser usado em produção.');
+  }
+  return value === 'true';
+}
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+const mercadoPagoTestMode = resolveMercadoPagoTestMode(process.env.MERCADOPAGO_TEST_MODE, nodeEnv);
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const ownerOrigin = process.env.OWNER_ORIGIN || 'http://localhost:5174';
 
 export const env = {
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   port: numberFromEnv('PORT', 8080, 1, 65535),
   serveStatic: process.env.SERVE_STATIC === 'true',
   embeddedWorker: process.env.EMBEDDED_WORKER === 'true',
@@ -62,6 +76,7 @@ export const env = {
   mercadoPagoWebhookUrl: process.env.MERCADOPAGO_WEBHOOK_URL || '',
   mercadoPagoWebhookSecret: process.env.MERCADOPAGO_WEBHOOK_SECRET || '',
   mercadoPagoTokenEncryptionKey: process.env.MERCADOPAGO_TOKEN_ENCRYPTION_KEY || '',
+  mercadoPagoTestMode,
   videoProviderMode: process.env.VIDEO_PROVIDER_MODE || 'disabled',
   videoProviderUrl: process.env.VIDEO_PROVIDER_URL || '',
   videoProviderApiKey: process.env.VIDEO_PROVIDER_API_KEY || '',

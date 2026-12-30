@@ -590,7 +590,7 @@ export default function App() {
       setSelectedSoftwareFile(firstFile?.path || '');
       setFileDraft(firstFile?.content || '');
       setSoftwareTab('code');
-      setNotice(softwareUseLocalQwen
+      setNotice(true
         ? 'Projeto gerado pelo Qwen no seu computador, salvo na conta e pronto para edição e exportação em ZIP.'
         : 'Projeto de software gerado e pronto para edição e exportação em ZIP.');
     } catch (e: any) { setError(e.message); if (e.message.toLowerCase().includes('teste') || e.message.toLowerCase().includes('plano')) setView('plans'); }

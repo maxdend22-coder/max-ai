@@ -25,14 +25,23 @@ test('teste grátis e duração de vídeo seguem a regra configurada', () => {
   assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 86400);
 });
 
-test('cliente novo recebe período de teste e pode iniciar projeto curto', async () => {
+test('cliente novo recebe período de teste e o limite de acesso ao modo vídeo é reconhecido', async () => {
   const user = { uid: `test-client-${Date.now()}`, email: 'teste@local.invalid', role: 'client' as const };
   const account = await ensureUserAccount(user);
   assert.equal(account.subscription.planId, 'TRIAL');
-  const project = await createVideoProject(user, { title: 'Teste', prompt: 'Cena de teste', targetDurationSeconds: 10 });
-  assert.equal(project.uid, user.uid);
-  assert.equal(project.targetDurationSeconds, 10);
-  assert.ok(['waiting_provider', 'queued'].includes(project.status));
+  const state = await assertModeAccess(user, 'video');
+  assert.equal(state.plan.id, 'TRIAL');
+  const oldMode = env.videoProviderMode;
+  env.videoProviderMode = 'disabled';
+  try {
+    await assert.rejects(
+      () => createVideoProject(user, { title: 'Teste', prompt: 'Cena de teste', targetDurationSeconds: 10 }),
+      (error: any) => error.status === 503 && error.code === 'VIDEO_PROVIDER_NOT_CONFIGURED',
+    );
+  } finally {
+    env.videoProviderMode = oldMode;
+    await deleteRecord('users', user.uid);
+  }
 });
 
 test('perfil criado pela autenticação sem assinatura recebe as cinco horas de teste grátis', async () => {
@@ -72,31 +81,45 @@ test('o teste grátis permite experimentar o construtor de software', async () =
   assert.ok(state.plan.allowedModes.includes('programming'));
 });
 
-test('teste grátis não aceita projeto maior que uma hora', async () => {
+test('teste grátis não aceita projeto maior que uma hora mesmo antes de verificar o provedor', async () => {
   const user = { uid: `test-limit-${Date.now()}`, email: 'limite@local.invalid', role: 'client' as const };
   await ensureUserAccount(user);
-  await assert.rejects(
-    () => createVideoProject(user, { title: 'Grande', prompt: 'Vídeo longo', targetDurationSeconds: 3601 }),
-    (error: any) => error.code === 'VIDEO_DURATION_LIMIT',
-  );
+  const oldMode = env.videoProviderMode;
+  env.videoProviderMode = 'disabled';
+  try {
+    await assert.rejects(
+      () => createVideoProject(user, { title: 'Grande', prompt: 'Vídeo longo', targetDurationSeconds: 3601 }),
+      (error: any) => error.status === 402 && error.code === 'VIDEO_DURATION_LIMIT',
+    );
+  } finally {
+    env.videoProviderMode = oldMode;
+    await deleteRecord('users', user.uid);
+  }
 });
 
-test('assinatura paga permite duração-alvo de até 24 horas', async () => {
+test('assinatura paga autoriza duração-alvo de até 24 horas com provedor HTTP simulado', async () => {
   const user = { uid: `test-paid-${Date.now()}`, email: 'pago@local.invalid', role: 'client' as const };
   await ensureUserAccount(user);
   await setRecord('users', user.uid, { subscription: { planId: 'VIDEO_PRO', status: 'active', startedAt: Date.now(), expiresAt: Date.now() + 30 * HOUR_MS * 24 } }, true);
   const state = await assertModeAccess(user, 'video');
   assert.equal(state.plan.videoMaxSeconds, 86400);
-  const oldMode = env.videoProviderMode;
-  env.videoProviderMode = 'disabled';
+  const old = { mode: env.videoProviderMode, url: env.videoProviderUrl, key: env.videoProviderApiKey };
+  env.videoProviderMode = 'http';
+  env.videoProviderUrl = 'https://video-provider.test';
+  env.videoProviderApiKey = 'unit-test-only';
+  let projectId = '';
   try {
     const oneDayProject = await createVideoProject(user, { title: 'Projeto 24h', prompt: 'Longa duração', targetDurationSeconds: 86400 });
+    projectId = oneDayProject.projectId;
     assert.equal(oneDayProject.targetDurationSeconds, 86400);
+    assert.equal(oneDayProject.status, 'queued');
   } finally {
-    env.videoProviderMode = oldMode;
+    env.videoProviderMode = old.mode;
+    env.videoProviderUrl = old.url;
+    env.videoProviderApiKey = old.key;
+    if (projectId) await deleteRecord('videoProjects', projectId);
+    await deleteRecord('users', user.uid);
   }
-  const stored = await getRecord('users', user.uid);
-  assert.equal(stored?.subscription.planId, 'VIDEO_PRO');
 });
 
 test('assinatura paga expirada não concede um segundo teste grátis', async () => {

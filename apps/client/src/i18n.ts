@@ -19,6 +19,71 @@ export type LocalePreference = Locale | 'auto';
 export const DEFAULT_LOCALE: Locale = 'pt-BR';
 export const LOCALE_STORAGE_KEY = 'max-ai-language';
 
+export const REGION_OPTIONS = [
+  { value: 'BR', label: 'Brasil', flag: '🇧🇷', locale: 'pt-BR' },
+  { value: 'US', label: 'Estados Unidos', flag: '🇺🇸', locale: 'en-US' },
+  { value: 'ES', label: 'España', flag: '🇪🇸', locale: 'es-ES' },
+  { value: 'FR', label: 'France', flag: '🇫🇷', locale: 'fr-FR' },
+  { value: 'DE', label: 'Deutschland', flag: '🇩🇪', locale: 'de-DE' },
+  { value: 'IT', label: 'Italia', flag: '🇮🇹', locale: 'it-IT' },
+  { value: 'JP', label: '日本', flag: '🇯🇵', locale: 'ja-JP' },
+  { value: 'KR', label: '대한민국', flag: '🇰🇷', locale: 'ko-KR' },
+  { value: 'CN', label: '中国', flag: '🇨🇳', locale: 'zh-CN' },
+  { value: 'TW', label: '台灣', flag: '🇹🇼', locale: 'zh-TW' },
+  { value: 'RU', label: 'Россия', flag: '🇷🇺', locale: 'ru-RU' },
+  { value: 'SA', label: 'السعودية', flag: '🇸🇦', locale: 'ar-SA' },
+] as const;
+
+export type RegionCode = typeof REGION_OPTIONS[number]['value'];
+export type RegionPreference = RegionCode | 'auto';
+export const REGION_STORAGE_KEY = 'max-ai-region';
+
+const regionTimeZones: Array<{ region: RegionCode; test: RegExp }> = [
+  { region: 'BR', test: /^America\\/(Sao_Paulo|Porto_Velho|Manaus|Belem|Fortaleza|Recife|Bahia|Campo_Grande|Cuiaba|Rio_Branco|Boa_Vista|Maceio|Araguaina|Santarem|Noronha)$/i },
+  { region: 'US', test: /^(America\\/(New_York|Detroit|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Adak)|Pacific\\/Honolulu)$/i },
+  { region: 'ES', test: /^(Europe\\/Madrid|Atlantic\\/Canary)$/i },
+  { region: 'FR', test: /^Europe\\/Paris$/i },
+  { region: 'DE', test: /^Europe\\/Berlin$/i },
+  { region: 'IT', test: /^Europe\\/Rome$/i },
+  { region: 'JP', test: /^Asia\\/Tokyo$/i },
+  { region: 'KR', test: /^Asia\\/Seoul$/i },
+  { region: 'CN', test: /^Asia\\/(Shanghai|Chongqing|Urumqi|Harbin)$/i },
+  { region: 'TW', test: /^Asia\\/Taipei$/i },
+  { region: 'RU', test: /^(Europe\\/Moscow|Asia\\/(Yekaterinburg|Novosibirsk|Vladivostok|Kamchatka))$/i },
+  { region: 'SA', test: /^Asia\\/Riyadh$/i },
+];
+
+export function getRegionLocale(region: RegionCode): Locale {
+  return REGION_OPTIONS.find((option) => option.value === region)?.locale || DEFAULT_LOCALE;
+}
+
+export function detectBrowserRegion(): RegionCode {
+  if (typeof navigator === 'undefined') return 'BR';
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const timeZoneMatch = regionTimeZones.find((entry) => entry.test.test(timeZone));
+    if (timeZoneMatch) return timeZoneMatch.region;
+  } catch { /* fuso horário indisponível: usar o idioma do navegador */ }
+
+  const candidates = [...(navigator.languages || []), navigator.language];
+  for (const candidate of candidates) {
+    const region = String(candidate || '').replace('_', '-').split('-')[1]?.toUpperCase();
+    if (region && REGION_OPTIONS.some((option) => option.value === region)) return region as RegionCode;
+  }
+  return 'BR';
+}
+
+export function getRegionPreference(): RegionPreference {
+  if (typeof window === 'undefined') return 'auto';
+  try {
+    const saved = window.localStorage.getItem(REGION_STORAGE_KEY);
+    if (saved === 'auto') return 'auto';
+    if (saved && REGION_OPTIONS.some((option) => option.value === saved)) return saved as RegionCode;
+  } catch { /* armazenamento opcional */ }
+  return 'auto';
+}
+
+
 const localeByLanguage: Record<string, Locale> = {
   pt: 'pt-BR',
   en: 'en-US',
@@ -92,6 +157,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.",
+    "Região": "Região",
+    "Região automática": "Automática (dispositivo)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Localização estimada pelo fuso horário e idioma do dispositivo. Sem GPS.",
+    "Hora local": "Hora local",
   },
   'en-US': {
     'Nova conversa': 'New chat', 'Buscar conversas': 'Search chats', 'Conversar e criar': 'Chat & create',
@@ -120,6 +189,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "The free trial starts on your first sign-in and lasts five hours. An active subscription is required afterward to create new content.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Sicoob Pix payments are not available yet. Automatic billing will be enabled only after the bank integration is implemented and approved.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "The paid subscription lasts 30 days. Paid access expires when that period ends.",
+    "Região": "Region",
+    "Região automática": "Automatic (device)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Region estimated from your device time zone and language. No GPS.",
+    "Hora local": "Local time",
   },
   'es-ES': {
     'Nova conversa': 'Nuevo chat', 'Buscar conversas': 'Buscar chats', 'Conversar e criar': 'Chatear y crear',
@@ -148,6 +221,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "La prueba gratuita comienza en el primer acceso y dura cinco horas. Después se necesita una suscripción activa para crear contenido.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Los pagos Pix mediante Sicoob todavía no están disponibles. La facturación automática se habilitará cuando la integración bancaria esté implementada y homologada.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "La suscripción de pago dura 30 días. El acceso de pago caduca al finalizar ese periodo.",
+    "Região": "Región",
+    "Região automática": "Automática (dispositivo)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Región estimada por la zona horaria y el idioma del dispositivo. Sin GPS.",
+    "Hora local": "Hora local",
   },
   'fr-FR': {
     'Nova conversa': 'Nouvelle discussion', 'Buscar conversas': 'Rechercher des discussions', 'Conversar e criar': 'Discuter et créer',
@@ -176,6 +253,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "L’essai gratuit commence à la première connexion et dure cinq heures. Un abonnement actif est ensuite nécessaire pour créer du contenu.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Les paiements Pix via Sicoob ne sont pas encore disponibles. La facturation automatique sera activée après la mise en œuvre et l’homologation de l’intégration bancaire.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "L’abonnement payant dure 30 jours. L’accès payant expire à la fin de cette période.",
+    "Região": "Région",
+    "Região automática": "Automatique (appareil)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Région estimée à partir du fuseau horaire et de la langue de l’appareil. Sans GPS.",
+    "Hora local": "Heure locale",
   },
   'de-DE': {
     'Nova conversa': 'Neuer Chat', 'Buscar conversas': 'Chats suchen', 'Conversar e criar': 'Chatten & erstellen',
@@ -204,6 +285,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "Die kostenlose Testphase beginnt bei der ersten Anmeldung und dauert fünf Stunden. Danach ist für neue Inhalte ein aktives Abonnement erforderlich.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Sicoob-Pix-Zahlungen sind noch nicht verfügbar. Die automatische Abrechnung wird erst nach Implementierung und Freigabe der Bankintegration aktiviert.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "Das kostenpflichtige Abonnement läuft 30 Tage. Danach endet der bezahlte Zugriff.",
+    "Região": "Region",
+    "Região automática": "Automatisch (Gerät)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Region anhand von Zeitzone und Sprache des Geräts geschätzt. Kein GPS.",
+    "Hora local": "Ortszeit",
   },
   'it-IT': {
     'Nova conversa': 'Nuova chat', 'Buscar conversas': 'Cerca chat', 'Conversar e criar': 'Chat e crea',
@@ -232,6 +317,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "La prova gratuita inizia al primo accesso e dura cinque ore. Successivamente è necessario un abbonamento attivo per creare nuovi contenuti.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "I pagamenti Pix tramite Sicoob non sono ancora disponibili. L’addebito automatico sarà attivato solo dopo l’implementazione e l’approvazione dell’integrazione bancaria.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "L’abbonamento a pagamento dura 30 giorni. Al termine, l’accesso a pagamento scade.",
+    "Região": "Regione",
+    "Região automática": "Automatica (dispositivo)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Regione stimata dal fuso orario e dalla lingua del dispositivo. Senza GPS.",
+    "Hora local": "Ora locale",
   },
   'ja-JP': {
     'Nova conversa': '新しいチャット', 'Buscar conversas': 'チャットを検索', 'Conversar e criar': 'チャットと作成',
@@ -260,6 +349,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "無料トライアルは初回ログイン時に開始し、5時間利用できます。その後、新しいコンテンツの作成には有効なサブスクリプションが必要です。",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Sicoob経由のPix決済はまだ利用できません。銀行連携の実装と承認が完了した後に、自動請求を有効にします。",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "有料サブスクリプションは30日間有効です。期間終了後、有料アクセスは失効します。",
+    "Região": "地域",
+    "Região automática": "自動（端末）",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "端末のタイムゾーンと言語から地域を推定します。GPSは使用しません。",
+    "Hora local": "現地時間",
   },
   'ko-KR': {
     'Nova conversa': '새 채팅', 'Buscar conversas': '채팅 검색', 'Conversar e criar': '대화 및 만들기',
@@ -288,6 +381,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "무료 체험은 첫 로그인부터 시작되며 5시간 동안 제공됩니다. 이후 새 콘텐츠를 만들려면 활성 구독이 필요합니다.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Sicoob Pix 결제는 아직 사용할 수 없습니다. 은행 연동 구현 및 승인이 완료된 후 자동 결제가 활성화됩니다.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "유료 구독은 30일 동안 유지됩니다. 기간이 끝나면 유료 이용 권한이 만료됩니다.",
+    "Região": "지역",
+    "Região automática": "자동(기기)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "기기의 시간대와 언어로 지역을 추정합니다. GPS는 사용하지 않습니다.",
+    "Hora local": "현지 시간",
   },
   'zh-CN': {
     'Nova conversa': '新建聊天', 'Buscar conversas': '搜索聊天', 'Conversar e criar': '对话与创作',
@@ -316,6 +413,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "免费试用从首次登录开始，持续五小时。之后，创建新内容需要有效订阅。",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Sicoob Pix 支付尚未开放。银行集成完成并通过验证后，才会启用自动扣款。",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "付费订阅有效期为 30 天。期满后，付费访问权限将到期。",
+    "Região": "地区",
+    "Região automática": "自动（设备）",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "根据设备时区和语言估算地区，不使用 GPS。",
+    "Hora local": "当地时间",
   },
   'zh-TW': {
     'Nova conversa': '新增對話', 'Buscar conversas': '搜尋對話', 'Conversar e criar': '對話與創作',
@@ -344,6 +445,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "免費試用於首次登入時開始，為期五小時。之後必須有有效訂閱才能建立新內容。",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Sicoob Pix 付款目前尚未開放。銀行整合完成並通過驗證後，才會啟用自動收款。",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "付費訂閱有效期為 30 天。期滿後，付費使用權限將到期。",
+    "Região": "地區",
+    "Região automática": "自動（裝置）",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "依裝置時區與語言推估地區，不使用 GPS。",
+    "Hora local": "當地時間",
   },
   'ru-RU': {
     'Nova conversa': 'Новый чат', 'Buscar conversas': 'Поиск чатов', 'Conversar e criar': 'Общение и создание',
@@ -372,6 +477,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "Бесплатный пробный период начинается при первом входе и длится пять часов. После этого для создания нового контента нужна активная подписка.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "Платежи Pix через Sicoob пока недоступны. Автоматическое списание будет включено после внедрения и проверки банковской интеграции.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "Платная подписка действует 30 дней. По окончании этого срока платный доступ прекращается.",
+    "Região": "Регион",
+    "Região automática": "Автоматически (устройство)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Регион определяется по часовому поясу и языку устройства. Без GPS.",
+    "Hora local": "Местное время",
   },
   'ar-SA': {
     'Nova conversa': 'محادثة جديدة', 'Buscar conversas': 'بحث في المحادثات', 'Conversar e criar': 'تحدث وأنشئ',
@@ -400,6 +509,10 @@ const translations: Record<Locale, Record<string, string>> = {
     "O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.": "تبدأ الفترة التجريبية المجانية عند أول تسجيل دخول وتستمر خمس ساعات. بعد ذلك، يلزم اشتراك نشط لإنشاء محتوى جديد.",
     "Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.": "مدفوعات Pix عبر Sicoob غير متاحة بعد. سيتم تفعيل الفوترة التلقائية بعد تنفيذ التكامل المصرفي واعتماده.",
     "A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.": "يستمر الاشتراك المدفوع 30 يومًا. وينتهي الوصول المدفوع عند انتهاء هذه المدة.",
+    "Região": "المنطقة",
+    "Região automática": "تلقائي (الجهاز)",
+    "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "يتم تقدير المنطقة من المنطقة الزمنية ولغة الجهاز، دون استخدام GPS.",
+    "Hora local": "التوقيت المحلي",
   },
 };
 

@@ -52,7 +52,6 @@ export const env = {
   paidPlanDurationHours: numberFromEnv('PAID_PLAN_DURATION_HOURS', 720, 1, 8760),
   paidVideoMaxSeconds: numberFromEnv('PAID_VIDEO_MAX_SECONDS', 86400, 60, 86400),
   videoStorageDir: process.env.VIDEO_STORAGE_DIR || './storage/videos',
-  mockVideoMaxSeconds: numberFromEnv('MOCK_VIDEO_MAX_SECONDS', 120, 1, 120),
   clientOrigin,
   ownerOrigin,
   allowedOrigins: parseOrigins(

@@ -288,8 +288,8 @@ apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, 
       uid: user.uid,
       status: 'authorized',
       createdAt,
-      // Browser-local video generation may take much longer than a desktop ComfyUI job.
-      expiresAt: createdAt + 2 * 60 * 60 * 1000,
+      // Browser-local inference can be slow on modest devices; allow a full day for completion/reconnect.
+      expiresAt: createdAt + 24 * 60 * 60 * 1000,
     }, false);
     res.json({ ok: true, provider: 'wan21-webgpu-local', attemptId });
   } catch (error: any) {

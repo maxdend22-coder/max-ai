@@ -17,7 +17,7 @@ import {
 } from '../services/subscription.js';
 import { generateText } from '../providers/gemini.js';
 import { createVideoProject, getProjectsForUser } from '../services/videoOrchestrator.js';
-import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, type SoftwareProject } from '../services/softwareBuilder.js';
+import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, validateSoftwareProjectRequest, type SoftwareProject } from '../services/softwareBuilder.js';
 
 export const apiRouter = Router();
 
@@ -96,12 +96,12 @@ apiRouter.delete('/chat/sessions/:sessionId', requireAuth, async (req, res) => {
 apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    await assertModeAccess(user, 'general');
     const prompt = String(req.body?.message || '').trim();
     const answer = String(req.body?.answer || '').trim();
     if (!prompt || prompt.length > 30000 || !answer || answer.length > 50000) {
       return res.status(400).json({ error: 'INVALID_LOCAL_CHAT_TURN', message: 'A mensagem ou a resposta local está vazia ou excede o limite permitido.' });
     }
+    await assertModeAccess(user, 'general');
 
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
       role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
@@ -149,11 +149,11 @@ apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (re
 apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    await assertModeAccess(user, 'general');
     const prompt = String(req.body?.message || '').trim();
     if (!prompt || prompt.length > 30000) {
       return res.status(400).json({ error: 'INVALID_MESSAGE', message: 'Envie uma mensagem de até 30.000 caracteres.' });
     }
+    await assertModeAccess(user, 'general');
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
       role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
       content: String(entry.content || '').slice(0, 10000),
@@ -204,6 +204,7 @@ apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
 apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
+    validateSoftwareProjectRequest(req.body || {});
     await assertModeAccess(user, 'programming');
     const project = await createSoftwareProject(user, req.body || {});
     res.status(201).json(project);
@@ -215,6 +216,7 @@ apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, re
 apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
+    validateSoftwareProjectRequest(req.body || {});
     await assertModeAccess(user, 'programming');
     const project = await importLocalSoftwareProject(user, req.body || {});
     res.status(201).json(project);

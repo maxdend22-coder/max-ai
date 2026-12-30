@@ -2,7 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { env } from '../src/config/env.js';
 import { requireAuth, verifySupabaseAccessToken } from '../src/middleware/auth.js';
+import { firebaseAdminRequired } from '../src/config/firebaseAdmin.js';
 import { deleteRecord, getRecord, storeMode } from '../src/store.js';
+
+test('produção não exige Firebase Admin quando Supabase Auth é o provedor selecionado', () => {
+  assert.equal(firebaseAdminRequired('supabase', 'production', false), false);
+  assert.equal(firebaseAdminRequired('firebase', 'production', false), true);
+  assert.equal(firebaseAdminRequired('firebase', 'production', true), false);
+  assert.equal(firebaseAdminRequired('firebase', 'development', false), false);
+});
 
 function makeRequest(token: string) {
   return { header: (name: string) => name.toLowerCase() === 'authorization' ? `Bearer ${token}` : undefined } as any;

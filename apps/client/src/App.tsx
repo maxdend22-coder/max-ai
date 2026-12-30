@@ -88,6 +88,7 @@ export default function App() {
   const [chatSessions, setChatSessions] = useState<ChatSessionMeta[]>([]);
   const [activeChatId, setActiveChatId] = useState<string>('');
   const [chatSearch, setChatSearch] = useState('');
+  const chatSearchRef = useRef<HTMLInputElement | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [listening, setListening] = useState(false);
@@ -136,6 +137,18 @@ export default function App() {
   const [localPullJob, setLocalPullJob] = useState<any>(null);
   const [localWanInstallJob, setLocalWanInstallJob] = useState<any>(null);
 
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setView('chat');
+        window.setTimeout(() => chatSearchRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -973,8 +986,8 @@ export default function App() {
         <button type="button" className="new-chat-primary" onClick={startNewChat}><Plus size={16} /> {t('Nova conversa')}</button>
         <label className="sidebar-search">
           <Search size={15} />
-          <input value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder={t('Buscar conversas')} aria-label={t('Buscar conversas')} />
-          <kbd>⌘ K</kbd>
+          <input ref={chatSearchRef} value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder={t('Buscar conversas')} aria-label={t('Buscar conversas')} />
+          <kbd>Ctrl K</kbd>
         </label>
         <nav className="primary-navigation" aria-label={t('Conversar e criar')}>
           <div className="nav-section-label">{t('Conversar e criar')}</div>

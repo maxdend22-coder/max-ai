@@ -17,8 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --package-lock-only --ignore-scripts --force
-      - run: npm install
+      - name: Regenerar lockfile respeitando overrides de segurança
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --force
+          npm install
       - name: Verificar a árvore corrigida do Electron
         run: npm ls node-gyp tar --all
       - name: Diagnosticar dependências vulneráveis

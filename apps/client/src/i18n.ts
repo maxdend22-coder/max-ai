@@ -1053,12 +1053,66 @@ const additionalScreenTranslations: Partial<Record<Locale, Record<string, string
 
 };
 
+
+const trialTimerTranslations: Record<Locale, Record<string, string>> = {
+  'pt-BR': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'Seu teste de 5 horas começa na primeira pergunta ou tarefa.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.',
+  },
+  'en-US': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'Your 5-hour trial starts with your first question or task.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'The free trial starts with your first question or task and lasts five hours. Signing in, staying logged in, or checking your plan does not use this time. An active subscription is required to keep creating afterward.',
+  },
+  'es-ES': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'Tu prueba de 5 horas empieza con tu primera pregunta o tarea.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'La prueba gratuita empieza con tu primera pregunta o tarea y dura cinco horas. Iniciar sesión, permanecer conectado o consultar el plan no consume ese tiempo. Después necesitarás una suscripción activa para seguir creando.',
+  },
+  'fr-FR': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'Votre essai de 5 heures commence à votre première question ou tâche.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'La période d’essai gratuite commence à votre première question ou tâche et dure cinq heures. Se connecter, rester connecté ou consulter votre forfait ne consomme pas ce temps. Un abonnement actif sera ensuite nécessaire pour continuer à créer.',
+  },
+  'de-DE': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'Deine 5-stündige Testphase beginnt mit deiner ersten Frage oder Aufgabe.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'Die kostenlose Testphase beginnt mit deiner ersten Frage oder Aufgabe und dauert fünf Stunden. Anmelden, angemeldet bleiben oder den Tarif aufrufen verbraucht diese Zeit nicht. Danach ist ein aktives Abo erforderlich, um weiter Inhalte zu erstellen.',
+  },
+  'it-IT': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'La prova di 5 ore inizia con la tua prima domanda o attività.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'La prova gratuita inizia con la tua prima domanda o attività e dura cinque ore. Accedere, restare connessi o consultare il piano non consuma questo tempo. Successivamente servirà un abbonamento attivo per continuare a creare.',
+  },
+  'ja-JP': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'5時間の無料トライアルは、最初の質問またはタスクを実行した時点で始まります。',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'無料トライアルは最初の質問またはタスクから始まり、5時間利用できます。ログイン、ログイン状態の維持、プランの確認では時間は消費されません。その後も作成を続けるには有効なサブスクリプションが必要です。',
+  },
+  'ko-KR': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'5시간 무료 체험은 첫 질문이나 작업을 시작할 때 시작됩니다.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'무료 체험은 첫 질문이나 작업을 시작할 때 시작되며 5시간 동안 제공됩니다. 로그인, 로그인 상태 유지 또는 요금제 확인은 시간을 소모하지 않습니다. 이후에도 계속 만들려면 활성 구독이 필요합니다.',
+  },
+  'zh-CN': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'5 小时免费试用从您提出第一个问题或执行第一个任务时开始。',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'免费试用从您提出第一个问题或执行第一个任务时开始，时长为五小时。登录、保持登录状态或查看套餐都不会消耗试用时间。之后如需继续创建内容，需要有效订阅。',
+  },
+  'zh-TW': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'5 小時免費試用會在您提出第一個問題或執行第一項任務時開始。',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'免費試用會在您提出第一個問題或執行第一項任務時開始，為期五小時。登入、保持登入狀態或查看方案都不會消耗試用時間。之後若要繼續建立內容，則需要有效訂閱。',
+  },
+  'ru-RU': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'Пробный период на 5 часов начинается с вашего первого вопроса или задания.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'Бесплатный пробный период начинается с первого вопроса или задания и длится пять часов. Вход в аккаунт, пребывание в системе или просмотр тарифа не расходуют это время. После этого для продолжения работы потребуется активная подписка.',
+  },
+  'ar-SA': {
+    'Seu teste de 5 horas começa na primeira pergunta ou tarefa.':'تبدأ الفترة التجريبية لمدة 5 ساعات مع أول سؤال أو مهمة.',
+    'O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.':'تبدأ الفترة التجريبية المجانية مع أول سؤال أو مهمة وتستمر خمس ساعات. تسجيل الدخول أو البقاء مسجلاً أو الاطلاع على خطتك لا يستهلك هذا الوقت. بعد ذلك، يلزم اشتراك نشط لمواصلة الإنشاء.',
+  },
+};
+
 export function translate(locale: Locale, key: string): string {
   return translations[locale]?.[key]
     || screenTranslations[locale]?.[key]
     || additionalScreenTranslations[locale]?.[key]
+    || trialTimerTranslations[locale]?.[key]
     || translations['en-US'][key]
     || screenTranslations['en-US']?.[key]
     || additionalScreenTranslations['en-US']?.[key]
+    || trialTimerTranslations['en-US']?.[key]
     || key;
 }

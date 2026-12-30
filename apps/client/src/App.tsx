@@ -108,6 +108,7 @@ export default function App() {
   const [localStatus, setLocalStatus] = useState<any>(null);
   const [localError, setLocalError] = useState('');
   const [localBusy, setLocalBusy] = useState(false);
+  const [useLocalChat, setUseLocalChat] = useState(false);
   const [localChatPrompt, setLocalChatPrompt] = useState('');
   const [localChatAnswer, setLocalChatAnswer] = useState('');
   const [localVideoPrompt, setLocalVideoPrompt] = useState('');
@@ -323,17 +324,102 @@ export default function App() {
     const current = message.trim(); const history = messages;
     setMessages([...history, { role: 'user', content: current }]); setMessage(''); setBusy(true); setError('');
     try {
+      if (useLocalChat) {
+        if (!localToken) {
+          setUseLocalChat(false);
+          throw new Error('Pareie este computador na seção “IA deste computador” para usar o Qwen local.');
+        }
+
+        const healthResponse = await fetch('http://127.0.0.1:4317/health', {
+          signal: AbortSignal.timeout(5000),
+        });
+        const health = await healthResponse.json().catch(() => ({}));
+        if (!healthResponse.ok || !health.chatReady) {
+          throw new Error('O Qwen local não está pronto. Abra “IA deste computador” e verifique se Ollama e qwen2.5-coder:7b estão ativos.');
+        }
+        setLocalStatus(health);
+
+        let memoryContext = '';
+        if (useMemory) {
+          const savedMemories = await request<Array<{ content?: string }>>('/memory', session);
+          memoryContext = savedMemories
+            .slice(0, 15)
+            .map((entry) => String(entry.content || '').trim())
+            .filter(Boolean)
+            .join('\n');
+        }
+
+        const systemPrompt = [
+          'Você é o assistente geral da MAX AI, trabalhando localmente no computador do cliente.',
+          'Responda em português brasileiro, com clareza, precisão e foco em ajudar.',
+          'Ajude com perguntas, planejamento, explicação de código, ideias, escrita e tarefas.',
+          'Se não souber algo ou não puder executar uma ação, diga isso claramente. Nunca afirme que acessou sites, arquivos ou serviços externos se não o fez.',
+          'Quando receber código, explique as mudanças e forneça exemplos completos quando apropriado.',
+          memoryContext ? 'Memórias que o usuário autorizou utilizar nesta conversa:\n' + memoryContext : 'Não use memórias pessoais nesta conversa.',
+          'Você está executando localmente via Ollama/Qwen. Não solicite chaves de API nem diga que usou provedores de nuvem.',
+        ].join('\n\n');
+
+        const localResponse = await fetch('http://127.0.0.1:4317/v1/chat', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: 'Bearer ${localToken}',
+          },
+          body: JSON.stringify({
+            messages: [
+              { role: 'system', content: systemPrompt },
+              ...history.slice(-20).map((entry) => ({
+                role: entry.role === 'assistant' ? 'assistant' : 'user',
+                content: String(entry.content || '').slice(0, 10000),
+              })),
+              { role: 'user', content: current },
+            ],
+          }),
+          signal: AbortSignal.timeout(10 * 60 * 1000),
+        });
+        const localResult = await localResponse.json().catch(() => ({}));
+        if (localResponse.status === 401) {
+          disconnectLocalAgent();
+          throw new Error('O pareamento local expirou. Pareie este computador novamente na seção “IA deste computador”.');
+        }
+        if (!localResponse.ok || typeof localResult.text !== 'string' || !localResult.text.trim()) {
+          throw new Error(localResult.message || localResult.error || 'O Qwen local não conseguiu responder.');
+        }
+
+        const localAnswer = localResult.text.trim();
+        setMessages((old) => [...old, { role: 'assistant', content: localAnswer + '\n\n[Qwen local · sem API de nuvem]' }]);
+
+        const saved = await request<{ sessionId: string }>('/chat/sessions/local-message', session, {
+          method: 'POST',
+          body: JSON.stringify({
+            message: current,
+            answer: localAnswer,
+            history,
+            sessionId: activeChatId || undefined,
+          }),
+        });
+        if (saved.sessionId) {
+          setActiveChatId(saved.sessionId);
+          const updatedList = await request<ChatSessionMeta[]>('/chat/sessions', session).catch(() => null);
+          if (updatedList) setChatSessions(updatedList);
+        }
+        return;
+      }
+
       const answer = await request<any>('/ai/chat', session, {
         method: 'POST',
         body: JSON.stringify({ message: current, history, useMemory, sessionId: activeChatId || undefined }),
       });
-      setMessages((old) => [...old, { role: 'assistant', content: `${answer.text}${answer.demo ? '\n\n[Modo demonstração]' : ''}` }]);
+      const suffix = answer.demo ? '\n\n[Modo demonstração]' : '';
+      setMessages((old) => [...old, { role: 'assistant', content: String(answer.text || '') + suffix }]);
       if (answer.sessionId) {
         setActiveChatId(answer.sessionId);
         const updatedList = await request<ChatSessionMeta[]>('/chat/sessions', session).catch(() => null);
         if (updatedList) setChatSessions(updatedList);
       }
-    } catch (e: any) { setError(e.message); }
+    } catch (e: any) {
+      setError(e.message || 'Falha ao enviar a mensagem.');
+    }
     finally { setBusy(false); }
   }
 
@@ -733,6 +819,7 @@ export default function App() {
     setLocalChatAnswer('');
     setLocalVideoJob(null);
     setSoftwareUseLocalQwen(false);
+    setUseLocalChat(false);
     setNotice('Pareamento local removido deste navegador.');
   }
 
@@ -884,7 +971,15 @@ export default function App() {
                   <div className="icon-tile"><Bot size={20} /></div>
                   <div><b>GERAL 1.0</b><small>Texto e voz ({brand.voiceLang || 'pt-BR'}) • Histórico persistente</small></div>
                   <label className="memory-toggle"><input type="checkbox" checked={useMemory} onChange={(e) => setUseMemory(e.target.checked)} /> Usar memória</label>
-                  <span className="live-pill">ATIVO</span>
+                  {localToken ? (
+                    <label className="memory-toggle local-chat-toggle" title="Quando ativado, a conversa será processada neste computador e não será enviada à IA de nuvem.">
+                      <input type="checkbox" checked={useLocalChat} onChange={(e) => setUseLocalChat(e.target.checked)} />
+                      Qwen local
+                    </label>
+                  ) : (
+                    <button type="button" className="memory-toggle local-chat-link" onClick={() => setView('local')}>Ativar Qwen local</button>
+                  )}
+                  <span className="live-pill">{useLocalChat ? 'LOCAL' : 'ATIVO'}</span>
                 </div>
                 <div className="chat-messages">
                   {messages.length === 0 && (

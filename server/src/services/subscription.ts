@@ -1,9 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { env } from '../config/env.js';
 import { firebaseAdminReady } from '../config/firebaseAdmin.js';
 import { activatePaidSubscription, getRecord, listRecords, setRecord, storeMode } from '../store.js';
-import { createMercadoPagoPixPayment, getMercadoPagoConnectionStatus } from './mercadoPago.js';
 import type { AuthUser, FeatureMode, PlanId } from '../types.js';
 
 export const HOUR_MS = 60 * 60 * 1000;
@@ -244,7 +242,7 @@ export function checkFfmpegAvailable(): boolean {
   }
 }
 
-export function getIntegrationsStatus(paymentProvider?: Awaited<ReturnType<typeof getMercadoPagoConnectionStatus>>) {
+export function getIntegrationsStatus() {
   const ffmpegAvailable = checkFfmpegAvailable();
   return {
     environment: {
@@ -257,7 +255,7 @@ export function getIntegrationsStatus(paymentProvider?: Awaited<ReturnType<typeo
       authProvider: env.authProvider,
       persistentStorageConfigured: !storeMode().startsWith('arquivo local'),
     },
-    paymentProvider: paymentProvider || null,
+    paymentProvider: { provider: 'sicoob', credentialsConfigured: false, webhookConfigured: false, connected: false, ready: false, canConnect: false, mode: 'implementation-pending' },
     items: [
       {
         id: 'auth',
@@ -338,43 +336,22 @@ export function getIntegrationsStatus(paymentProvider?: Awaited<ReturnType<typeo
           : 'FFmpeg não encontrado neste ambiente. No Replit/Docker ele já está incluído via replit.nix e Dockerfile.',
       },
       {
-        id: 'pix',
-        name: 'Pix Manual (alternativa)',
+        id: 'sicoob',
+        name: 'Sicoob Pix (API Pix Recebimentos)',
         category: 'Pagamentos',
-        configured: Boolean(env.pixKey && env.pixReceiverName),
-        mode: env.pixKey ? 'manual-approval' : 'missing',
-        requiredEnv: ['PIX_KEY', 'PIX_RECEIVER_NAME', 'PIX_BANK_NAME'],
-        note: env.pixKey
-          ? 'Alternativa manual habilitada. O proprietário confere o crédito no banco antes de aprovar o comprovante.'
-          : 'Alternativa manual desativada. Conecte o Mercado Pago para emitir Pix com confirmação automática.',
-      },
-      {
-        id: 'mercadopago',
-        name: 'Mercado Pago (Pix automático)',
-        category: 'Pagamentos',
-        configured: Boolean(paymentProvider?.ready),
-        mode: paymentProvider?.ready
-          ? (paymentProvider.liveMode ? 'connected-live' : 'connected-test')
-          : paymentProvider?.connected
-            ? 'connected-webhook-pending'
-            : paymentProvider?.credentialsConfigured
-              ? 'ready-to-connect'
-              : 'missing-app-credentials',
+        configured: false,
+        mode: 'implementation-pending',
         requiredEnv: [
-          'MERCADOPAGO_CLIENT_ID',
-          'MERCADOPAGO_CLIENT_SECRET',
-          'MERCADOPAGO_REDIRECT_URI',
-          'MERCADOPAGO_WEBHOOK_URL',
-          'MERCADOPAGO_WEBHOOK_SECRET',
-          'MERCADOPAGO_TOKEN_ENCRYPTION_KEY',
+          'SICOOB_CLIENT_ID',
+          'SICOOB_CLIENT_SECRET',
+          'SICOOB_CERTIFICATE_PEM ou SICOOB_PFX_BASE64',
+          'SICOOB_PRIVATE_KEY_PEM ou certificado PFX',
+          'SICOOB_PIX_KEY',
+          'SICOOB_API_BASE_URL',
+          'SICOOB_TOKEN_URL',
+          'SICOOB_WEBHOOK_URL',
         ],
-        note: paymentProvider?.ready
-          ? 'Conta de recebimento conectada. Pix automático, webhook assinado e confirmação server-side habilitados.'
-          : paymentProvider?.connected
-            ? 'Conta vinculada. Conclua a configuração do webhook HTTPS e sua chave de assinatura para liberar cobranças automáticas.'
-            : paymentProvider?.credentialsConfigured
-              ? 'Aplicativo Mercado Pago pronto. Entre no painel do proprietário e conecte a conta que receberá os valores.'
-              : 'Integração preparada. Cadastre as credenciais do aplicativo Mercado Pago nos Secrets do backend para habilitar o botão de conexão.',
+        note: 'Sicoob é a instituição recebedora escolhida. A integração de API Pix, certificado/mTLS, webhook seguro e homologação ainda estão pendentes; novas cobranças permanecem bloqueadas. O cliente poderá pagar por qualquer banco via Pix.',
       },
     ],
   };
@@ -396,107 +373,9 @@ export async function getPublicConfig() {
   };
 }
 
-export async function createPayment(uid: string, email: string, payerCpf = '') {
-  const now = Date.now();
-  const recentPending = (await listRecords('payments'))
-    .filter((entry) => entry.uid === uid && entry.planId === 'VIDEO_PRO' && entry.status === 'PENDING'
-      && Number(entry.expiresAt || entry.createdAt + 30 * 60 * 1000) > now)
-    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))[0];
-  if (recentPending) {
-    return {
-      paymentId: recentPending.paymentId,
-      amount: recentPending.amount,
-      status: recentPending.status,
-      provider: recentPending.provider || 'manual_pix',
-      pixKey: recentPending.provider === 'mercadopago' ? null : (env.pixKey || null),
-      receiverName: recentPending.provider === 'mercadopago' ? null : (env.pixReceiverName || null),
-      bankName: recentPending.provider === 'mercadopago' ? null : (env.pixBankName || null),
-      qrCode: recentPending.qrCode || null,
-      qrCodeBase64: recentPending.qrCodeBase64 || null,
-      ticketUrl: recentPending.ticketUrl || null,
-      instructions: recentPending.provider === 'mercadopago'
-        ? 'Use o QR Code ou Pix Copia e Cola abaixo. O pagamento será confirmado pelo Mercado Pago.'
-        : 'Faça o Pix para a chave indicada e envie o identificador do comprovante.',
-    };
-  }
-
-  const paymentId = randomUUID();
-  const payment = {
-    paymentId,
-    uid,
-    email,
-    planId: 'VIDEO_PRO',
-    amount: env.paidPriceBrl,
-    status: 'PENDING',
-    createdAt: now,
-    proofReference: '',
-    approvedAt: null,
-  };
-  const providerStatus = await getMercadoPagoConnectionStatus();
-  if (providerStatus.connected) {
-    if (!providerStatus.ready) {
-      throw Object.assign(new Error('A conta Mercado Pago já está vinculada, mas falta concluir a configuração do webhook seguro. A cobrança está bloqueada até isso ficar pronto.'), {
-        status: 503,
-        code: 'MERCADOPAGO_NOT_READY',
-      });
-    }
-    const cpf = String(payerCpf || '').replace(/\D/g, '');
-    if (!/^\d{11}$/.test(cpf)) {
-      throw Object.assign(new Error('Informe um CPF válido para gerar o Pix.'), {
-        status: 400,
-        code: 'INVALID_PAYER_IDENTIFICATION',
-      });
-    }
-    await setRecord('payments', paymentId, { ...payment, provider: 'mercadopago' }, false);
-    try {
-      const pix = await createMercadoPagoPixPayment({
-        paymentId,
-        amount: payment.amount,
-        email,
-        cpf,
-      });
-      await setRecord('payments', paymentId, {
-        provider: 'mercadopago',
-        providerPaymentId: pix.providerPaymentId,
-        providerStatus: pix.providerStatus,
-        qrCode: pix.qrCode,
-        qrCodeBase64: pix.qrCodeBase64,
-        ticketUrl: pix.ticketUrl,
-        expiresAt: pix.expiresAt,
-      }, true);
-      return {
-        paymentId,
-        amount: payment.amount,
-        status: 'PENDING',
-        provider: 'mercadopago',
-        providerPaymentId: pix.providerPaymentId,
-        qrCode: pix.qrCode,
-        qrCodeBase64: pix.qrCodeBase64,
-        ticketUrl: pix.ticketUrl,
-        expiresAt: pix.expiresAt,
-        instructions: 'Pague usando o QR Code ou Pix Copia e Cola. A MAX AI confirmará o pagamento automaticamente.',
-      };
-    } catch (error) {
-      await setRecord('payments', paymentId, { status: 'FAILED', failedAt: Date.now() }, true);
-      throw error;
-    }
-  }
-
-  if (!env.pixKey || !env.pixReceiverName) {
-    throw Object.assign(new Error('O proprietário ainda não conectou uma conta de recebimento. A emissão de cobranças está temporariamente indisponível.'), {
-      status: 503,
-      code: 'PAYMENT_METHOD_NOT_CONFIGURED',
-    });
-  }
-  await setRecord('payments', paymentId, { ...payment, provider: 'manual_pix' }, false);
-  return {
-    paymentId,
-    amount: payment.amount,
-    status: payment.status,
-    provider: 'manual_pix',
-    pixKey: env.pixKey,
-    receiverName: env.pixReceiverName,
-    bankName: env.pixBankName || null,
-    instructions: 'Faça o Pix para a chave indicada e depois informe o identificador do comprovante. O proprietário fará a conferência manual.',
-  };
+export async function createPayment(_uid: string, _email: string, _payerCpf = '') {
+  throw Object.assign(
+    new Error('A integração Pix do Sicoob ainda não foi implementada e homologada. Nenhuma cobrança pode ser emitida neste momento.'),
+    { status: 503, code: 'SICOOB_PIX_NOT_READY' },
+  );
 }

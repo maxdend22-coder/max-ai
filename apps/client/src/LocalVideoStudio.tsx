@@ -187,6 +187,7 @@ export default function LocalVideoStudio({
           }
         },
         signal: controller.signal,
+        device_map: 'cpu',
       };
       if (deviceReport?.dtype === 'float16') options.dtype = 'float16';
       const pipe = await library.WanPipeline.from_pretrained(MODEL_ID, options);
@@ -354,6 +355,7 @@ export default function LocalVideoStudio({
         <br />
         {t('The model is downloaded from Hugging Face with your consent; prompts and generated frames stay in this browser.')}
       </div>
+      <p className="tiny warning">{t('WebGPU check is preliminary')}</p>
 
       <div className="local-video-device">
         <div><Cpu size={16} /><span>{deviceReport ? deviceReport.platform : t('Device not checked')}</span></div>

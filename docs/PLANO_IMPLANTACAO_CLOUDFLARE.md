@@ -1,37 +1,61 @@
 # Plano de implantação Cloudflare — MAX AI
 
-Data: 2026-12-29
-Repositório: maxdend22-coder/max-ai
-Branch: cloudflare-deploy
+Atualizado em: 30/12/2026
 
-## Decisão técnica baseada no código atual
+## Regra inegociável
 
-O repositório é um monorepo npm com três workspaces. O diretório correto do projeto é a raiz do repositório (caminho vazio, não `max-ia-platform`). O nome `max-ia-platform` é apenas o campo `name` do package.json.
+- O único site público é o Aplicativo Cliente.
+- O Console do Proprietário é privado e de uso exclusivo do dono.
+- Não publicar apps/owner, apps/owner/dist, ZIP, Release, artefato ou rota pública /owner.
+- O repositório GitHub deve ser Private. A alteração de visibilidade precisa ser feita pelo proprietário nas configurações do GitHub.
+- O antigo projeto Pages max-ai-owner foi desconectado do repositório e teve suas implantações Preview concluídas removidas.
 
-A implantação configurada atualmente no Worker não é válida para este repositório:
-- Build command: `npm run build` compila cliente, painel e servidor Node.
-- Deploy command: `npx wrangler deploy` não tem configuração Wrangler no repositório e não transforma o servidor Express em Worker.
-- O servidor é Express 5 e usa APIs Node, filesystem local, FFmpeg e worker de longa duração.
-- O frontend usa chamadas `/api` na mesma origem por padrão; publicar apenas os arquivos estáticos não fornece essas rotas.
+## Projeto Cloudflare Pages Cliente
 
-## Arquitetura segura recomendada
+Projeto: max-ai-cliente.
 
-1. Frontend cliente: Cloudflare Pages, diretório raiz vazio, comando de build `npm ci && npm run build --workspace @max-ia/client`, diretório de saída `apps/client/dist`.
-2. Painel proprietário: segundo projeto Pages, mesma raiz, comando `npm ci && npm run build --workspace @max-ia/owner`, saída `apps/owner/dist`.
-3. API: manter temporariamente em runtime Node compatível com Express até uma migração explícita e testada. Não apontar o comando `wrangler deploy` atual para o Express.
-4. Vídeos: manter o worker FFmpeg em serviço Node separado com armazenamento persistente. Workers HTTP não substituem automaticamente esse processo.
-5. Configuração: definir `VITE_API_BASE_URL` em cada projeto Pages para a URL HTTPS real da API. Configurar CORS da API para as origens Pages. Não usar valores fictícios.
-6. Segredos: configurar credenciais Firebase/Gemini e demais chaves somente nos secrets do serviço correspondente; nunca no frontend ou no Git.
+- Root directory: /
+- Build command: npm ci && npm run build --workspace @max-ia/client
+- Output directory: apps/client/dist
+- Node: 24
+- Production branch: cloudflare-deploy
+- Preview branch de trabalho: feature/local-ai-engines
 
-## Limitações e decisões pendentes
+Variáveis exigidas no build de cada ambiente:
+- VITE_API_BASE_URL (API do mesmo ambiente)
+- VITE_SUPABASE_URL
+- VITE_SUPABASE_PUBLISHABLE_KEY
 
-- Ainda não há URL pública da API nem credenciais reais confirmadas.
-- O projeto usa Firebase Auth/Firestore; não há motivo para migrar o banco para D1 nesta etapa.
-- O domínio workers.dev aparece desativado na conta, mas Pages pode publicar frontend em endereço pages.dev.
-- O endereço do backend, as origens finais e o provedor real de vídeo precisam ser definidos antes de declarar a plataforma funcional.
+Production ainda precisa dessas variáveis e de um novo build. O site de produção atual é antigo e não deve receber cadastros públicos.
 
-## Ação imediata no painel Cloudflare
+## API
 
-Não repetir Retry build no Worker `max-ai`. O erro de diretório raiz decorre do valor `max-ia-platform`, e mesmo corrigindo-o o deploy continuará inadequado por falta de configuração Wrangler e incompatibilidade do Express/FFmpeg com Workers.
+A API Express deve permanecer em runtime Node compatível, com Supabase Auth, PostgreSQL persistente e segredos no cofre do backend. Cloudflare Pages publica só o frontend estático; não fornece automaticamente as rotas da API.
 
-Criar um projeto Pages separado conectado ao mesmo repositório e à branch `cloudflare-deploy`, usando as configurações de build do frontend cliente acima. Isso publica somente o frontend; não declarar API, painel proprietário, autenticação completa ou geração de vídeo como operacionais até validar os serviços correspondentes.
+## Console Owner
+
+O projeto Pages max-ai-owner deve permanecer sem integração Git e sem deploys. O servidor Express também foi alterado para não servir apps/owner/dist em Production, mesmo quando SERVE_STATIC=true. A rota /owner não deve estar disponível publicamente.
+
+Antes de reabrir acesso ao Owner, criar um endereço privado protegido por Cloudflare Access/VPN ou solução equivalente, com política de identidade restrita ao proprietário. Nunca reutilizar o hostname pages.dev público antigo.
+
+## IA e vídeo
+
+- Qwen/Ollama para chat/programação via MAX AI Local no dispositivo do cliente.
+- Wan 2.1 T2V via Diffusers.js/WebGPU no navegador do cliente.
+- Não usar Gemini, chaves de API de IA, ComfyUI ou serviço de vídeo em nuvem.
+- A geração de vídeo exige WebGPU, memória, armazenamento, e codec MP4 compatível; testes físicos de aparelhos ainda são obrigatórios.
+
+## Cobrança
+
+A integração Sicoob Pix Automático ainda não foi implementada/homologada. Enquanto faltar credencial oficial, certificado/mTLS, webhook e conciliação, as cobranças permanecem bloqueadas.
+
+## Critérios de publicação
+
+1. Tornar o repositório privado.
+2. Confirmar que Cloudflare Pages Cliente consegue continuar lendo o repo privado.
+3. Configurar variáveis Production de API e Cliente.
+4. Obter deploy Production READY da API e validar Auth/PostgreSQL.
+5. Executar testes manuais de cadastro, login, planos e isolamento de clientes.
+6. Testar Qwen e geração real Wan 2.1 em equipamentos físicos.
+7. Homologar Sicoob ou manter vendas desativadas.
+8. Verificar que nenhum deploy, artifact, Release ou domínio público expõe o Console Owner.

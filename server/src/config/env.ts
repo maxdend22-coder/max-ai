@@ -25,20 +25,6 @@ function parseOrigins(...values: Array<string | undefined>): string[] {
   return Array.from(origins);
 }
 
-export function resolveMercadoPagoTestMode(raw: string | undefined, nodeEnv: string): boolean {
-  if (raw === undefined || raw.trim() === '') return nodeEnv !== 'production';
-  const value = raw.trim().toLowerCase();
-  if (value !== 'true' && value !== 'false') {
-    throw new Error('Variável MERCADOPAGO_TEST_MODE inválida. Use true ou false.');
-  }
-  if (nodeEnv === 'production' && value === 'true') {
-    throw new Error('MERCADOPAGO_TEST_MODE=true não pode ser usado em produção.');
-  }
-  return value === 'true';
-}
-
-const nodeEnv = process.env.NODE_ENV || 'development';
-const mercadoPagoTestMode = resolveMercadoPagoTestMode(process.env.MERCADOPAGO_TEST_MODE, nodeEnv);
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const ownerOrigin = process.env.OWNER_ORIGIN || 'http://localhost:5174';
 
@@ -67,16 +53,6 @@ export const env = {
   paidPriceBrl: numberFromEnv('PAID_PLAN_PRICE_BRL', 180, 1, 100000),
   paidPlanDurationHours: numberFromEnv('PAID_PLAN_DURATION_HOURS', 720, 1, 8760),
   paidVideoMaxSeconds: numberFromEnv('PAID_VIDEO_MAX_SECONDS', 86400, 60, 86400),
-  pixKey: process.env.PIX_KEY || '',
-  pixReceiverName: process.env.PIX_RECEIVER_NAME || '',
-  pixBankName: process.env.PIX_BANK_NAME || '',
-  mercadoPagoClientId: process.env.MERCADOPAGO_CLIENT_ID || '',
-  mercadoPagoClientSecret: process.env.MERCADOPAGO_CLIENT_SECRET || '',
-  mercadoPagoRedirectUri: process.env.MERCADOPAGO_REDIRECT_URI || '',
-  mercadoPagoWebhookUrl: process.env.MERCADOPAGO_WEBHOOK_URL || '',
-  mercadoPagoWebhookSecret: process.env.MERCADOPAGO_WEBHOOK_SECRET || '',
-  mercadoPagoTokenEncryptionKey: process.env.MERCADOPAGO_TOKEN_ENCRYPTION_KEY || '',
-  mercadoPagoTestMode,
   videoProviderMode: process.env.VIDEO_PROVIDER_MODE || 'disabled',
   videoProviderUrl: process.env.VIDEO_PROVIDER_URL || '',
   videoProviderApiKey: process.env.VIDEO_PROVIDER_API_KEY || '',

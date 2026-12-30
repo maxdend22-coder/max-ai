@@ -1114,7 +1114,7 @@ export default function App() {
                 <div className="eyebrow">PLANO ATUAL</div>
                 <h3>{planName}</h3>
                 <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? 'Acesso por 30 dias, com vídeos de até 24 horas por projeto.' : 'Assine o MAX AI Completo para continuar com todos os recursos.'}</p>
-                <div className="plan-price">{subscription?.planId === 'VIDEO_PRO' ? `R$ ${Number(billing?.plan?.priceBRL ?? billing?.paid?.priceBRL ?? 180).toLocaleString('pt-BR')}` : 'Grátis'}<small>{subscription?.planId === 'VIDEO_PRO' ? '/ 30 dias' : ''}</small></div>
+                <div className="plan-price">{subscription?.planId === 'VIDEO_PRO' ? `R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}` : 'Grátis'}<small>{subscription?.planId === 'VIDEO_PRO' ? '/ 30 dias' : ''}</small></div>
                 <ul>
                   <li><Check size={16} /> Chat com IA + comandos por voz</li>
                   <li><Check size={16} /> Histórico persistente de conversas</li>
@@ -1123,7 +1123,7 @@ export default function App() {
                   <li><Check size={16} /> Até 1 hora por vídeo no teste</li>
                   <li><Check size={16} /> Até 24 horas por vídeo no plano pago</li>
                 </ul>
-                {subscription?.planId !== 'VIDEO_PRO' && <button className="primary" onClick={startPayment}><Wallet size={16} /> Solicitar plano completo — R$ {Number(billing?.plan?.priceBRL ?? billing?.paid?.priceBRL ?? 180).toLocaleString('pt-BR')}</button>}
+                {subscription?.planId !== 'VIDEO_PRO' && <button className="primary" onClick={startPayment}><Wallet size={16} /> Solicitar plano completo — R$ {Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}</button>}
                 {charge && (
                   <div className="charge-box">
                     <b>Solicitação #{charge.paymentId?.slice(0, 8)}</b>

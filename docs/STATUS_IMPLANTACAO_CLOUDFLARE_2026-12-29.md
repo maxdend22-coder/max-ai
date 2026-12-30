@@ -53,3 +53,16 @@ O próximo commit nesta branch deve iniciar a compilação automática do Pages.
 - A criação do projeto confirmou `production_deployments_enabled=false`; esta integração não publica o painel na branch de produção.
 - O primeiro deployment de Preview será acionado por commit na branch `feature/local-ai-engines`.
 - A autenticação administrativa real ainda requer preencher `FIREBASE_PROJECT_ID` e as variáveis/credenciais Firebase no backend Preview e as variáveis públicas Firebase no build do painel. Demo login não deve ser habilitado em produção.
+
+## Autenticação Supabase no Preview — 2026-12-30
+
+- Os PWAs Cliente e Proprietário agora suportam Supabase Auth com `@supabase/supabase-js`; Firebase permanece como fallback no ambiente legado.
+- O backend verifica access tokens Supabase via `/auth/v1/user` usando apenas a chave publicável. Nenhuma chave secreta é enviada ao navegador.
+- Apenas o e-mail listado em `OWNER_EMAILS` recebe o papel inicial de proprietário. `user_metadata` enviado pelo cliente não promove administrador.
+- Contas novas recebem um perfil inicial no armazenamento depois da validação do provedor.
+- Se o backend hospedado estiver usando apenas arquivo local temporário, a API recusa a autenticação com erro explícito em vez de aceitar operações cujos dados desapareceriam depois.
+- Vercel Preview: `AUTH_PROVIDER=supabase` e `SUPABASE_PUBLISHABLE_KEY` configurados. Production não foi alterado.
+- Cloudflare Pages Preview Cliente e Proprietário: `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` configurados. Os valores Production continuam sem essas variáveis, preservando o fallback legado.
+- **Bloqueio persistente ainda aberto:** o valor da variável Vercel `SUPABASE_SECRET_KEY` está vazio. Sem uma chave de backend válida, `store.ts` não consegue usar `public.max_ai_records`; o Preview reporta armazenamento não persistente e a API bloqueia operações autenticadas. Não usar a chave publicável como substituta.
+- Confirmar no Supabase Auth a lista de URLs de redirecionamento: `https://feature-local-ai-engines.max-ai-cliente.pages.dev` e `https://feature-local-ai-engines.max-ai-owner.pages.dev`, além dos endereços locais de desenvolvimento, se forem usados.
+- A validação com usuário real, persistência no Postgres e sessão de proprietário depende da configuração correta do segredo de servidor e da confirmação de e-mail.

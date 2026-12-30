@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import { auth, googleProvider, supabase } from './firebase';
 import {
   Bot, Brain, Check, Clock3, Code2, Copy, Cpu, CreditCard, Download, Eye, Film, FileCode2,
   Globe, Layers3, LogOut, MessageSquare, Mic, MicOff, Plus, Rocket, Save, Search,
@@ -126,6 +126,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (supabase) {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, authSession) => {
+        setFirebaseUser(null);
+        const user = authSession?.user;
+        setSession(authSession && user
+          ? { uid: user.id, email: user.email || '', token: authSession.access_token }
+          : null);
+      });
+      return () => subscription.unsubscribe();
+    }
     if (!auth) return;
     return onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
@@ -176,7 +186,23 @@ export default function App() {
     e.preventDefault(); setAuthError('');
     try {
       if (register && !accepted) throw new Error('Aceite a política de privacidade para criar sua conta.');
-      if (!auth) throw new Error('Firebase ainda não foi configurado. Use o botão de demonstração enquanto testa localmente.');
+      if (supabase) {
+        const result = register
+          ? await supabase.auth.signUp({ email: email.trim(), password })
+          : await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (result.error) throw result.error;
+        if (!result.data.session) {
+          setAuthError('Conta criada. Confira seu e-mail para confirmar o cadastro e depois entre novamente.');
+          return;
+        }
+        setSession({
+          uid: result.data.user?.id || result.data.session.user.id,
+          email: result.data.user?.email || email,
+          token: result.data.session.access_token,
+        });
+        return;
+      }
+      if (!auth) throw new Error('Configure o Supabase Auth no ambiente Preview ou o Firebase no ambiente legado.');
       const result = register ? await createUserWithEmailAndPassword(auth, email, password) : await signInWithEmailAndPassword(auth, email, password);
       setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
     } catch (e: any) { setAuthError(e.message); }
@@ -711,7 +737,8 @@ export default function App() {
   }
 
   async function logout() {
-    if (firebaseUser && auth) await signOut(auth);
+    if (supabase) await supabase.auth.signOut();
+    else if (firebaseUser && auth) await signOut(auth);
     setSession(null); setBilling(null); setProjects([]); setMessages([]); setChatSessions([]); setActiveChatId('');
     setMemories([]); setCharge(null); setSoftwareProjects([]); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
     setError(''); setNotice('');
@@ -750,7 +777,10 @@ export default function App() {
             {authError && <p className="error">{authError}</p>}
             <button className="primary" type="submit">{register ? 'Criar minha conta' : 'Entrar'}</button>
           </form>
-          {auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
+          {(supabase || auth) && <button className="secondary" onClick={() => {
+            if (supabase) void supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }).then(({ error }) => { if (error) setAuthError(error.message); }).catch((e) => setAuthError(e.message));
+            else if (auth) void signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message));
+          }}>Continuar com Google</button>}
           {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Entrar em modo de demonstração</button>}
           <button className="link" onClick={() => setRegister(!register)}>{register ? 'Já tenho conta? Entrar' : 'Criar conta gratuita'}</button>
           <p className="tiny muted">Sua central de criação: inteligência, voz, vídeos, sites, SaaS e aplicativos.</p>

@@ -26,7 +26,7 @@ export type SoftwareProject = {
   runInstructions: string[];
   deployInstructions: string[];
   limitations: string[];
-  generationMode: 'gemini' | 'demo-template';
+  generationMode: 'gemini' | 'demo-template' | 'local-qwen';
   status: 'generated';
   createdAt: number;
   updatedAt: number;
@@ -106,6 +106,38 @@ function normalizeGenerated(data: any): Pick<SoftwareProject, 'summary' | 'archi
     deployInstructions: asTextArray(data.deployInstructions, ['Publique os arquivos em uma hospedagem HTTPS.', 'Configure domínio, variáveis de ambiente e monitoramento antes de produção.']),
     limitations: asTextArray(data.limitations, ['Revise segurança, autenticação, persistência e testes antes de disponibilizar a usuários reais.']),
   };
+}
+
+export async function importLocalSoftwareProject(user: AuthUser, rawInput: {
+  title?: unknown; projectType?: unknown; objective?: unknown; audience?: unknown; features?: unknown; stack?: unknown; generated?: unknown;
+}): Promise<SoftwareProject> {
+  const title = cleanText(rawInput.title, 90);
+  const objective = cleanText(rawInput.objective, 5000);
+  const audience = cleanText(rawInput.audience, 600);
+  const projectType = cleanText(rawInput.projectType, 20) as SoftwareType;
+  const stack = cleanText(rawInput.stack, 100) || 'HTML, CSS e JavaScript';
+  const features = Array.isArray(rawInput.features)
+    ? rawInput.features.slice(0, 12).map((item) => cleanText(item, 140)).filter(Boolean)
+    : cleanText(rawInput.features, 1800).split(/[\\n,;]/).map((item) => item.trim()).filter(Boolean).slice(0, 12);
+
+  if (!title || !objective) throw Object.assign(new Error('Informe o nome e o objetivo do projeto.'), { status: 400, code: 'INVALID_SOFTWARE_INPUT' });
+  if (!['website', 'saas', 'app'].includes(projectType)) throw Object.assign(new Error('Escolha site, SaaS ou aplicativo.'), { status: 400, code: 'INVALID_SOFTWARE_TYPE' });
+  if (objective.length < 20) throw Object.assign(new Error('Descreva melhor o que o projeto precisa fazer (mínimo de 20 caracteres).'), { status: 400, code: 'SOFTWARE_OBJECTIVE_TOO_SHORT' });
+
+  let generated: unknown = rawInput.generated;
+  if (typeof generated === 'string') generated = parseModelJson(generated);
+  if (!generated || typeof generated !== 'object' || Array.isArray(generated)) {
+    throw Object.assign(new Error('O Qwen local não retornou um projeto estruturado válido.'), { status: 400, code: 'INVALID_LOCAL_GENERATION' });
+  }
+
+  const normalized = normalizeGenerated(generated);
+  const now = Date.now();
+  const project: SoftwareProject = {
+    projectId: randomUUID(), uid: user.uid, email: user.email, title, projectType, objective, audience, features, stack,
+    ...normalized, generationMode: 'local-qwen', status: 'generated', createdAt: now, updatedAt: now,
+  };
+  await setRecord('softwareProjects', project.projectId, project as any, false);
+  return project;
 }
 
 export async function createSoftwareProject(user: AuthUser, rawInput: {

@@ -67,7 +67,7 @@ npm run start:replit
 
 - **Deploy no Replit:** siga [`docs/REPLIT_DEPLOY.md`](docs/REPLIT_DEPLOY.md).
 - **Deploy em VPS/Docker ou Firebase Hosting:** siga [`docs/DEPLOY.md`](docs/DEPLOY.md).
-- **Provedor real de vídeo:** siga [`docs/VIDEO_PROVIDER.md`](docs/VIDEO_PROVIDER.md).
+- **Vídeo sem API:** configure Wan 2.2 + ComfyUI local conforme [`docs/LOCAL_AI_ENGINES.md`](docs/LOCAL_AI_ENGINES.md).
 - **Checklist antes de vender:** consulte [`docs/PENDENCIAS_ANTES_LANCAMENTO.md`](docs/PENDENCIAS_ANTES_LANCAMENTO.md).
 
 ## Segurança

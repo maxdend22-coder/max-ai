@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import { deleteRecord, getRecord } from '../src/store.js';
-
 // The demo identity is enabled only inside this isolated test process.
 // No production deployment receives these headers or this configuration.
 process.env.NODE_ENV = 'test';
 process.env.DEV_AUTH_ENABLED = 'true';
 
-const { default: app } = await import('../src/app.js');
+const [{ default: app }, { deleteRecord, getRecord }] = await Promise.all([
+  import('../src/app.js'),
+  import('../src/store.js'),
+]);
 
 test('local Qwen chat history requires auth, persists per-user and blocks cross-account reads', async () => {
   const uid = `local-chat-test-${Date.now()}`;

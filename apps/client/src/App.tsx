@@ -363,7 +363,7 @@ export default function App() {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            authorization: 'Bearer ${localToken}',
+            authorization: 'Bearer ' + localToken,
           },
           body: JSON.stringify({
             messages: [
@@ -831,6 +831,7 @@ export default function App() {
     setError(''); setNotice('');
     sessionStorage.removeItem('max-ai-local-token'); setLocalToken('');
     setSoftwareUseLocalQwen(false);
+    setUseLocalChat(false);
   }
   async function installApp() {
     if (installPrompt) { await installPrompt.prompt(); setInstallPrompt(null); }

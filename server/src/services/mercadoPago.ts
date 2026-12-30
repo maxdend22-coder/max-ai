@@ -220,7 +220,7 @@ export async function completeMercadoPagoOAuth(code: string, state: string): Pro
     connectedAt: now,
     updatedAt: now,
   };
-  await setRecord('integrations', 'mercadopago_connection', connection, false);
+  await setRecord('integrations', 'mercadopago_connection', connection, true);
   return { ownerUid: String(pending.ownerUid) };
 }
 

@@ -1,69 +1,25 @@
-# Motores locais de IA — MAX AI
+# Motores de IA na MAX AI
 
-## Objetivo
+## Caminho principal de geração de vídeo
 
-Adicionar, sem remover ou substituir os fluxos atuais, um modo de IA executado no computador do cliente. O aplicativo web/PWA continua sendo a interface; um aplicativo complementar local ("MAX AI Local") administra os motores e expõe uma ponte autenticada apenas em loopback.
+O Estúdio de Vídeos da MAX AI abre o gerador web **IMA Video** em uma nova aba. O usuário prepara o prompt na MAX AI, escolhe conscientemente copiá-lo e só então o cola no serviço externo. A MAX AI não envia prompts, imagens ou vídeos automaticamente para a IMA.
 
-Nenhuma chave de API é necessária para os modelos locais. O cliente fornece o hardware e o espaço em disco. Não prometer uso ilimitado em qualquer computador: desempenho, tamanho dos modelos, memória e tempo de geração dependem do equipamento.
+A página oficial da IMA anuncia seu gerador IMA Video como gratuito, sem cota diária e sem exigir conta, dispositivo ou rede específica. A mesma página avisa que trabalhos podem aguardar em fila em períodos de alta demanda. Essas são declarações do fornecedor, não uma garantia da MAX AI; disponibilidade, regras, qualidade e limites podem mudar ou variar por região.
 
-## Motores selecionados para o primeiro ciclo
+- Gerador: https://www.imastudio.com/ai-video-generator
+- Política de privacidade: https://www.imastudio.com/pt/protocol/privacy
+- Termos: https://imastudio.com/terms-and-conditions
 
-### 1. Inteligência geral e programação: Ollama + Qwen
+**Privacidade:** quando o cliente cola o prompt ou carrega arquivos na IMA, esses dados são processados fora da MAX AI. A política da IMA descreve o uso de fornecedores terceiros de infraestrutura e modelos de IA. A MAX AI não controla nem audita esses fornecedores e não promete segurança absoluta. A interface deve avisar o cliente antes de sair do produto e orientar a não enviar segredos, documentos ou dados pessoais/confidenciais de terceiros sem autorização e base legal.
 
-- Runtime: Ollama, API local em `127.0.0.1:11434`.
-- Modelo preferencial para programação: `qwen3-coder:30b`, somente em máquinas que passem na verificação de RAM/VRAM.
-- Perfil de compatibilidade: oferecer um modelo menor da família Qwen Coder (por exemplo, `qwen2.5-coder:7b`) em máquinas modestas; não tentar baixar o modelo grande automaticamente.
-- Responsabilidades: chat, planejamento, código, revisão e geração local de projetos de sites, SaaS e PWAs. Quando o cliente pareia o computador e instala o Qwen, a Fábrica de Projetos pode pedir o JSON estruturado ao modelo local, validar os arquivos no backend e salvá-los na conta para edição, prévia e exportação ZIP.
-- Referência: https://ollama.com/library/qwen3-coder
+**Limitação da integração:** a modalidade gratuita IMA Video é acessada diretamente no site. Não foi identificada uma API pública documentada que ofereça essa modalidade gratuita e ilimitada. O MCP oficial da IMA usa login OAuth e consome os créditos da conta IMA; não deve ser anunciado como geração gratuita sem limite ou como serviço incluído automaticamente no plano MAX AI.
 
-### 2. Geração de vídeo: ComfyUI + Wan 2.2 TI2V-5B
+## IA local opcional para chat e programação
 
-- Runtime/workflow: ComfyUI, com workflow oficial Wan 2.2 TI2V-5B.
-- Modelo: `Wan2.2-TI2V-5B`, híbrido texto-para-vídeo e imagem-para-vídeo, com suporte documentado a 720p/24fps.
-- O workflow ComfyUI usa offloading nativo e a documentação informa que a versão 5B pode caber em GPU de 8 GB de VRAM; isso não garante velocidade nem sucesso em todas as placas. O repositório de inferência upstream recomenda pelo menos 24 GB de VRAM para seu comando single-GPU de referência. Validar o workflow e o hardware real antes de anunciar compatibilidade.
-- A licença indicada pela documentação oficial do ComfyUI para a série Wan 2.2 é Apache 2.0, inclusive uso comercial, preservando avisos e texto da licença. Auditar separadamente cada checkpoint, VAE, encoder, LoRA e dependência redistribuída.
-- Referências:
-  - https://docs.comfy.org/tutorials/video/wan/wan2_2
-  - https://github.com/Wan-Video/Wan2.2
-  - https://huggingface.co/Comfy-Org/Wan_2.2
+O aplicativo complementar MAX AI Local pode executar Qwen via Ollama no computador do usuário. É um recurso opcional e separado do Estúdio de Vídeos. Ele pode exigir instalação, espaço em disco e memória; o desempenho depende do dispositivo. O cliente pode ignorar a IA local e ainda abrir o gerador web de vídeo.
 
-## Arquitetura aditiva
+## Legado Wan 2.2 / ComfyUI
 
-1. Criar `apps/local-agent` como aplicativo complementar para Windows primeiro (depois macOS/Linux).
-2. O agente local detecta CPU, RAM, GPU, VRAM, espaço livre e versões instaladas; apresenta um relatório de compatibilidade antes de baixar modelos.
-3. Instalar/gerenciar Ollama e ComfyUI de forma isolada, com versões fixadas, logs, atualização e botão de remoção.
-4. Downloads de modelos são explícitos, mostram tamanho, origem, licença e espaço necessário; não baixar vários GB sem consentimento do cliente.
-5. O agente local oferece uma API HTTP somente em `127.0.0.1`, nunca em `0.0.0.0`. Exigir pareamento explícito com a origem oficial da MAX AI, token aleatório local, validação de Origin/Host, proteção contra CSRF/DNS rebinding e limite de tamanho/tempo das requisições.
-6. A PWA detecta o agente local e oferece "Usar IA deste computador". Se não estiver instalado ou não for compatível, mantém os caminhos atuais da nuvem sem falhar.
-7. O roteador encaminha chat/código para Ollama e geração de vídeo para ComfyUI. O Qwen local pode preparar prompts/roteiros e enviar tarefas para a fábrica de vídeo; não expor shell ou execução arbitrária de comandos ao modelo.
-8. Vídeos e artefatos locais permanecem no computador do cliente por padrão. Upload para a nuvem somente após ação explícita do cliente.
-9. Não manter fallback para provedores de IA em nuvem. Os modelos locais não criam cobrança por chamada; o acesso comercial às ferramentas da MAX AI continua sujeito ao plano único Completo de R$ 180 por 30 dias. Não ativar provedores pagos adicionais sem aprovação do proprietário.
+O workflow Wan 2.2 + ComfyUI permanece apenas como código legado/experimental no agente local. **Não é requisito para o Estúdio de Vídeos da MAX AI**, não deve ser apresentado como caminho padrão e não deve bloquear o acesso ao gerador web.
 
-## Regras de compatibilidade e segurança
-
-- Windows x64 é o primeiro alvo; não fingir que o PWA sozinho consegue instalar drivers, serviços ou modelos.
-- Não exigir GPU para chat: oferecer modelo pequeno/CPU quando razoável, com aviso de desempenho.
-- Vídeo local só aparece como disponível quando GPU, VRAM, RAM e disco passarem no teste do perfil Wan selecionado.
-- Não executar atualizações de drivers nem alterar configurações do sistema automaticamente.
-- O serviço local deve ter botão de parar, desinstalar e limpar modelos; preservar projetos do cliente, salvo confirmação específica para apagar.
-- Não expor endpoints do Ollama/ComfyUI diretamente à internet.
-- Não incluir pesos de modelos no repositório nem no instalador; baixar de fontes oficiais durante a configuração.
-- Exibir atribuições/licenças e manter manifestos com versões, hashes e origens dos componentes.
-
-## Estado de implementação e validação
-
-- [x] Agente local Windows x64, endpoint em loopback, pareamento por código temporário e token aleatório.
-- [x] Tela PWA para detectar o agente, parear o computador, testar Qwen e iniciar downloads explicitamente.
-- [x] Workflow texto-para-vídeo Wan 2.2 TI2V-5B e instalação dos modelos com confirmação e verificação de espaço.
-- [x] Fábrica de Projetos: opção para gerar site, SaaS ou PWA diretamente com Qwen local; importação autenticada, validação de arquivos, persistência na conta, editor, prévia e exportação ZIP.
-- [x] CI de sintaxe/testes do agente local, testes do backend e build dos PWAs aprovados no commit validado.
-- [x] Instalador Windows NSIS x64 compilado pelo GitHub Actions e guardado como artefato de CI.
-- [ ] Instalar e executar o instalador em uma máquina Windows limpa.
-- [ ] Testar download e inferência real do Qwen em máquina do cliente.
-- [ ] Testar geração real de vídeo Wan em GPU compatível, incluindo VRAM, tempo, cancelamento e recuperação.
-- [ ] Testar permissão de rede local (Private Network Access/CORS) em navegadores reais.
-- [ ] Executar fluxo ponta a ponta no Preview e revisão final de segurança antes de qualquer lançamento.
-
-## Critério de conclusão
-
-Só considerar a integração pronta quando o instalador funcionar numa máquina limpa, detectar hardware corretamente, instalar os runtimes/modelos mediante consentimento, gerar uma resposta Qwen e um vídeo Wan real, retornar os resultados à interface MAX AI, sobreviver a reinício/cancelamento e não quebrar os caminhos existentes. Até lá, o recurso deve aparecer como experimental/não disponível, nunca simular uma geração concluída.
+Esse caminho legado não é universal: depende de instalação local, modelos grandes e GPU/VRAM compatíveis. Não anunciar compatibilidade com todos os computadores ou celulares, nem prometer geração local ilimitada em qualquer dispositivo.

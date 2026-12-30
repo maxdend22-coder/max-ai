@@ -27,10 +27,10 @@ Projeto preservado e evoluído a partir do material original em `docs/original/`
 | Regra | Padrão |
 |---|---:|
 | Teste grátis inicial | 5 horas a partir do primeiro login |
-| Vídeo máximo durante o teste | 1 hora por projeto |
-| Plano único MAX AI Completo (programação + geração/edição de vídeo) | R$ 180 / 30 dias |
+| Vídeo no teste grátis | Atalho para gerador externo IMA Video; regras próprias do fornecedor |
+| Plano único MAX AI Completo (programação + acesso ao gerador externo de vídeo) | R$ 180 / 30 dias |
 | Duração da assinatura paga | 720 horas (30 dias exatos) |
-| Vídeo máximo no plano pago | 24 horas por projeto |
+| Limites de vídeo | Definidos pela IMA; a MAX AI não consegue aplicar ou garantir cotas do serviço externo |
 | Tokens | Sem contador artificial próprio; sujeito às cotas e limites do provedor |
 | Após expirar plano pago | Volta a um novo período de teste de 5 horas |
 

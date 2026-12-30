@@ -35,8 +35,8 @@ Os três endereços apontam para a branch de Preview. Cliente e Proprietário s�
 - GitHub Actions principal: sucesso. **37 testes passaram, zero falharam**; build Cliente/Proprietário e empacotamento PWA concluídos.
 - Auditoria de dependências: `npm audit` encontrou **0 vulnerabilidades**; relatório JSON sem findings.
 - GitHub Actions IA local: sucesso. Verificação de sintaxe e testes do agente aprovados; instalador Windows NSIS x64 compilado e enviado como artefato.
-- Testes adicionais Mercado Pago: Preview usa sandbox por padrão; Produção recusa sandbox; URL OAuth inclui `offline_access` e PKCE S256.
-- Smoke de Preview: sucesso. Validou API, Auth Supabase, leitura real no PostgreSQL, CORS dos dois PWAs, configuração de preço/limites, rota autenticada de histórico, callback OAuth do Proprietário e rejeição de webhook Mercado Pago sem assinatura.
+- A auditoria anterior também cobriu o fluxo legado Mercado Pago, agora aposentado por decisão do proprietário; esses testes não contam como homologação Sicoob.
+- Smoke de Preview: sucesso. Validou API, Auth Supabase, leitura real no PostgreSQL, CORS dos dois PWAs, configuração de preço/limites, rota autenticada de histórico, callback OAuth do Proprietário e rejeição do webhook legado Mercado Pago sem assinatura (não representa teste da integração Sicoob).
 - Health da API confirmou `authProvider=supabase`, `authConfigured=true`, `persistentStorageConfigured=true`, `persistentStorageReachable=true` e `Supabase PostgreSQL (Brasil)`.
 - Configuração pública validada: R$ 180, 720 horas por ciclo e 5 horas de teste.
 - Cloudflare Pages Cliente e Proprietário publicaram o código da branch de Preview.
@@ -59,20 +59,15 @@ A compilação do instalador foi aprovada; ainda falta instalá-lo e executá-lo
 - OAuth agora solicita `offline_access`, necessário para manter a renovação automática do token. O Preview envia `test_token=true`; em Produção o padrão é live e `MERCADOPAGO_TEST_MODE=true` é bloqueado.
 - O código de conexão continua usando OAuth com PKCE e tokens criptografados em AES-256-GCM; não há credenciais do provedor no frontend.
 
-## Recebimentos e Mercado Pago
+## Recebimentos Pix via Sicoob
 
-A interface de Integrações no Painel do Proprietário já tem a área **Recebimentos da sua agência**, com conexão/troca da conta Mercado Pago. O backend contém:
+A decisão do proprietário é usar a própria conta Sicoob como recebedora. O cliente poderá pagar por qualquer banco participante do Pix. O provedor Mercado Pago não será utilizado.
 
-- OAuth Authorization Code com PKCE para o proprietário autorizar a conta que recebe os valores.
-- Tokens de acesso/renovação criptografados em repouso; chave AES-256 própria do Preview no cofre Vercel.
-- Pix dinâmico, QR Code, Pix Copia e Cola, validade e chave de idempotência.
-- Webhook HMAC; a API consulta a transação ao provedor e confere referência, conta recebedora, valor, moeda BRL e meio Pix antes de ativar o plano.
-- Proteção contra webhook repetido/atrasado para evitar ciclos duplicados.
-- O status de pagamento é consultável pelo cliente; o navegador não concede assinatura por conta própria.
+O painel do proprietário está sendo ajustado para mostrar o Sicoob como destino escolhido, sem botão para conectar Mercado Pago. **A emissão de cobranças Sicoob, autenticação com certificado/mTLS, webhook seguro, consulta/conciliação e teste E2E ainda não foram implementados nem homologados.** A cobrança permanece bloqueada até essa etapa estar concluída.
 
-As URLs de callback e webhook, a origem do Owner e `MERCADOPAGO_TEST_MODE=true` estão configuradas apenas no Preview. O código pede `offline_access` para renovar os tokens e seleciona tokens sandbox no Preview; `NODE_ENV=production` não aceita modo de teste. **Ainda faltam as três credenciais criadas pelo proprietário no Mercado Pago Developers:** `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET` e `MERCADOPAGO_WEBHOOK_SECRET`. Elas não são inventadas nem armazenadas no repositório; devem ser coladas diretamente como Secrets no ambiente Preview do backend Vercel. O guia com as URLs exatas e a sequência de conexão está em `docs/PAGAMENTOS_MERCADO_PAGO.md`.
+Requisitos pendentes: autorização de aplicativo com Pix Recebimentos no Portal Developers Sicoob, credenciais oficiais, certificado e chave privada compatíveis com mTLS, chave Pix recebedora, URLs/escopos oficiais e configuração do webhook conforme as exigências do banco. Os segredos devem ser inseridos diretamente no cofre do backend e nunca enviados no chat ou colocados no frontend/GitHub.
 
-Após inserir essas três credenciais, o proprietário autoriza a própria conta pelo Owner Preview. Só então o status pode ficar “Pronto para receber”. O teste E2E de Pix ainda precisa ser executado no sandbox do Mercado Pago com uma conta autorizada; o smoke atual valida segurança do callback/webhook inválido, não uma transação real.
+O guia atualizado está em `docs/PAGAMENTOS_SICOOB.md`. O documento Mercado Pago foi aposentado.
 
 ## Pendências antes da liberação comercial
 
@@ -84,7 +79,7 @@ Após inserir essas três credenciais, o proprietário autoriza a própria conta
 4. Executar inferência Qwen real e gerar um site pela Fábrica/Chat num computador com Ollama e modelo instalado.
 5. Testar geração Wan 2.2 em GPU compatível, incluindo VRAM, duração, cancelamento e recuperação de falhas.
 6. Testar Private Network Access/CORS em navegadores reais com o agente local.
-7. Criar o app Mercado Pago, cadastrar OAuth/PKCE e webhook, conectar a conta recebedora pelo Owner Preview e executar Pix completo em ambiente de testes.
+7. Obter a autorização da API Pix Recebimentos no Sicoob, implementar mTLS e webhook seguro, configurar os Secrets do Preview e executar Pix completo em ambiente de homologação.
 8. Antes de live: cadastrar URLs de produção, credenciais live, efetuar teste real controlado e revisar obrigações comerciais/legais.
 
 ## Segurança e Produção

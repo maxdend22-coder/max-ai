@@ -23,7 +23,7 @@ O navegador, o comprovante enviado pelo cliente e a simples exibição do QR Cod
 
 Portal oficial: https://developers.sicoob.com.br/portal/
 
-Antes da implementação e homologação, o proprietário precisa confirmar com sua cooperativa/gerente e no Portal Developers:
+Antes da implementação e homologação, o proprietário precisa confirmar com sua cooperativa/gerente e no Portal Developers. O painel Owner oferece um atalho para o portal e um texto pronto de solicitação, mas não solicita nem recebe credenciais em nome do proprietário:
 
 - Que a conta Sicoob do recebedor está habilitada para integração pela API Pix.
 - Cadastro de um aplicativo com a API/escopo **Pix Recebimentos** e aprovação/autorização do aplicativo no canal bancário do Sicoob.
@@ -60,7 +60,7 @@ Pix Automático é um produto de adesão e deve ser habilitado pelo Sicoob para 
 O Sicoob documenta um caminho oficial para começar a receber Pix Automático sem integrar uma API: o proprietário cria e administra os contratos diretamente pelo Internet Banking Empresarial. O guia oficial indica o menu **Pix → Pix Automático**, onde o recebedor contrata a modalidade, cria um contrato, gera QR Code/Pix Copia e Cola e acompanha autorizações e cobranças. O cliente autoriza a recorrência no aplicativo do próprio banco. Consulte o [guia oficial do Pix Automático no Internet Banking (PDF)](https://www.sicoob.com.br/documents/20128/263767294/Guia%2Bdo%2BPix%2BAutom%C3%A1tico.pdf/a3495011-e838-8d29-9503-34ca58384c47?download=true&t=1756901551161&version=1.0).
 
 Fluxo operacional inicial:
-1. O proprietário preenche agência, conta e chave Pix no painel Owner para registrar a conta recebedora.
+1. O proprietário preenche razão social, CNPJ, cooperativa/agência, conta e chave Pix no painel Owner para registrar a conta recebedora.
 2. O proprietário contrata Pix Automático no Internet Banking PJ do Sicoob.
 3. No Internet Banking, cria um contrato de cobrança para o cliente, com o valor e a periodicidade acordados.
 4. Envia ao cliente o QR Code ou código Copia e Cola criado pelo próprio Sicoob.
@@ -71,7 +71,7 @@ Fluxo operacional inicial:
 
 ## Estado atual do projeto
 
-O painel Owner já tem campos protegidos para **agência/cooperativa, número da conta, confirmação de conta corrente PJ, chave Pix e tipo da chave**, além de uma marcação informativa de contratação do Pix Automático. Esses dados não são exibidos no app Cliente. Salvar o formulário **não conecta a API, não cria contrato e não confirma pagamento**.
+O painel Owner agora concentra o onboarding do Sicoob em uma única tela: **razão social, CNPJ, cooperativa/agência, conta corrente PJ, chave Pix, confirmação de conta empresarial, registro de solicitação à cooperativa e contratação do Pix Automático**. A tela separa três etapas: (1) cadastrar e identificar a conta; (2) solicitar ao Sicoob a habilitação da API Pix Recebimentos; (3) instalar a configuração técnica autorizada nos Secrets do backend e validar a conexão. Os dados não são exibidos no app Cliente. Salvar ou marcar que a solicitação foi enviada **não conecta a API, não cria contrato e não confirma pagamento**. A UI só poderá exibir conexão validada depois de existir uma implementação real de autenticação/teste e conciliação no backend.
 
 O app Cliente permanece sem emissão de cobrança integrada até existir um fluxo seguro que vincule cada contrato à conta do cliente e permita conciliação. Portanto, ainda não se deve anunciar o checkout automático dentro da MAX AI como ativo.
 

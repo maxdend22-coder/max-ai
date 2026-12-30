@@ -944,7 +944,7 @@ export default function App() {
 
   const subscription = billing?.subscription;
   const trialRemaining = useMemo(
-    () => (subscription?.planId === 'TRIAL' ? Math.max(0, Math.ceil((subscription.trialEndsAt - nowTick) / 60000)) : 0),
+    () => (subscription?.planId === 'TRIAL' && Number(subscription.trialEndsAt) > 0 ? Math.max(0, Math.ceil((subscription.trialEndsAt - nowTick) / 60000)) : 0),
     [subscription, nowTick],
   );
   const filteredChatSessions = useMemo(() => {
@@ -1107,7 +1107,9 @@ export default function App() {
                 <Clock3 size={17} />
                 <span>
                   {subscription.planId === 'TRIAL'
-                    ? `Teste grátis: aproximadamente ${trialRemaining} min restantes`
+                    ? subscription.status === 'not_started'
+                      ? t('Seu teste de 5 horas começa na primeira pergunta ou tarefa.')
+                      : `Teste grátis: aproximadamente ${trialRemaining} min restantes`
                     : subscription.planId === 'VIDEO_PRO'
                       ? `Assinatura ativa até ${new Date(subscription.expiresAt).toLocaleString(locale)}`
                       : 'Período de acesso encerrado'}
@@ -1551,7 +1553,7 @@ export default function App() {
               <div className="panel plan-info">
                 <div className="icon-tile"><CreditCard size={20} /></div>
                 <h3>{t('Como funciona')}</h3>
-                <p>{t('O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.')}</p>
+                <p>{t('O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.')}</p>
                 <p>{t('Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.')}</p>
                 <p>{t('A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.')}</p>
               </div>

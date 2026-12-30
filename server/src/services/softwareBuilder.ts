@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { env } from '../config/env.js';
-import { generateText } from '../providers/gemini.js';
 import { setRecord } from '../store.js';
 import type { AuthUser } from '../types.js';
 import { createZip } from './zip.js';
@@ -26,7 +24,7 @@ export type SoftwareProject = {
   runInstructions: string[];
   deployInstructions: string[];
   limitations: string[];
-  generationMode: 'gemini' | 'demo-template' | 'local-qwen';
+  generationMode: 'demo-template' | 'local-qwen';
   status: 'generated';
   createdAt: number;
   updatedAt: number;
@@ -169,67 +167,13 @@ export async function importLocalSoftwareProject(user: AuthUser, rawInput: {
   return project;
 }
 
-export async function createSoftwareProject(user: AuthUser, rawInput: {
+export async function createSoftwareProject(_user: AuthUser, _rawInput: {
   title?: unknown; projectType?: unknown; objective?: unknown; audience?: unknown; features?: unknown; stack?: unknown;
 }): Promise<SoftwareProject> {
-  const title = cleanText(rawInput.title, 90);
-  const objective = cleanText(rawInput.objective, 5000);
-  const audience = cleanText(rawInput.audience, 600);
-  const projectType = cleanText(rawInput.projectType, 20) as SoftwareType;
-  const stack = cleanText(rawInput.stack, 100) || 'HTML, CSS e JavaScript';
-  const features = Array.isArray(rawInput.features) ? rawInput.features.slice(0, 12).map((item) => cleanText(item, 140)).filter(Boolean) : cleanText(rawInput.features, 1800).split(/[\n,;]/).map((item) => item.trim()).filter(Boolean).slice(0, 12);
-
-  if (!title || !objective) throw Object.assign(new Error('Informe o nome e o objetivo do projeto.'), { status: 400, code: 'INVALID_SOFTWARE_INPUT' });
-  if (!['website', 'saas', 'app'].includes(projectType)) throw Object.assign(new Error('Escolha site, SaaS ou aplicativo.'), { status: 400, code: 'INVALID_SOFTWARE_TYPE' });
-  if (objective.length < 20) throw Object.assign(new Error('Descreva melhor o que o projeto precisa fazer (mínimo de 20 caracteres).'), { status: 400, code: 'SOFTWARE_OBJECTIVE_TOO_SHORT' });
-
-  const input = { title, projectType, objective, audience, features, stack };
-  const demoFiles = createDemoFiles(input);
-  let normalized: ReturnType<typeof normalizeGenerated>;
-  let generationMode: SoftwareProject['generationMode'] = 'gemini';
-
-  const requestPrompt = `Você é arquiteto e desenvolvedor full-stack da max IA. Crie um projeto inicial de software útil e coerente. NÃO crie uma inteligência artificial, modelo de IA, chatbot ou treinamento de modelos. O tipo é: ${projectType}. Nome: ${title}. Objetivo: ${objective}. Público: ${audience || 'não informado'}. Funcionalidades: ${features.join('; ') || 'proponha o conjunto mínimo adequado'}. Stack preferida: ${stack}.\n\nRetorne SOMENTE JSON válido, sem markdown, neste formato: {"summary":"...","architecture":["..."],"steps":[{"title":"...","description":"..."}],"files":[{"path":"index.html","content":"..."}],"runInstructions":["..."],"deployInstructions":["..."],"limitations":["..."]}. Inclua de 4 a 10 arquivos coerentes, completos e executáveis para um starter. Gere código real, não apenas pseudocódigo. Para site/SaaS use frontend web; para aplicativo priorize PWA instalável via HTTPS, explicando que não é APK nativo. Para SaaS, indique claramente os pontos que precisam de backend, autenticação, banco e pagamentos, e não invente credenciais nem implemente cobrança falsa. Inclua README.md e arquivos de configuração adequados à stack. Mantenha os arquivos juntos e não use caminhos absolutos ou '..'. Não diga que testes foram executados se não foram.`;
-
-  try {
-    const generated = await generateText(requestPrompt, [], '', env.geminiSoftwareModel, true);
-    if (generated.demo) {
-      generationMode = 'demo-template';
-      normalized = {
-        summary: `Starter demonstrativo criado para ${title}. O modo demo não chamou um modelo externo; use GEMINI_API_KEY para geração assistida por IA.`,
-        architecture: [projectType === 'saas' ? 'Frontend web de SaaS; backend, autenticação, banco de dados e pagamentos devem ser conectados' : projectType === 'app' ? 'Aplicativo web responsivo com estrutura PWA' : 'Site responsivo estático', `Stack inicial: ${stack}`, 'Código editável entregue em arquivos exportáveis'],
-        steps: [
-          { title: 'Escolher o escopo final', description: 'Revise o objetivo e confirme as funcionalidades prioritárias antes de adicionar integrações.' },
-          { title: 'Personalizar o visual', description: 'Ajuste textos, cores, imagens, navegação e componentes para a identidade do produto.' },
-          { title: 'Conectar os serviços', description: projectType === 'saas' ? 'Implemente backend, banco de dados, autenticação, permissões, pagamentos e logs. Não use dados fictícios em produção.' : 'Conecte formulários, APIs ou serviços que o projeto realmente precise.' },
-          { title: 'Testar e revisar segurança', description: 'Teste dispositivos, navegadores, acessibilidade, validação de dados e falhas de rede.' },
-          { title: 'Publicar', description: 'Hospede em HTTPS, configure domínio e monitore erros após a publicação.' },
-        ],
-        files: demoFiles,
-        runInstructions: ['Abra index.html no navegador para visualizar o starter.', 'Para testar PWA/service worker, use um servidor local; service workers exigem localhost ou HTTPS.'],
-        deployInstructions: ['Publique os arquivos em uma hospedagem web estática com HTTPS.', 'Configure domínio, analytics e formulários reais conforme a necessidade.'],
-        limitations: ['Esta versão demo entrega um starter funcional de interface, não um produto SaaS pronto para produção.', 'Autenticação, banco de dados, painel multiusuário e pagamento precisam ser implementados e testados quando aplicáveis.', 'O aplicativo gerado é PWA web; publicação em lojas Android/iOS requer empacotamento e revisão próprios.'],
-      };
-    } else {
-      normalized = normalizeGenerated(parseModelJson(generated.text));
-    }
-  } catch (error: any) {
-    if (error.status === 503 && env.nodeEnv !== 'production' && env.devMockAi) {
-      generationMode = 'demo-template';
-      normalized = {
-        summary: `Starter demonstrativo criado para ${title}.`, architecture: ['Frontend web responsivo', `Stack inicial: ${stack}`],
-        steps: [{ title: 'Revisar e personalizar', description: 'Adapte o código à identidade e aos requisitos do seu produto.' }, { title: 'Testar', description: 'Teste localmente em diferentes telas.' }, { title: 'Publicar', description: 'Publique em HTTPS e configure os serviços necessários.' }],
-        files: demoFiles, runInstructions: ['Abra index.html no navegador.'], deployInstructions: ['Publique em uma hospedagem HTTPS.'], limitations: ['Starter demonstrativo; revise e complete as integrações antes de produção.'],
-      };
-    } else throw error;
-  }
-
-  const now = Date.now();
-  const project: SoftwareProject = {
-    projectId: randomUUID(), uid: user.uid, email: user.email, title, projectType, objective, audience, features, stack,
-    ...normalized, generationMode, status: 'generated', createdAt: now, updatedAt: now,
-  };
-  await setRecord('softwareProjects', project.projectId, project as any, false);
-  return project;
+  throw Object.assign(
+    new Error('A geração em nuvem foi removida. Conecte o MAX AI Local e use Qwen (Ollama) para criar projetos sem chave de API.'),
+    { status: 410, code: 'LOCAL_AI_REQUIRED' },
+  );
 }
 
 export function exportSoftwareProject(project: SoftwareProject): Buffer {

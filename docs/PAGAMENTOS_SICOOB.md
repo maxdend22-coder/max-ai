@@ -2,7 +2,7 @@
 
 ## Decisão de arquitetura
 
-A MAX AI usará **a conta Sicoob do proprietário como conta recebedora** por meio da API Pix do próprio Sicoob. O Mercado Pago não será utilizado.
+A MAX AI usará **a conta Sicoob do proprietário como conta recebedora** por meio da integração autorizada do próprio Sicoob, sem intermediador de pagamentos de terceiros.
 
 O cliente poderá autorizar e pagar pelo aplicativo do banco ou instituição participante do Pix que utiliza. O banco do pagador não precisa ser Sicoob. O valor liquidado é destinado à conta recebedora Sicoob cadastrada para a MAX AI.
 
@@ -59,4 +59,4 @@ Pix Automático é um produto de adesão e deve ser habilitado pelo Sicoob para 
 
 O painel de proprietário permite registrar a agência, conta e chave Pix de recebimento. **Salvar esses dados não conecta a API do banco. A habilitação do Pix Automático, as credenciais, certificado, notificações e homologação ainda são etapas obrigatórias antes de cobrar clientes.** Até isso estar pronto, a criação de cobranças permanece bloqueada; nenhum pagamento deve ser aprovado manualmente como substituto de uma confirmação bancária.
 
-O código legado Mercado Pago não deve ser reativado nem receber credenciais. O próximo passo técnico é implementar o cliente Sicoob após obter o contrato de API/credenciais/certificado oficiais da conta do proprietário.
+A integração Sicoob só pode avançar depois da adesão bancária e da liberação do contrato, credenciais e certificado oficiais da conta do proprietário.

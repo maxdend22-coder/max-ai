@@ -9,6 +9,7 @@ import { env } from './config/env.js';
 import { apiRouter } from './routes/index.js';
 import { checkFfmpegAvailable } from './services/subscription.js';
 import { storeMode } from './store.js';
+import { firebaseAdminReady } from './config/firebaseAdmin.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -42,6 +43,11 @@ app.get('/health', (_req, res) => {
     service: 'max-ia-api',
     version: '1.1.0',
     storage: storeMode(),
+    persistentStorageConfigured: !storeMode().startsWith('arquivo local'),
+    authProvider: env.authProvider,
+    authConfigured: env.authProvider === 'supabase'
+      ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
+      : firebaseAdminReady,
     videoProviderMode: env.videoProviderMode,
     aiConfigured: Boolean(env.geminiApiKey),
     ffmpegAvailable: checkFfmpegAvailable(),

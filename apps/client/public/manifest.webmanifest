@@ -1,8 +1,8 @@
 {
   "id": "/cliente/",
-  "name": "MAX AI — Aplicativo do Cliente",
+  "name": "MAX AI — Inteligência Artificial",
   "short_name": "MAX AI",
-  "description": "Seu espaço de criação: vídeos, sites, SaaS e aplicativos.",
+  "description": "Plataforma web MAX AI: assistente, conversas e ferramentas de criação de projetos.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#030c1c",

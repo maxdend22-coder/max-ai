@@ -7,7 +7,6 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { env } from './config/env.js';
 import { apiRouter } from './routes/index.js';
-import { checkFfmpegAvailable } from './services/subscription.js';
 import { storeMode, getRecord } from './store.js';
 import { firebaseAdminReady } from './config/firebaseAdmin.js';
 
@@ -60,9 +59,9 @@ app.get('/health', async (_req, res) => {
     authConfigured: env.authProvider === 'supabase'
       ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
       : firebaseAdminReady,
-    videoMode: 'wan22-local',
+    videoMode: 'wan21-webgpu-local',
+    videoExecution: 'browser-local-webgpu',
     aiMode: 'local-only',
-    ffmpegAvailable: checkFfmpegAvailable(),
     time: new Date().toISOString(),
   });
 });

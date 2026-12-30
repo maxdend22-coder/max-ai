@@ -574,6 +574,28 @@ export default function App() {
     finally { setLocalBusy(false); }
   }
 
+
+  async function refineLocalVideoPrompt() {
+    if (!localToken || !localVideoPrompt.trim()) return;
+    setLocalBusy(true); setLocalError('');
+    try {
+      const response = await fetch('http://127.0.0.1:4317/v1/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
+        body: JSON.stringify({ messages: [
+          { role: 'system', content: 'Você é diretor de fotografia e especialista em prompts para Wan 2.2 TI2V-5B. Transforme a ideia do usuário em um prompt visual detalhado, com sujeito, cenário, ação, movimento de câmera, iluminação e continuidade temporal. Retorne somente o prompt final em português, sem comentários ou markdown.' },
+          { role: 'user', content: localVideoPrompt.trim() }
+        ] })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) disconnectLocalAgent();
+      if (!response.ok) throw new Error(data.message || data.error || 'Qwen não conseguiu refinar o roteiro.');
+      setLocalVideoPrompt(data.text || localVideoPrompt);
+      setNotice('Qwen refinou o roteiro para o Wan 2.2.');
+    } catch (e: any) { setLocalError(e.message); }
+    finally { setLocalBusy(false); }
+  }
+
   async function createLocalVideo(e: FormEvent) {
     e.preventDefault();
     if (!localToken || !localVideoPrompt.trim()) return;
@@ -1074,6 +1096,7 @@ export default function App() {
                   <form className="memory-form" onSubmit={createLocalVideo}>
                     <h3>Gerar vídeo com Wan 2.2</h3>
                     <textarea rows={3} value={localVideoPrompt} onChange={(e) => setLocalVideoPrompt(e.target.value)} placeholder="Descreva a cena que deseja gerar..." />
+                    <button type="button" className="secondary" disabled={localBusy || !localVideoPrompt.trim()} onClick={refineLocalVideoPrompt}>Refinar roteiro com Qwen</button>
                     <p className="tiny muted">Perfil inicial: 832×480, 49 quadros, 24 fps. A geração pode demorar bastante e usa os recursos deste computador.</p>
                     <button className="primary" disabled={localBusy || !localVideoPrompt.trim() || !localStatus?.videoReady}>Gerar vídeo localmente</button>
                     {localVideoJob?.state && <p className="muted">Estado da geração: {localVideoJob.state}</p>}

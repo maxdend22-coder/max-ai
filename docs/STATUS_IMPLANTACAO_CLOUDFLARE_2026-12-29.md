@@ -43,3 +43,13 @@ O próximo commit nesta branch deve iniciar a compilação automática do Pages.
 - O Vercel Preview recebe `PAID_PLAN_PRICE_BRL=180` e `CORS_ORIGINS` com origens exatas de Preview; as variáveis Production não foram modificadas.
 - O frontend Preview ainda precisa de teste real no navegador com login e criação de projeto. O backend ainda precisa de `FIREBASE_PROJECT_ID` para autenticação real e a chave Gemini/provedor cloud de vídeo continuam ausentes/desativados.
 - O Preview não é uma liberação comercial. A branch continua Draft e a produção continua na branch `cloudflare-deploy`.
+
+## Painel do proprietário — Preview isolado
+
+- Projeto Pages: `max-ai-owner`.
+- Build command: `npm ci && npm run build --workspace @max-ia/owner`.
+- Saída: `apps/owner/dist`.
+- API do Preview: Vercel `feature/local-ai-engines`.
+- A criação do projeto confirmou `production_deployments_enabled=false`; esta integração não publica o painel na branch de produção.
+- O primeiro deployment de Preview será acionado por commit na branch `feature/local-ai-engines`.
+- A autenticação administrativa real ainda requer preencher `FIREBASE_PROJECT_ID` e as variáveis/credenciais Firebase no backend Preview e as variáveis públicas Firebase no build do painel. Demo login não deve ser habilitado em produção.

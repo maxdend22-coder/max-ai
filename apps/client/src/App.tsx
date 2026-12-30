@@ -1481,7 +1481,7 @@ export default function App() {
                       <Wallet size={16} /> {paymentBusy ? 'Preparando pagamento...' : `Solicitar plano completo — R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}`}
                     </button>
                     {paymentMethod?.available === false && (
-                      <p className="warning">A conta de recebimento ainda não está pronta. O proprietário precisa concluir a conexão de pagamentos.</p>
+                      <p className="warning">{t('Pagamentos Pix temporariamente indisponíveis')}</p>
                     )}
                   </>
                 )}
@@ -1505,7 +1505,7 @@ export default function App() {
                         <button type="button" className="secondary" onClick={copyPixCode}>Copiar código Pix</button>
                         {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir detalhes da cobrança</a>}
                         <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação do Pix</button>
-                        {charge.expiresAt && <small>Válido até {new Date(charge.expiresAt).toLocaleString('pt-BR')}</small>}
+                        {charge.expiresAt && <small>Válido até {new Date(charge.expiresAt).toLocaleString(locale)}</small>}
                       </div>
                     )}
                     {charge.provider !== 'sicoob' && (
@@ -1516,10 +1516,10 @@ export default function App() {
               </div>
               <div className="panel plan-info">
                 <div className="icon-tile"><CreditCard size={20} /></div>
-                <h3>Como funciona</h3>
-                <p>O teste começa no primeiro acesso e dura cinco horas. Após o teste, a conta precisa de uma assinatura ativa para criar novos conteúdos.</p>
-                <p>O pagamento Pix é revisado pelo proprietário. O plano só é ativado após a aprovação no painel administrativo.</p>
-                <p>Ao completar 720 horas, a assinatura expira e a conta retorna ao período gratuito de avaliação, conforme a regra atual do produto.</p>
+                <h3>{t('Como funciona')}</h3>
+                <p>{t('O teste gratuito começa no primeiro acesso e dura cinco horas. Depois, é necessária uma assinatura ativa para criar novos conteúdos.')}</p>
+                <p>{t('Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.')}</p>
+                <p>{t('A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.')}</p>
               </div>
             </div>
           )}

@@ -508,6 +508,8 @@ apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, asyn
   const config = await getRecord('ownerIntegrations', 'sicoob');
   res.json(config || {
     institution: 'Sicoob',
+    companyName: '',
+    cnpj: '',
     agency: '',
     accountNumber: '',
     accountType: 'corrente',
@@ -515,11 +517,15 @@ apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, asyn
     pixKey: '',
     pixKeyType: 'aleatoria',
     pixAutomaticContracted: false,
+    pixApiRequested: false,
+    connected: false,
   });
 });
 
 apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, async (req, res) => {
   const current = await getRecord('ownerIntegrations', 'sicoob');
+  const companyName = String(req.body?.companyName || '').trim().slice(0, 120);
+  const cnpj = String(req.body?.cnpj || '').replace(/\\D/g, '').slice(0, 14);
   const agency = String(req.body?.agency || '').trim().slice(0, 20);
   const accountNumber = String(req.body?.accountNumber || '').trim().slice(0, 30);
   const accountType = 'corrente';
@@ -528,11 +534,14 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
   const pixKeyType = ['cpf', 'cnpj', 'email', 'telefone', 'aleatoria'].includes(String(req.body?.pixKeyType))
     ? String(req.body.pixKeyType) : 'aleatoria';
   const pixAutomaticContracted = req.body?.pixAutomaticContracted === true;
-  if (!agency || !accountNumber || !pixKey || !businessAccountEligible) {
-    return res.status(400).json({ error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED', message: 'Informe agência, conta, chave Pix e confirme que é uma conta corrente PJ elegível, vinculada a CNPJ ativo.' });
+  const pixApiRequested = req.body?.pixApiRequested === true;
+  if (!companyName || cnpj.length !== 14 || !agency || !accountNumber || !pixKey || !businessAccountEligible) {
+    return res.status(400).json({ error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED', message: 'Informe razão social, CNPJ válido com 14 dígitos, cooperativa/agência, conta, chave Pix e confirme que a conta PJ pertence a essa empresa.' });
   }
   const saved = {
     institution: 'Sicoob',
+    companyName,
+    cnpj,
     agency,
     accountNumber,
     accountType,
@@ -540,9 +549,11 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
     pixKey,
     pixKeyType,
     pixAutomaticContracted,
+    pixApiRequested,
     updatedAt: Date.now(),
     configuredForReceiving: true,
-    apiConnectionStatus: 'pending_credentials_and_homologation',
+    connected: false,
+    apiConnectionStatus: 'pending_sicoob_approval_and_backend_validation',
   };
   await setRecord('ownerIntegrations', 'sicoob', saved, Boolean(current));
   res.json({ ok: true, config: saved, connected: false });

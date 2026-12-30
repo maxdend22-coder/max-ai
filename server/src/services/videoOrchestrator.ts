@@ -1,64 +1,17 @@
-import { randomUUID } from 'node:crypto';
-import { env } from '../config/env.js';
-import { setRecord, listUserProjects } from '../store.js';
-import { assertModeAccess } from './subscription.js';
+import { listUserProjects } from '../store.js';
 import type { AuthUser } from '../types.js';
 
-export async function createVideoProject(user: AuthUser, input: {
+/**
+ * Cloud video generation has been removed. The supported engine is Wan 2.2
+ * running locally through the paired MAX AI Local companion.
+ */
+export async function createVideoProject(_user: AuthUser, _input: {
   title?: string; prompt?: string; style?: string; targetDurationSeconds?: number;
-}) {
-  const title = String(input.title || '').trim().slice(0, 120);
-  const prompt = String(input.prompt || '').trim().slice(0, 12000);
-  const duration = Number(input.targetDurationSeconds || 60);
-  if (!title || !prompt) throw Object.assign(new Error('Informe o título e a descrição do vídeo.'), { status: 400, code: 'INVALID_VIDEO_INPUT' });
-  if (!Number.isInteger(duration) || duration < 5 || duration > 86400) {
-    throw Object.assign(new Error('A duração deve ser um número inteiro entre 5 segundos e 24 horas.'), { status: 400, code: 'INVALID_VIDEO_DURATION' });
-  }
-  const state = await assertModeAccess(user, 'video', false);
-
-  const maxSeconds = user.role === 'owner' ? 86400 : state.plan.videoMaxSeconds;
-  if (duration > maxSeconds) {
-    throw Object.assign(new Error(`Seu plano permite vídeos de até ${Math.floor(maxSeconds / 60)} minutos.`), { status: 402, code: 'VIDEO_DURATION_LIMIT' });
-  }
-
-  // Never enqueue a user-visible project when no real cloud video provider is ready.
-  // The mock provider is reserved for automated tests and must not be presented as AI generation.
-  if (env.videoProviderMode === 'disabled') {
-    throw Object.assign(
-      new Error('A geração de vídeo em nuvem está temporariamente indisponível. O provedor real ainda não foi conectado.'),
-      { status: 503, code: 'VIDEO_PROVIDER_NOT_CONFIGURED' },
-    );
-  }
-  if (env.videoProviderMode === 'http' && (!env.videoProviderUrl || !env.videoProviderApiKey)) {
-    throw Object.assign(
-      new Error('O provedor de vídeo foi selecionado, mas faltam a URL e a chave de API no servidor.'),
-      { status: 503, code: 'VIDEO_PROVIDER_CREDENTIALS_MISSING' },
-    );
-  }
-  if (env.videoProviderMode === 'mock') {
-    throw Object.assign(
-      new Error('O modo de vídeo sintético está restrito a testes automatizados e não gera vídeo por inteligência artificial.'),
-      { status: 503, code: 'VIDEO_MOCK_NOT_PUBLIC' },
-    );
-  }
-
-  // Start the clock only after the provider and the requested video are ready to be queued.
-  await assertModeAccess(user, 'video');
-
-  const projectId = randomUUID();
-  const segmentSeconds = env.videoSegmentSeconds;
-  const segmentCount = Math.ceil(duration / segmentSeconds);
-  const project = {
-    projectId, uid: user.uid, email: user.email,
-    title, prompt, style: input.style || 'cinematic',
-    targetDurationSeconds: duration, segmentSeconds, segmentCount,
-    status: 'queued',
-    progress: 0, createdAt: Date.now(), updatedAt: Date.now(),
-    providerMode: env.videoProviderMode,
-    providerWarning: null,
-  };
-  await setRecord('videoProjects', projectId, project, false);
-  return project;
+}): Promise<never> {
+  throw Object.assign(
+    new Error('A geração de vídeo em nuvem foi removida. Conecte o MAX AI Local e use Wan 2.2 + ComfyUI neste computador, sem chave de API.'),
+    { status: 410, code: 'LOCAL_VIDEO_REQUIRED' },
+  );
 }
 
 export async function getProjectsForUser(uid: string) {

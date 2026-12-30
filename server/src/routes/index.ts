@@ -41,7 +41,7 @@ apiRouter.get('/public-config', async (_req, res) => res.json(await getPublicCon
 apiRouter.get('/billing/status', requireAuth, async (req, res) => {
   const user = (req as AuthedRequest).user!;
   const state = await getSubscription(user);
-  res.json({ role: user.role, email: user.email, subscription: state.subscription, plan: state.plan });
+  res.json({ role: user.role, email: user.email, subscription: state.subscription, plan: state.plan, paidPriceBRL: env.paidPriceBrl });
 });
 
 /* ---------------- Chat Sessions & AI ---------------- */

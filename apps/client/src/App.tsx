@@ -77,6 +77,7 @@ export default function App() {
   const [register, setRegister] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [view, setView] = useState<'chat' | 'video' | 'software' | 'memory' | 'plans' | 'local'>('chat');
   const [billing, setBilling] = useState<any>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -197,7 +198,7 @@ export default function App() {
   }, []);
 
   async function login(e: FormEvent) {
-    e.preventDefault(); setAuthError('');
+    e.preventDefault(); setAuthError(''); setAuthNotice('');
     try {
       if (register && !accepted) throw new Error('Aceite a política de privacidade para criar sua conta.');
       if (supabase) {
@@ -206,7 +207,7 @@ export default function App() {
           : await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
         if (!result.data.session) {
-          setAuthError('Conta criada. Confira seu e-mail para confirmar o cadastro e depois entre novamente.');
+          setAuthNotice('Conta criada. Confira seu e-mail para confirmar o cadastro. Se o link antigo abrir localhost, use “Reenviar confirmação” depois que a URL do projeto for corrigida.');
           return;
         }
         setSession({
@@ -221,6 +222,22 @@ export default function App() {
       setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
     } catch (e: any) { setAuthError(e.message); }
   }
+  async function resendConfirmation() {
+    if (!supabase) return;
+    const targetEmail = email.trim();
+    setAuthError(''); setAuthNotice('');
+    if (!targetEmail) { setAuthError('Informe seu e-mail para reenviar a confirmação.'); return; }
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: targetEmail,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (error) throw error;
+      setAuthNotice('Novo e-mail de confirmação enviado. Abra o link mais recente; ele deve retornar a este endereço HTTPS.');
+    } catch (error: any) { setAuthError(error.message || 'Não foi possível reenviar a confirmação.'); }
+  }
+
   function demoLogin() {
     setSession({ uid: `demo-client-${Math.random().toString(36).slice(2, 8)}`, email: 'cliente@demo.local', demo: true });
   }
@@ -913,8 +930,10 @@ export default function App() {
             <input type="password" placeholder="Senha (mínimo 6 caracteres)" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
             {register && <label className="check"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> Li e aceito a política de privacidade e o tratamento de dados.</label>}
             {authError && <p className="error">{authError}</p>}
+            {authNotice && <p className="notice">{authNotice}</p>}
             <button className="primary" type="submit">{register ? 'Criar minha conta' : 'Entrar'}</button>
           </form>
+          {supabase && <button className="secondary" type="button" onClick={resendConfirmation}>Reenviar confirmação por e-mail</button>}
           {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
           {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Entrar em modo de demonstração</button>}
           <button className="link" onClick={() => setRegister(!register)}>{register ? 'Já tenho conta? Entrar' : 'Criar conta gratuita'}</button>

@@ -1200,8 +1200,8 @@ export default function App() {
                 <div className="panel-heading">
                   <div className="icon-tile"><Film size={20} /></div>
                   <div>
-                    <b>GERADOR DE VÍDEO NO NAVEGADOR</b>
-                    <small>Sem instalar ComfyUI, modelos locais ou chave de API na MAX AI.</small>
+                    <b>{t('Browser video generator')}</b>
+                    <small>{t('No local video setup')}</small>
                   </div>
                 </div>
                 <label>{t('Título do projeto')}<input maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Ex.: Documentário sobre o oceano')} /></label>
@@ -1216,36 +1216,37 @@ export default function App() {
                 </label>
                 <label>{t('Descreva o vídeo')}<textarea required maxLength={2600} rows={7} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
                 <div className="local-engine-note">
-                  <b>Como funciona:</b> a MAX AI prepara seu texto e abre o gerador IMA Video em outra aba. A IMA declara que esse gerador é gratuito, sem cota diária e sem exigir conta; trabalhos podem entrar em fila em horários movimentados. É um serviço externo, sujeito às regras e à disponibilidade da IMA.
+                  <b>{t('How it works:')}</b> {t('IMA browser generator explanation')}
                 </div>
                 <div className="video-external-actions">
                   <button type="button" className="secondary" disabled={!prompt.trim()} onClick={() => {
                     const prepared = `Título: ${title.trim() || 'Vídeo sem título'}\nEstilo visual: ${videoStyle}\n\nPrompt: ${prompt.trim()}`;
-                    navigator.clipboard?.writeText(prepared)
-                      .then(() => setNotice('Prompt copiado. Cole-o no gerador IMA Video que será aberto.'))
-                      .catch(() => setError('Não foi possível copiar automaticamente. Selecione e copie o texto do campo.'));
-                  }}><Copy size={16} /> Copiar prompt</button>
+                    if (!navigator.clipboard?.writeText) { setError(t('Video prompt copy failed')); return; }
+                    navigator.clipboard.writeText(prepared)
+                      .then(() => setNotice(t('Video prompt copied')))
+                      .catch(() => setError(t('Video prompt copy failed')));
+                  }}><Copy size={16} /> {t('Copy prompt')}</button>
                   <a className="primary" href="https://www.imastudio.com/ai-video-generator" target="_blank" rel="noopener noreferrer">
-                    <Film size={17} /> Abrir IMA Video <span aria-hidden="true">↗</span>
+                    <Film size={17} /> {t('Open IMA Video')} <span aria-hidden="true">↗</span>
                   </a>
                 </div>
                 {notice && <p className="tiny success">{notice}</p>}
                 {error && <p className="tiny error">{error}</p>}
                 <div className="local-engine-note warning">
-                  <b>Privacidade — leia antes de enviar:</b> ao colar o prompt ou carregar imagens/vídeos no IMA, esses dados saem da MAX AI e passam a ser tratados pela IMA e por fornecedores de processamento de IA listados na política dela. A IMA declara restrições de uso e retenção para esses fornecedores, mas a MAX AI não controla nem audita os sistemas deles e não pode garantir segurança absoluta. Não envie senhas, documentos, dados pessoais de clientes, arquivos confidenciais ou conteúdo que você não tenha autorização para compartilhar. Confira também as opções de privacidade/publicação do resultado no site externo.
+                  <b>{t('IMA privacy warning title')}</b> {t('IMA privacy warning body')}
                 </div>
                 <p className="tiny muted">
-                  A MAX AI não transmite seu prompt ou seus arquivos para a IMA automaticamente. Você decide o que copiar, colar e carregar. A geração e o download acontecem no site da IMA; o resultado não é importado automaticamente para a MAX AI.
+                  {t('No automatic upload to IMA')}
                 </p>
                 <p className="tiny muted">
-                  <a href="https://www.imastudio.com/pt/protocol/privacy" target="_blank" rel="noopener noreferrer">Política de privacidade da IMA</a> · <a href="https://imastudio.com/terms-and-conditions" target="_blank" rel="noopener noreferrer">Termos de uso da IMA</a>
+                  <a href="https://www.imastudio.com/pt/protocol/privacy" target="_blank" rel="noopener noreferrer">{t('IMA privacy policy link')}</a> · <a href="https://imastudio.com/terms-and-conditions" target="_blank" rel="noopener noreferrer">{t('IMA terms link')}</a>
                 </p>
               </section>
 
               <div className="panel projects-panel">
-                <div className="panel-heading"><div><b>VÍDEOS ANTERIORES</b><small>Projetos já salvos nesta conta</small></div><span className="count-pill">{projects.length}</span></div>
+                <div className="panel-heading"><div><b>{t('Previous videos')}</b><small>{t('Previously saved projects')}</small></div><span className="count-pill">{projects.length}</span></div>
                 {projects.length === 0 ? (
-                  <div className="empty-small"><Film size={26} /><p>Os novos vídeos gerados na IMA ficam na conta/canvas da IMA. Baixe-os lá; a MAX AI não recebe esses arquivos automaticamente.</p></div>
+                  <div className="empty-small"><Film size={26} /><p>{t('IMA videos stay at IMA')}</p></div>
                 ) : (
                   projects.map((p) => (
                     <article className="project-card" key={p.projectId}>
@@ -1426,7 +1427,7 @@ export default function App() {
 
           {view === 'local' && (
             <div className="panel memory-panel">
-              <div className="panel-heading"><div className="icon-tile"><Cpu size={20} /></div><div><b>{t('Motores locais').toUpperCase()}</b><small>Qwen local opcional para conversa e programação. A geração de vídeo não depende desta instalação.</small></div></div>
+              <div className="panel-heading"><div className="icon-tile"><Cpu size={20} /></div><div><b>{t('Motores locais').toUpperCase()}</b><small>{t('Optional local Qwen description')}</small></div></div>
               <div className="usage-strip">
                 <div><span className={localStatus ? 'status-dot' : 'status-dot warning'} /> {localStatus ? t('Agente local detectado') : t('Aguardando aplicativo local')}</div>
                 <button className="secondary" type="button" onClick={() => fetch('http://127.0.0.1:4317/health').then(r => r.json()).then(setLocalStatus).catch(() => setLocalError('Agente local não encontrado.'))}>{t('Atualizar')}</button>
@@ -1463,7 +1464,7 @@ export default function App() {
                   </form>
                 </>
               )}
-              <p className="tiny muted">O Qwen é executado no computador pareado e requer Ollama e modelo local. Isso é opcional para conversar/programar; não é necessário para abrir o gerador web de vídeos.</p>
+              <p className="tiny muted">{t('Local Qwen only description')}</p>
             </div>
           )}
 

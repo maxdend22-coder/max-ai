@@ -15,6 +15,9 @@ const [{ default: app }, { deleteRecord, getRecord }] = await Promise.all([
 test('local Qwen chat history requires auth, persists per-user and blocks cross-account reads', async () => {
   const uid = `local-chat-test-${Date.now()}`;
   const otherUid = `${uid}-other`;
+  const videoUid = `${uid}-video`;
+  const ownerUid = `${uid}-owner`;
+  let videoAttemptId = '';
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address() as AddressInfo;
@@ -26,6 +29,11 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     'x-demo-user': userId,
     'x-demo-role': 'client',
   });
+  const ownerHeaders = {
+    'content-type': 'application/json',
+    'x-demo-user': ownerUid,
+    'x-demo-role': 'owner',
+  };
 
   try {
     const anonymous = await fetch(`${base}/chat/sessions/local-message`, {
@@ -63,10 +71,80 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     });
     assert.equal(crossAccount.status, 404);
     assert.equal((await crossAccount.json()).error, 'CHAT_SESSION_NOT_FOUND');
+
+    const cloudChat = await fetch(`${base}/ai/chat`, {
+      method: 'POST',
+      headers: headers(uid),
+      body: JSON.stringify({ message: 'Não usar serviço em nuvem.' }),
+    });
+    assert.equal(cloudChat.status, 410);
+    assert.equal((await cloudChat.json()).error, 'CLOUD_AI_REMOVED');
+
+    const authorizeVideo = await fetch(`${base}/video/local/authorize`, {
+      method: 'POST',
+      headers: headers(videoUid),
+      body: JSON.stringify({}),
+    });
+    assert.equal(authorizeVideo.status, 200);
+    const authorization = await authorizeVideo.json() as { attemptId: string; provider: string };
+    assert.ok(authorization.attemptId);
+    assert.equal(authorization.provider, 'wan22-local');
+    videoAttemptId = authorization.attemptId;
+    const beforeVideoCompletion = await getRecord('users', videoUid);
+    assert.equal(beforeVideoCompletion?.subscription.status, 'not_started');
+    assert.equal(beforeVideoCompletion?.subscription.trialGrantedAt, null);
+
+    const completeVideo = await fetch(`${base}/video/local/complete`, {
+      method: 'POST',
+      headers: headers(videoUid),
+      body: JSON.stringify({ attemptId: videoAttemptId }),
+    });
+    assert.equal(completeVideo.status, 200);
+    videoAttemptId = '';
+    const afterVideoCompletion = await getRecord('users', videoUid);
+    assert.equal(afterVideoCompletion?.subscription.status, 'trial');
+    assert.ok(afterVideoCompletion?.subscription.trialGrantedAt > 0);
+
+    const nonOwnerConfig = await fetch(`${base}/owner/receiving-account-config`, {
+      headers: headers(uid),
+    });
+    assert.equal(nonOwnerConfig.status, 403);
+
+    const ownerDefault = await fetch(`${base}/owner/receiving-account-config`, {
+      headers: ownerHeaders,
+    });
+    assert.equal(ownerDefault.status, 200);
+    assert.equal((await ownerDefault.json()).institution, 'Sicoob');
+
+    const ownerSave = await fetch(`${base}/owner/receiving-account-config`, {
+      method: 'PUT',
+      headers: ownerHeaders,
+      body: JSON.stringify({
+        agency: '1234',
+        accountNumber: '56789-0',
+        accountType: 'corrente',
+        pixKey: 'recebimentos@maxai.example',
+        pixKeyType: 'email',
+        pixAutomaticContracted: false,
+      }),
+    });
+    assert.equal(ownerSave.status, 200);
+    const savedAccount = await ownerSave.json();
+    assert.equal(savedAccount.ok, true);
+    assert.equal(savedAccount.connected, false);
+    assert.equal(savedAccount.config.pixKeyType, 'email');
+    const storedAccount = await getRecord('ownerIntegrations', 'sicoob');
+    assert.equal(storedAccount?.agency, '1234');
+    assert.equal(storedAccount?.accountNumber, '56789-0');
+    assert.equal(storedAccount?.apiConnectionStatus, 'pending_credentials_and_homologation');
   } finally {
+    if (videoAttemptId) await deleteRecord('videoLocalAttempts', videoAttemptId).catch(() => false);
     if (savedSessionId) await deleteRecord('chatSessions', savedSessionId).catch(() => false);
+    await deleteRecord('ownerIntegrations', 'sicoob').catch(() => false);
     await deleteRecord('users', uid).catch(() => false);
     await deleteRecord('users', otherUid).catch(() => false);
+    await deleteRecord('users', videoUid).catch(() => false);
+    await deleteRecord('users', ownerUid).catch(() => false);
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });

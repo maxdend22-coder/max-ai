@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { env } from '../src/config/env.js';
 import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, activatePaidPlan, markPaidSubscriptionForReview, getSubscription, createPayment, getIntegrationsStatus } from '../src/services/subscription.js';
 import { createVideoProject } from '../src/services/videoOrchestrator.js';
+import { validateSoftwareProjectRequest } from '../src/services/softwareBuilder.js';
 import { deleteRecord, getRecord, setRecord } from '../src/store.js';
 
 test('um ciclo comercial padrão equivale a 30 dias exatos', () => {
@@ -86,6 +87,27 @@ test('a primeira tarefa válida inicia cinco horas e leituras posteriores nunca 
     env.videoProviderUrl = old.url;
     env.videoProviderApiKey = old.key;
     if (projectId) await deleteRecord('videoProjects', projectId);
+    await deleteRecord('users', user.uid);
+  }
+});
+
+test('perguntas inválidas e recursos fora do plano não iniciam o relógio', async () => {
+  const user = { uid: `test-invalid-first-use-${Date.now()}`, email: 'invalid@local.invalid', role: 'client' as const };
+  try {
+    await ensureUserAccount(user);
+    await assert.rejects(
+      () => assertModeAccess(user, 'creative'),
+      (error: any) => error.code === 'PLAN_UPGRADE_REQUIRED',
+    );
+    assert.throws(
+      () => validateSoftwareProjectRequest({ title: '', projectType: 'app', objective: 'Descrição válida de pelo menos vinte caracteres.' }),
+      (error: any) => error.code === 'INVALID_SOFTWARE_INPUT',
+    );
+    const afterInvalidRequests = await getSubscription(user);
+    assert.equal(afterInvalidRequests.subscription.status, 'not_started');
+    assert.equal(afterInvalidRequests.subscription.startedAt, null);
+    assert.equal(afterInvalidRequests.account.trialGrantedAt, null);
+  } finally {
     await deleteRecord('users', user.uid);
   }
 });

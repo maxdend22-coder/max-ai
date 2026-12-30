@@ -1,6 +1,6 @@
 # MAX AI Local — agente opcional para Qwen
 
-O MAX AI Local é um aplicativo complementar para executar o modelo Qwen no computador do cliente, principalmente para conversa e programação. **Ele não é necessário para abrir o Estúdio de Vídeos da MAX AI.** A geração web de vídeos usa o acesso externo ao IMA Video e não exige instalar este agente, Ollama, ComfyUI, modelos locais ou GPU dedicada.
+O MAX AI Local é um aplicativo complementar para executar o modelo Qwen no computador do cliente, principalmente para conversa e programação. **Ele não é necessário para abrir o Estúdio de Vídeos da MAX AI.** A geração principal de vídeos ocorre no navegador com Diffusers.js + Wan 2.1 via WebGPU; não exige instalar este agente, Ollama ou ComfyUI. O IMA Video é apenas uma alternativa externa quando o navegador/aparelho não for compatível.
 
 ## Uso atual
 

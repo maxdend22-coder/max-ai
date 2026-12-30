@@ -139,6 +139,10 @@ export default function App() {
   const [useLocalChat, setUseLocalChat] = useState(true);
   const [localChatPrompt, setLocalChatPrompt] = useState('');
   const [localChatAnswer, setLocalChatAnswer] = useState('');
+  // Retained for the legacy local-engine implementation; not exposed in the video UI.
+  const [localVideoPrompt, setLocalVideoPrompt] = useState('');
+  const [localVideoJob, setLocalVideoJob] = useState<any>(null);
+  const [localWanInstallJob, setLocalWanInstallJob] = useState<any>(null);
   const [localPullJob, setLocalPullJob] = useState<any>(null);
 
 
@@ -1217,7 +1221,7 @@ export default function App() {
                 <div className="video-external-actions">
                   <button type="button" className="secondary" disabled={!prompt.trim()} onClick={() => {
                     const prepared = `Título: ${title.trim() || 'Vídeo sem título'}\nEstilo visual: ${videoStyle}\n\nPrompt: ${prompt.trim()}`;
-                    navigator.clipboard.writeText(prepared)
+                    navigator.clipboard?.writeText(prepared)
                       .then(() => setNotice('Prompt copiado. Cole-o no gerador IMA Video que será aberto.'))
                       .catch(() => setError('Não foi possível copiar automaticamente. Selecione e copie o texto do campo.'));
                   }}><Copy size={16} /> Copiar prompt</button>

@@ -74,15 +74,17 @@ jobs:
                 authProvider: health.authProvider,
                 authConfigured: health.authConfigured,
                 persistentStorageConfigured: health.persistentStorageConfigured,
+                persistentStorageReachable: health.persistentStorageReachable,
                 storage: health.storage,
                 videoProviderMode: health.videoProviderMode,
                 aiConfigured: health.aiConfigured,
                 corsOriginsVerified: origins,
               }, null, 2));
 
-              if (health.persistentStorageConfigured !== true) {
-                console.warn('BLOQUEIO CONHECIDO: o segredo de servidor do Supabase ainda não está configurado; persistência continua indisponível.');
+              if (health.persistentStorageConfigured !== true || health.persistentStorageReachable !== true) {
+                throw new Error('PostgreSQL do Supabase configurado, mas sem leitura real confirmada. Verifique SUPABASE_SECRET_KEY e a tabela max_ai_records.');
               }
+              console.log('Leitura real no Supabase PostgreSQL confirmada.');
               process.exit(0);
             } catch (error) {
               lastError = error instanceof Error ? error.message : String(error);

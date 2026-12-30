@@ -15,6 +15,27 @@ export async function createVideoProject(user: AuthUser, input: {
     throw Object.assign(new Error('A duração deve ser um número inteiro entre 5 segundos e 24 horas.'), { status: 400, code: 'INVALID_VIDEO_DURATION' });
   }
   const state = await assertModeAccess(user, 'video');
+
+  // Never enqueue a user-visible project when no real cloud video provider is ready.
+  // The mock provider is reserved for automated tests and must not be presented as AI generation.
+  if (env.videoProviderMode === 'disabled') {
+    throw Object.assign(
+      new Error('A geração de vídeo em nuvem está temporariamente indisponível. O provedor real ainda não foi conectado.'),
+      { status: 503, code: 'VIDEO_PROVIDER_NOT_CONFIGURED' },
+    );
+  }
+  if (env.videoProviderMode === 'http' && (!env.videoProviderUrl || !env.videoProviderApiKey)) {
+    throw Object.assign(
+      new Error('O provedor de vídeo foi selecionado, mas faltam a URL e a chave de API no servidor.'),
+      { status: 503, code: 'VIDEO_PROVIDER_CREDENTIALS_MISSING' },
+    );
+  }
+  if (env.videoProviderMode === 'mock') {
+    throw Object.assign(
+      new Error('O modo de vídeo sintético está restrito a testes automatizados e não gera vídeo por inteligência artificial.'),
+      { status: 503, code: 'VIDEO_MOCK_NOT_PUBLIC' },
+    );
+  }
   if (env.videoProviderMode === 'mock' && duration > env.mockVideoMaxSeconds) {
     throw Object.assign(new Error(`O modo de demonstração só aceita vídeos de até ${env.mockVideoMaxSeconds} segundos. Configure um provedor real para testes maiores.`), { status: 400, code: 'MOCK_DURATION_LIMIT' });
   }

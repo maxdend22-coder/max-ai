@@ -28,20 +28,44 @@ export const publicPlans = {
 
 export async function ensureUserAccount(user: AuthUser) {
   const existing = await getRecord('users', user.uid);
-  if (existing) return existing;
+  if (existing?.subscription?.planId) return existing;
+
   const now = Date.now();
+  const initialSubscription = {
+    planId: 'TRIAL',
+    status: 'trial',
+    startedAt: now,
+    trialEndsAt: now + env.freeTrialHours * HOUR_MS,
+    expiresAt: null,
+    cycle: 0,
+  };
+
+  if (existing) {
+    // Auth middleware may create the identity profile before billing initializes it.
+    // Backfill the trial exactly once for legacy/incomplete profiles without touching
+    // an existing plan, role, suspension flag, or account creation timestamp.
+    await setRecord('users', user.uid, {
+      email: existing.email || user.email,
+      role: existing.role || user.role,
+      disabled: Boolean(existing.disabled),
+      subscription: initialSubscription,
+    }, true);
+    return (await getRecord('users', user.uid)) || {
+      ...existing,
+      email: existing.email || user.email,
+      role: existing.role || user.role,
+      disabled: Boolean(existing.disabled),
+      subscription: initialSubscription,
+    };
+  }
+
   const fresh = {
     uid: user.uid,
     email: user.email,
     role: user.role,
     disabled: false,
     createdAt: now,
-    subscription: {
-      planId: 'TRIAL', status: 'trial', startedAt: now,
-      trialEndsAt: now + env.freeTrialHours * HOUR_MS,
-      expiresAt: null,
-      cycle: 0,
-    },
+    subscription: initialSubscription,
   };
   await setRecord('users', user.uid, fresh, false);
   return { id: user.uid, ...fresh };

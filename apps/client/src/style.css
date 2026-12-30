@@ -666,3 +666,12 @@ body{
   .auth-preferences{grid-template-columns:1fr;gap:7px}
   .auth-preferences .region-picker,.auth-preferences .language-picker{min-height:36px}
 }
+
+@media(max-width:650px){
+  .model-switcher{width:32px;min-width:32px;justify-content:center;padding:2px}
+  .model-switcher-copy,.model-switcher>svg{display:none}
+  .top-user-avatar{display:none}
+  .region-select{max-width:70px}
+  .language-select{max-width:84px}
+  .top-actions{gap:4px}
+}

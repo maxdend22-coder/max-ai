@@ -39,18 +39,18 @@ export type RegionPreference = RegionCode | 'auto';
 export const REGION_STORAGE_KEY = 'max-ai-region';
 
 const regionTimeZones: Array<{ region: RegionCode; test: RegExp }> = [
-  { region: 'BR', test: /^America\\/(Sao_Paulo|Porto_Velho|Manaus|Belem|Fortaleza|Recife|Bahia|Campo_Grande|Cuiaba|Rio_Branco|Boa_Vista|Maceio|Araguaina|Santarem|Noronha)$/i },
-  { region: 'US', test: /^(America\\/(New_York|Detroit|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Adak)|Pacific\\/Honolulu)$/i },
-  { region: 'ES', test: /^(Europe\\/Madrid|Atlantic\\/Canary)$/i },
-  { region: 'FR', test: /^Europe\\/Paris$/i },
-  { region: 'DE', test: /^Europe\\/Berlin$/i },
-  { region: 'IT', test: /^Europe\\/Rome$/i },
-  { region: 'JP', test: /^Asia\\/Tokyo$/i },
-  { region: 'KR', test: /^Asia\\/Seoul$/i },
-  { region: 'CN', test: /^Asia\\/(Shanghai|Chongqing|Urumqi|Harbin)$/i },
-  { region: 'TW', test: /^Asia\\/Taipei$/i },
-  { region: 'RU', test: /^(Europe\\/Moscow|Asia\\/(Yekaterinburg|Novosibirsk|Vladivostok|Kamchatka))$/i },
-  { region: 'SA', test: /^Asia\\/Riyadh$/i },
+  { region: 'BR', test: new RegExp('^America/(Sao_Paulo|Porto_Velho|Manaus|Belem|Fortaleza|Recife|Bahia|Campo_Grande|Cuiaba|Rio_Branco|Boa_Vista|Maceio|Araguaina|Santarem|Noronha)$', 'i') },
+  { region: 'US', test: new RegExp('^(America/(New_York|Detroit|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Adak)|Pacific/Honolulu)$', 'i') },
+  { region: 'ES', test: new RegExp('^(Europe/Madrid|Atlantic/Canary)$', 'i') },
+  { region: 'FR', test: new RegExp('^Europe/Paris$', 'i') },
+  { region: 'DE', test: new RegExp('^Europe/Berlin$', 'i') },
+  { region: 'IT', test: new RegExp('^Europe/Rome$', 'i') },
+  { region: 'JP', test: new RegExp('^Asia/Tokyo$', 'i') },
+  { region: 'KR', test: new RegExp('^Asia/Seoul$', 'i') },
+  { region: 'CN', test: new RegExp('^Asia/(Shanghai|Chongqing|Urumqi|Harbin)$', 'i') },
+  { region: 'TW', test: new RegExp('^Asia/Taipei$', 'i') },
+  { region: 'RU', test: new RegExp('^(Europe/Moscow|Asia/(Yekaterinburg|Novosibirsk|Vladivostok|Kamchatka))$', 'i') },
+  { region: 'SA', test: new RegExp('^Asia/Riyadh$', 'i') },
 ];
 
 export function getRegionLocale(region: RegionCode): Locale {
@@ -161,6 +161,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "Automática (dispositivo)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Localização estimada pelo fuso horário e idioma do dispositivo. Sem GPS.",
     "Hora local": "Hora local",
+    'Seu espaço inteligente': "Seu espaço inteligente",
   },
   'en-US': {
     'Nova conversa': 'New chat', 'Buscar conversas': 'Search chats', 'Conversar e criar': 'Chat & create',
@@ -193,6 +194,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "Automatic (device)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Region estimated from your device time zone and language. No GPS.",
     "Hora local": "Local time",
+    'Seu espaço inteligente': "Your intelligent workspace",
   },
   'es-ES': {
     'Nova conversa': 'Nuevo chat', 'Buscar conversas': 'Buscar chats', 'Conversar e criar': 'Chatear y crear',
@@ -225,6 +227,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "Automática (dispositivo)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Región estimada por la zona horaria y el idioma del dispositivo. Sin GPS.",
     "Hora local": "Hora local",
+    'Seu espaço inteligente': "Tu espacio inteligente",
   },
   'fr-FR': {
     'Nova conversa': 'Nouvelle discussion', 'Buscar conversas': 'Rechercher des discussions', 'Conversar e criar': 'Discuter et créer',
@@ -257,6 +260,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "Automatique (appareil)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Région estimée à partir du fuseau horaire et de la langue de l’appareil. Sans GPS.",
     "Hora local": "Heure locale",
+    'Seu espaço inteligente': "Votre espace intelligent",
   },
   'de-DE': {
     'Nova conversa': 'Neuer Chat', 'Buscar conversas': 'Chats suchen', 'Conversar e criar': 'Chatten & erstellen',
@@ -289,6 +293,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "Automatisch (Gerät)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Region anhand von Zeitzone und Sprache des Geräts geschätzt. Kein GPS.",
     "Hora local": "Ortszeit",
+    'Seu espaço inteligente': "Dein intelligenter Arbeitsbereich",
   },
   'it-IT': {
     'Nova conversa': 'Nuova chat', 'Buscar conversas': 'Cerca chat', 'Conversar e criar': 'Chat e crea',
@@ -321,6 +326,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "Automatica (dispositivo)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Regione stimata dal fuso orario e dalla lingua del dispositivo. Senza GPS.",
     "Hora local": "Ora locale",
+    'Seu espaço inteligente': "Il tuo spazio intelligente",
   },
   'ja-JP': {
     'Nova conversa': '新しいチャット', 'Buscar conversas': 'チャットを検索', 'Conversar e criar': 'チャットと作成',
@@ -353,6 +359,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "自動（端末）",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "端末のタイムゾーンと言語から地域を推定します。GPSは使用しません。",
     "Hora local": "現地時間",
+    'Seu espaço inteligente': "あなたのスマートワークスペース",
   },
   'ko-KR': {
     'Nova conversa': '새 채팅', 'Buscar conversas': '채팅 검색', 'Conversar e criar': '대화 및 만들기',
@@ -385,6 +392,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "자동(기기)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "기기의 시간대와 언어로 지역을 추정합니다. GPS는 사용하지 않습니다.",
     "Hora local": "현지 시간",
+    'Seu espaço inteligente': "나만의 스마트 작업 공간",
   },
   'zh-CN': {
     'Nova conversa': '新建聊天', 'Buscar conversas': '搜索聊天', 'Conversar e criar': '对话与创作',
@@ -417,6 +425,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "自动（设备）",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "根据设备时区和语言估算地区，不使用 GPS。",
     "Hora local": "当地时间",
+    'Seu espaço inteligente': "你的智能工作空间",
   },
   'zh-TW': {
     'Nova conversa': '新增對話', 'Buscar conversas': '搜尋對話', 'Conversar e criar': '對話與創作',
@@ -449,6 +458,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "自動（裝置）",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "依裝置時區與語言推估地區，不使用 GPS。",
     "Hora local": "當地時間",
+    'Seu espaço inteligente': "你的智慧工作空間",
   },
   'ru-RU': {
     'Nova conversa': 'Новый чат', 'Buscar conversas': 'Поиск чатов', 'Conversar e criar': 'Общение и создание',
@@ -481,6 +491,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "Автоматически (устройство)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "Регион определяется по часовому поясу и языку устройства. Без GPS.",
     "Hora local": "Местное время",
+    'Seu espaço inteligente': "Ваше интеллектуальное пространство",
   },
   'ar-SA': {
     'Nova conversa': 'محادثة جديدة', 'Buscar conversas': 'بحث في المحادثات', 'Conversar e criar': 'تحدث وأنشئ',
@@ -513,6 +524,7 @@ const translations: Record<Locale, Record<string, string>> = {
     "Região automática": "تلقائي (الجهاز)",
     "Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.": "يتم تقدير المنطقة من المنطقة الزمنية ولغة الجهاز، دون استخدام GPS.",
     "Hora local": "التوقيت المحلي",
+    'Seu espaço inteligente': "مساحتك الذكية",
   },
 };
 

@@ -2,7 +2,7 @@
 
 ## Caminho principal: Diffusers.js + Wan 2.1 no navegador
 
-O Estúdio de Vídeos executa o modelo no próprio aparelho do cliente, dentro do navegador, usando WebGPU. A integração usa a biblioteca open-source `@huggingface/diffusers`, fixada em `0.0.1-preview.1`, e o modelo `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`.
+O Estúdio de Vídeos executa o modelo no próprio aparelho do cliente, dentro do navegador, usando WebGPU. A integração usa a biblioteca open-source `@huggingface/diffusers`, fixada em `0.0.1-preview.2`, e o modelo `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`.
 
 - Inferência no aparelho: GPU do celular/notebook/computador compatível.
 - Modelo: Wan 2.1 T2V 1.3B, licença Apache 2.0.

@@ -17,7 +17,7 @@ Projeto preservado e evoluído a partir do material original em `docs/original/`
 - **Histórico persistente de conversas** salvo no backend (`/api/chat/sessions`).
 - **Fábrica de Projetos aprimorada**: filtro de projetos, editor de arquivos com salvamento no backend, prévia ao vivo em `iframe` isolado, cópia rápida de código, exclusão de projetos e exportação completa em ZIP.
 - **Estúdio de Vídeos aprimorado**: seleção de estilo visual, exclusão de projetos e fallback seguro do FFmpeg no modo `mock`.
-- **Painel do Proprietário completo**: gestão de usuários/papéis (`client`/`owner`), suspensão/reativação de contas, ativação/alteração manual de planos (`VIDEO_PRO`, `TRIAL`, `FREE_EXPIRED`), download direto de ZIP/MP4 e painel de **Integrações** (diagnóstico sem expor segredos).
+- **Painel do Proprietário completo**: gestão de usuários/papéis (`client`/`owner`), suspensão/reativação de contas, ativação manual do plano único (`VIDEO_PRO` como identificador interno), teste grátis e expiração (`TRIAL`, `FREE_EXPIRED`), download direto de ZIP/MP4 e painel de **Integrações** (diagnóstico sem expor segredos).
 - **Segurança reforçada**: rate limiting nas rotas de IA/fábrica/vídeo/cobrança, trava de escrita concorrente no armazenamento local JSON e regras/índices do Firestore atualizados (`appConfig`, `softwareProjects`, `chatSessions`).
 - **Pronto para Replit**: arquivos `.replit`, `replit.nix` e scripts `npm run build:replit` / `npm run start:replit`.
 - **Correções de compilação TypeScript**: adição de `vite-env.d.ts` nos dois frontends e correção de tipagem do Firebase Auth.
@@ -28,7 +28,7 @@ Projeto preservado e evoluído a partir do material original em `docs/original/`
 |---|---:|
 | Teste grátis inicial | 5 horas a partir do primeiro login |
 | Vídeo máximo durante o teste | 1 hora por projeto |
-| Plano Video Pro | R$ 100 |
+| Plano único MAX AI Completo (programação + geração/edição de vídeo) | R$ 180 / 30 dias |
 | Duração da assinatura paga | 720 horas (30 dias exatos) |
 | Vídeo máximo no plano pago | 24 horas por projeto |
 | Tokens | Sem contador artificial próprio; sujeito às cotas e limites do provedor |

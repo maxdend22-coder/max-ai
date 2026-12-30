@@ -139,10 +139,6 @@ export default function App() {
   const [useLocalChat, setUseLocalChat] = useState(true);
   const [localChatPrompt, setLocalChatPrompt] = useState('');
   const [localChatAnswer, setLocalChatAnswer] = useState('');
-  // Retained for the legacy local-engine implementation; not exposed in the video UI.
-  const [localVideoPrompt, setLocalVideoPrompt] = useState('');
-  const [localVideoJob, setLocalVideoJob] = useState<any>(null);
-  const [localWanInstallJob, setLocalWanInstallJob] = useState<any>(null);
   const [localPullJob, setLocalPullJob] = useState<any>(null);
 
 
@@ -482,15 +478,6 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function createProject(e: FormEvent) {
-    e.preventDefault();
-    if (!session || !prompt.trim()) return;
-    if (!localToken) { setError('Conecte o MAX AI Local e prepare o Wan 2.2 em “IA local” para gerar vídeos sem chave de API.'); setView('local'); return; }
-    if (!localStatus?.videoReady) { setError('Wan 2.2 ainda não está pronto. Verifique ComfyUI e instale os três arquivos do modelo em “IA local”.'); setView('local'); return; }
-    const clipPrompt = `${prompt.trim().slice(0, 2500)}\nEstilo visual: ${videoStyle}. Nome do projeto: ${title.trim() || 'Vídeo MAX AI'}. Gere uma cena coerente e visualmente refinada.`.slice(0, 3000);
-    await createLocalVideo(undefined, clipPrompt);
-  }
-
   async function deleteVideoProject(projectId: string) {
     if (!session) return;
     try {
@@ -797,127 +784,10 @@ export default function App() {
   }
 
 
-  async function installLocalWanModels() {
-    if (!localToken || !localStatus?.comfyui?.directoryConfigured) return;
-    const accepted = window.confirm('Baixar os três arquivos do Wan 2.2? O download ocupa aproximadamente 17 GB e exige pelo menos 20 GiB livres. Isso pode consumir bastante banda e tempo. Continuar?');
-    if (!accepted) return;
-    setLocalBusy(true); setLocalError('');
-    try {
-      const response = await fetch('http://127.0.0.1:4317/v1/video/models/install', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
-        body: JSON.stringify({ confirm: true })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível iniciar a instalação Wan 2.2.');
-      setLocalWanInstallJob({ ...data, state: 'downloading' });
-      for (let attempt = 0; attempt < 2400; attempt += 1) {
-        await new Promise(resolve => window.setTimeout(resolve, 3000));
-        const check = await fetch(`http://127.0.0.1:4317/v1/video/models/install/${encodeURIComponent(data.jobId)}`, {
-          headers: { authorization: `Bearer ${localToken}` }
-        });
-        const progress = await check.json().catch(() => ({}));
-        if (!check.ok) throw new Error(progress.message || progress.error || 'Falha ao consultar instalação Wan 2.2.');
-        setLocalWanInstallJob(progress);
-        if (progress.state === 'completed') {
-          setNotice('Modelos Wan 2.2 baixados. Reinicie o ComfyUI para ativar a fábrica de vídeos.');
-          break;
-        }
-        if (progress.state === 'failed') throw new Error(progress.status || 'Falha ao baixar os modelos Wan 2.2.');
-      }
-      const statusResponse = await fetch('http://127.0.0.1:4317/health');
-      if (statusResponse.ok) setLocalStatus(await statusResponse.json());
-    } catch (e: any) { setLocalError(e.message); }
-    finally { setLocalBusy(false); }
-  }
-
-
-  async function refineLocalVideoPrompt() {
-    if (!localToken || !localVideoPrompt.trim()) return;
-    setLocalBusy(true); setLocalError('');
-    try {
-      const response = await fetch('http://127.0.0.1:4317/v1/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
-        body: JSON.stringify({ messages: [
-          { role: 'system', content: 'Você é diretor de fotografia e especialista em prompts para Wan 2.2 TI2V-5B. Transforme a ideia do usuário em um prompt visual detalhado, com sujeito, cenário, ação, movimento de câmera, iluminação e continuidade temporal. Retorne somente o prompt final em português, sem comentários ou markdown.' },
-          { role: 'user', content: localVideoPrompt.trim() }
-        ] })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (response.status === 401) disconnectLocalAgent();
-      if (!response.ok) throw new Error(data.message || data.error || 'Qwen não conseguiu refinar o roteiro.');
-      setLocalVideoPrompt(data.text || localVideoPrompt);
-      setNotice('Qwen refinou o roteiro para o Wan 2.2.');
-    } catch (e: any) { setLocalError(e.message); }
-    finally { setLocalBusy(false); }
-  }
-
-  async function createLocalVideo(e?: FormEvent, promptOverride?: string) {
-    e?.preventDefault();
-    const effectivePrompt = String(promptOverride ?? localVideoPrompt).trim();
-    if (!localToken || !effectivePrompt) return;
-    setLocalBusy(true); setLocalError(''); setLocalVideoJob({ state: 'queued' });
-    let attemptId = '';
-    try {
-      const authorization = await request<{ attemptId: string }>('/video/local/authorize', session!, { method: 'POST' });
-      attemptId = authorization.attemptId;
-      const queued = await fetch('http://127.0.0.1:4317/v1/video', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
-        body: JSON.stringify({ prompt: effectivePrompt, width: 832, height: 480, frames: 49, fps: 24, steps: 20 })
-      });
-      const queueData = await queued.json().catch(() => ({}));
-      if (!queued.ok) throw new Error(queueData.message || queueData.error || `Falha ao iniciar vídeo: HTTP ${queued.status}`);
-      setLocalVideoJob({ state: 'processing', promptId: queueData.promptId });
-      for (let attempt = 0; attempt < 180; attempt += 1) {
-        await new Promise(resolve => window.setTimeout(resolve, 5000));
-        const check = await fetch(`http://127.0.0.1:4317/v1/video/${encodeURIComponent(queueData.promptId)}`, {
-          headers: { authorization: `Bearer ${localToken}` }
-        });
-        const result = await check.json().catch(() => ({}));
-        if (!check.ok) throw new Error(result.message || result.error || 'Não foi possível consultar a geração.');
-        if (result.state === 'completed') {
-          await request('/video/local/complete', session!, { method: 'POST', body: JSON.stringify({ attemptId }) });
-          attemptId = '';
-          setLocalVideoJob(result);
-          setNotice('Vídeo local concluído. O arquivo permanece neste computador.');
-          return;
-        }
-        if (result.state === 'failed') throw new Error('O ComfyUI informou falha na geração. Verifique os logs locais e a compatibilidade da GPU.');
-      }
-      throw new Error('A geração ainda está em andamento. Volte a consultar o estado no agente local.');
-    } catch (e: any) {
-      if (attemptId && session) {
-        await request('/video/local/cancel', session, { method: 'POST', body: JSON.stringify({ attemptId }) }).catch(() => null);
-      }
-      setLocalError(e.message); setError(e.message);
-      setLocalVideoJob((old: any) => old ? { ...old, state: 'failed' } : null);
-      if (String(e.message).toLowerCase().includes('teste') || String(e.message).toLowerCase().includes('plano')) setView('plans');
-    }
-    finally { setLocalBusy(false); }
-  }
-
-  async function downloadLocalVideo() {
-    if (!localToken || !localVideoJob?.video?.downloadPath) return;
-    try {
-      const response = await fetch(`http://127.0.0.1:4317${localVideoJob.video.downloadPath}`, {
-        headers: { authorization: `Bearer ${localToken}` }
-      });
-      if (!response.ok) throw new Error('Não foi possível baixar o vídeo local.');
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl; anchor.download = 'max-ai-video.mp4'; anchor.click();
-      URL.revokeObjectURL(objectUrl);
-    } catch (e: any) { setLocalError(e.message); }
-  }
-
   function disconnectLocalAgent() {
     setLocalToken('');
     sessionStorage.removeItem('max-ai-local-token');
     setLocalChatAnswer('');
-    setLocalVideoJob(null);
     setUseLocalChat(false);
     setNotice('Pareamento local removido deste navegador.');
   }
@@ -1473,15 +1343,15 @@ export default function App() {
               <div className="panel plan-card">
                 <div className="eyebrow">{t('Plano atual').toUpperCase()}</div>
                 <h3>{planName}</h3>
-                <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? 'Acesso por 30 dias, com clipes curtos gerados localmente pelo Wan 2.2.' : 'Assine o MAX AI Completo para continuar com todos os recursos.'}</p>
+                <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? t('Video plan external description') : 'Assine o MAX AI Completo para continuar com todos os recursos.'}</p>
                 <div className="plan-price">{subscription?.planId === 'VIDEO_PRO' ? `R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}` : 'Grátis'}<small>{subscription?.planId === 'VIDEO_PRO' ? '/ 30 dias' : ''}</small></div>
                 <ul>
                   <li><Check size={16} /> Chat com IA + comandos por voz</li>
                   <li><Check size={16} /> Histórico persistente de conversas</li>
                   <li><Check size={16} /> Criação audiovisual</li>
                   <li><Check size={16} /> Fábrica de sites, SaaS e aplicativos com ZIP</li>
-                  <li><Check size={16} /> Geração local de clipes curtos com Wan 2.2</li>
-                  <li><Check size={16} /> Sem chave de API de IA; processamento no seu computador</li>
+                  <li><Check size={16} /> {t('IMA Video external plan feature')}</li>
+                  <li><Check size={16} /> {t('Optional local Qwen plan feature')}</li>
                 </ul>
                 {subscription?.planId !== 'VIDEO_PRO' && (
                   <>

@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { env } from './config/env.js';
 import { apiRouter } from './routes/index.js';
 import { checkFfmpegAvailable } from './services/subscription.js';
-import { storeMode } from './store.js';
+import { storeMode, getRecord } from './store.js';
 import { firebaseAdminReady } from './config/firebaseAdmin.js';
 
 export const app = express();
@@ -37,13 +37,25 @@ app.use(cors({
 
 app.use(express.json({ limit: '1mb' }));
 
-app.get('/health', (_req, res) => {
+app.get('/health', async (_req, res) => {
+  const storageMode = storeMode();
+  const persistentStorageConfigured = !storageMode.startsWith('arquivo local');
+  let persistentStorageReachable = false;
+  if (persistentStorageConfigured) {
+    try {
+      await getRecord('appConfig', 'public');
+      persistentStorageReachable = true;
+    } catch {
+      // Report readiness without leaking provider/database errors from a public endpoint.
+    }
+  }
   res.json({
     ok: true,
     service: 'max-ia-api',
     version: '1.1.0',
-    storage: storeMode(),
-    persistentStorageConfigured: !storeMode().startsWith('arquivo local'),
+    storage: storageMode,
+    persistentStorageConfigured,
+    persistentStorageReachable,
     authProvider: env.authProvider,
     authConfigured: env.authProvider === 'supabase'
       ? Boolean(env.supabaseUrl && env.supabasePublishableKey)

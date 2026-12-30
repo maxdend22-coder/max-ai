@@ -706,6 +706,7 @@ export default function App() {
     sessionStorage.removeItem('max-ai-local-token');
     setLocalChatAnswer('');
     setLocalVideoJob(null);
+    setSoftwareUseLocalQwen(false);
     setNotice('Pareamento local removido deste navegador.');
   }
 
@@ -715,6 +716,7 @@ export default function App() {
     setMemories([]); setCharge(null); setSoftwareProjects([]); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
     setError(''); setNotice('');
     sessionStorage.removeItem('max-ai-local-token'); setLocalToken('');
+    setSoftwareUseLocalQwen(false);
   }
   async function installApp() {
     if (installPrompt) { await installPrompt.prompt(); setInstallPrompt(null); }

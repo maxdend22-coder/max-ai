@@ -1,36 +1,42 @@
-# Segredos, conexão local e ativação segura
+# Segredos e ativação segura — MAX AI
 
-## Motores de inteligência artificial
+## Motores de IA
 
-A MAX AI usa modelos executados no computador do usuário. Não há chave de API de IA para cadastrar:
+A MAX AI não requer chave de API de IA:
 
-- Conversa e programação: Qwen via Ollama.
-- Geração de vídeo: Wan 2.2 via ComfyUI.
-- O pareamento entre PWA e aplicativo MAX AI Local usa código temporário e token local. O token não é uma chave de provedor em nuvem.
+- Chat e programação: Qwen executado via Ollama no MAX AI Local do próprio cliente.
+- Geração de vídeo: Wan 2.1 T2V 1.3B executado no navegador com Diffusers.js/WebGPU.
+- O vídeo não exige Gemini, API key, ComfyUI ou Ollama. O primeiro download do modelo é de aproximadamente 6,7 GB e exige consentimento, WebGPU, memória, armazenamento e codec MP4 compatível.
+- O fallback IMA é externo e só pode ser aberto depois de ação explícita e aviso de privacidade.
 
-## Banco de dados e autenticação
+## Backend e autenticação
 
-Configure apenas no backend:
+Configurar no cofre do backend, nunca no bundle frontend:
 
-- `AUTH_PROVIDER`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` conforme o ambiente.
-- Se usar Firebase legado: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`.
-- `OWNER_EMAILS` para a lista de proprietários autorizados.
-- `CLIENT_ORIGIN`, `OWNER_ORIGIN`, `CORS_ORIGINS` para os endereços corretos.
+- AUTH_PROVIDER=supabase
+- SUPABASE_URL
+- SUPABASE_PUBLISHABLE_KEY
+- SUPABASE_SECRET_KEY
+- OWNER_EMAILS — somente os endereços autorizados pelo proprietário
+- CLIENT_ORIGIN e CORS_ORIGINS com os domínios Cliente válidos
+- NODE_ENV=production e DEV_AUTH_ENABLED=false em Production
 
-Nunca use chaves privadas com prefixo `VITE_`; o frontend recebe somente credenciais públicas destinadas ao navegador.
+Se o ambiente legado usar Firebase, as credenciais FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL e FIREBASE_PRIVATE_KEY também ficam somente no backend.
 
-## Conta Sicoob de recebimento
+O frontend recebe apenas variáveis publicáveis apropriadas ao navegador, como VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY. Nunca usar prefixo VITE_ em segredo, chave privada ou credencial bancária.
 
-A seção Integrações do painel do proprietário permite salvar agência/cooperativa, conta, tipo da conta e chave Pix de recebimento. Esses dados identificam a conta destino, mas **não significam que a API esteja conectada**.
+O Console do Proprietário é privado: não publicar bundle, PWA, domínio ou rota /owner publicamente. O papel owner é decidido somente no backend por OWNER_EMAILS; metadados e papel persistido não concedem privilégio.
 
-Antes de receber mensalidades automaticamente, o proprietário precisa confirmar com o Sicoob que a conta PJ é elegível e ativar/contratar o Pix Automático. A integração técnica ainda depende das credenciais e dos escopos liberados pelo banco, do certificado exigido para mTLS, do cadastro de notificações e da homologação.
+## Conta Sicoob
 
-Client Secret, certificado A1/PFX, chave privada e senha do certificado devem ficar somente em Secrets do backend. Nunca os envie no chat, não os salve no GitHub e não os coloque no frontend. Não solicite nem armazene senha do Internet Banking.
+Salvar agência, conta e chave Pix de recebimento não conecta uma API bancária. A integração Pix Automático ainda depende de habilitação da conta PJ, credenciais oficiais, certificado/mTLS, webhook e homologação.
+
+Client Secret, certificado, chave privada e senha do certificado devem ficar somente em Secrets do backend depois de fornecidos oficialmente pelo Sicoob. Nunca enviar no chat, salvar no GitHub, colocar em VITE_ ou solicitar senha de Internet Banking.
 
 ## Pagamentos
 
-O plano comercial configurado é R$ 180 por 30 dias. A emissão de cobranças permanece bloqueada até que o Sicoob libere o produto, a integração passe por homologação e a conciliação confirme a liquidação. O cliente precisa autorizar a recorrência no banco dele. Nunca ative um plano com base em captura de tela ou comprovante manual.
+O plano definido é MAX AI Completo por R$ 180/30 dias. A cobrança permanece bloqueada até a integração Sicoob ser implementada e homologada. A confirmação bancária precisa ser idempotente e comprovar liquidação antes de ativar o plano. Não usar captura de tela ou comprovante manual como substituto.
 
-## Vídeo
+## Configuração local
 
-Não configurar gateway HTTP, API key, mock ou provedor externo. A geração de vídeo é local no computador do usuário. Veja `docs/LOCAL_AI_ENGINES.md` para instalar o MAX AI Local, Ollama, ComfyUI e Wan 2.2.
+MAX AI Local e Ollama usam pareamento temporário com o computador do cliente. O token local não é uma chave de provedor cloud; não o compartilhe com terceiros.

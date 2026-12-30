@@ -343,28 +343,22 @@ export function getIntegrationsStatus() {
           : 'Cadastre seu e-mail em OWNER_EMAILS para proteger o acesso administrativo em produção.',
       },
       {
-        id: 'gemini',
-        name: 'Google Gemini (Chat & Fábrica de Projetos)',
+        id: 'local-ai',
+        name: 'Qwen local (Ollama)',
         category: 'Inteligência Artificial',
-        configured: Boolean(env.geminiApiKey),
-        mode: env.geminiApiKey ? `models: ${env.geminiModel} / ${env.geminiSoftwareModel}` : (env.devMockAi ? 'demo-local' : 'missing'),
-        requiredEnv: ['GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_SOFTWARE_MODEL'],
-        note: env.geminiApiKey
-          ? `Chave presente no backend (chat: ${env.geminiModel}, software: ${env.geminiSoftwareModel}).`
-          : 'Adicione GEMINI_API_KEY nos segredos do backend para respostas e projetos gerados por IA real.',
+        configured: false,
+        mode: 'per-device',
+        requiredEnv: [],
+        note: 'A MAX AI não usa Gemini nem chaves de API de IA. Cada cliente conecta o MAX AI Local e executa Qwen no próprio computador; o painel não vê modelos instalados nos dispositivos dos clientes.',
       },
       {
-        id: 'video',
-        name: 'Provedor de Vídeo IA',
-        category: 'Geração Audiovisual',
-        configured: env.videoProviderMode === 'http' && Boolean(env.videoProviderUrl && env.videoProviderApiKey),
-        mode: env.videoProviderMode,
-        requiredEnv: ['VIDEO_PROVIDER_MODE', 'VIDEO_PROVIDER_URL', 'VIDEO_PROVIDER_API_KEY', 'VIDEO_STORAGE_DIR'],
-        note: env.videoProviderMode === 'http' && env.videoProviderUrl && env.videoProviderApiKey
-          ? 'Gateway HTTP de vídeo configurado.'
-          : env.videoProviderMode === 'mock'
-            ? 'Modo mock ativo (gera vídeo sintético com FFmpeg para teste). Conecte um gateway real conforme docs/VIDEO_PROVIDER.md.'
-            : 'Desativado: projetos ficam em aguardando provedor até configurar VIDEO_PROVIDER_MODE=http, URL e chave.',
+        id: 'wan22-local',
+        name: 'Wan 2.2 (ComfyUI local)',
+        category: 'Geração de vídeo',
+        configured: false,
+        mode: 'per-device',
+        requiredEnv: [],
+        note: 'Vídeos são gerados no computador do cliente com Wan 2.2 + ComfyUI, sem chave de API. A disponibilidade depende da instalação dos modelos, espaço em disco e hardware compatível.',
       },
       {
         id: 'ffmpeg',
@@ -411,8 +405,8 @@ export async function getPublicConfig() {
     plans: publicPlans,
     trial: { hours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds },
     paid: { priceBRL: env.paidPriceBrl, durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds },
-    videoProviderMode: env.videoProviderMode,
-    aiConfigured: Boolean(env.geminiApiKey),
+    videoMode: 'wan22-local',
+    aiMode: 'local-only',
   };
 }
 

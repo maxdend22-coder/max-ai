@@ -88,10 +88,13 @@ function parseModelJson(text: string): any {
 
 function normalizeGenerated(data: any): Pick<SoftwareProject, 'summary' | 'architecture' | 'steps' | 'files' | 'runInstructions' | 'deployInstructions' | 'limitations'> {
   const filesRaw = Array.isArray(data.files) ? data.files : [];
-  const files: SoftwareFile[] = filesRaw.slice(0, 16).map((file: any) => ({
-    path: cleanText(file.path, 120).replace(/\\/g, '/').replace(/^\/+/, ''),
-    content: String(file.content ?? '').slice(0, 60000),
-  })).filter((file: SoftwareFile) => file.path && !file.path.includes(':') && !file.path.split('/').some((part) => part === '..' || part === '.') && file.content.length > 0);
+  const files: SoftwareFile[] = filesRaw.slice(0, 16)
+    .filter((file: any) => file && typeof file === 'object' && !Array.isArray(file))
+    .map((file: any) => ({
+      path: cleanText(file.path, 120).replace(/\\/g, '/').replace(/^\/+/, ''),
+      content: typeof file.content === 'string' ? file.content.slice(0, 60000) : '',
+    }))
+    .filter((file: SoftwareFile) => file.path && !file.path.includes(':') && !file.path.includes('\0') && !file.path.split('/').some((part) => !part || part === '..' || part === '.') && file.content.length > 0);
   const uniqueFiles: SoftwareFile[] = Array.from(new Map<string, SoftwareFile>(files.map((file: SoftwareFile) => [file.path, file])).values());
   const totalBytes = uniqueFiles.reduce((sum: number, file: SoftwareFile) => sum + Buffer.byteLength(file.content, 'utf8'), 0);
   if (!uniqueFiles.length || totalBytes > 300_000) throw new Error('O projeto gerado excedeu o formato permitido. Reduza o escopo e tente novamente.');

@@ -280,7 +280,7 @@ apiRouter.get('/video/projects', requireAuth, async (req, res) => {
 apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    // Check eligibility without starting the trial: hardware/ComfyUI can still fail.
+    // Check eligibility without starting the trial: the browser GPU, model load or local generation can still fail.
     await assertModeAccess(user, 'video', false);
     const attemptId = randomUUID();
     const createdAt = Date.now();
@@ -288,9 +288,10 @@ apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, 
       uid: user.uid,
       status: 'authorized',
       createdAt,
-      expiresAt: createdAt + 15 * 60 * 1000,
+      // Browser-local video generation may take much longer than a desktop ComfyUI job.
+      expiresAt: createdAt + 2 * 60 * 60 * 1000,
     }, false);
-    res.json({ ok: true, provider: 'wan22-local', attemptId });
+    res.json({ ok: true, provider: 'wan21-webgpu-local', attemptId });
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_ACCESS_ERROR', message: error.message || 'Não foi possível autorizar a geração local.' });
   }

@@ -13,7 +13,7 @@ Nenhuma chave de API é necessária para os modelos locais. O cliente fornece o 
 - Runtime: Ollama, API local em `127.0.0.1:11434`.
 - Modelo preferencial para programação: `qwen3-coder:30b`, somente em máquinas que passem na verificação de RAM/VRAM.
 - Perfil de compatibilidade: oferecer um modelo menor da família Qwen Coder (por exemplo, `qwen2.5-coder:7b`) em máquinas modestas; não tentar baixar o modelo grande automaticamente.
-- Responsabilidades: chat, planejamento, código, criação de sites/projetos, revisão e assistência de tarefas.
+- Responsabilidades: chat, planejamento, código, revisão e geração local de projetos de sites, SaaS e PWAs. Quando o cliente pareia o computador e instala o Qwen, a Fábrica de Projetos pode pedir o JSON estruturado ao modelo local, validar os arquivos no backend e salvá-los na conta para edição, prévia e exportação ZIP.
 - Referência: https://ollama.com/library/qwen3-coder
 
 ### 2. Geração de vídeo: ComfyUI + Wan 2.2 TI2V-5B
@@ -37,7 +37,7 @@ Nenhuma chave de API é necessária para os modelos locais. O cliente fornece o 
 6. A PWA detecta o agente local e oferece "Usar IA deste computador". Se não estiver instalado ou não for compatível, mantém os caminhos atuais da nuvem sem falhar.
 7. O roteador encaminha chat/código para Ollama e geração de vídeo para ComfyUI. A IA principal pode preparar prompts/roteiros e enviar tarefas para a fábrica de vídeo; não expor shell ou execução arbitrária de comandos ao modelo.
 8. Vídeos e artefatos locais permanecem no computador do cliente por padrão. Upload para a nuvem somente após ação explícita do cliente.
-9. Manter os endpoints e provedores atuais como fallback opcional. Não ativar cobrança, novas assinaturas ou provedores pagos.
+9. Manter os endpoints e provedores atuais como fallback opcional. Os modelos locais não criam cobrança por chamada; o acesso comercial às ferramentas da MAX AI continua sujeito ao plano único Completo de R$ 180 por 30 dias. Não ativar provedores pagos adicionais sem aprovação do proprietário.
 
 ## Regras de compatibilidade e segurança
 
@@ -50,7 +50,21 @@ Nenhuma chave de API é necessária para os modelos locais. O cliente fornece o 
 - Não incluir pesos de modelos no repositório nem no instalador; baixar de fontes oficiais durante a configuração.
 - Exibir atribuições/licenças e manter manifestos com versões, hashes e origens dos componentes.
 
-## Plano de implementação e validação
+## Estado de implementação e validação
+
+- [x] Agente local Windows x64, endpoint em loopback, pareamento por código temporário e token aleatório.
+- [x] Tela PWA para detectar o agente, parear o computador, testar Qwen e iniciar downloads explicitamente.
+- [x] Workflow texto-para-vídeo Wan 2.2 TI2V-5B e instalação dos modelos com confirmação e verificação de espaço.
+- [x] Fábrica de Projetos: opção para gerar site, SaaS ou PWA diretamente com Qwen local; importação autenticada, validação de arquivos, persistência na conta, editor, prévia e exportação ZIP.
+- [x] CI de sintaxe/testes do agente local, testes do backend e build dos PWAs aprovados no commit validado.
+- [x] Instalador Windows NSIS x64 compilado pelo GitHub Actions e guardado como artefato de CI.
+- [ ] Instalar e executar o instalador em uma máquina Windows limpa.
+- [ ] Testar download e inferência real do Qwen em máquina do cliente.
+- [ ] Testar geração real de vídeo Wan em GPU compatível, incluindo VRAM, tempo, cancelamento e recuperação.
+- [ ] Testar permissão de rede local (Private Network Access/CORS) em navegadores reais.
+- [ ] Executar fluxo ponta a ponta no Preview e revisão final de segurança antes de qualquer lançamento.
+
+## Plano de validação restante
 
 - [ ] Fase 1: agente local Windows, diagnóstico de hardware, pareamento seguro e tela de status.
 - [ ] Fase 2: instalar/gerenciar Ollama e validar chat local com modelo Qwen pequeno.

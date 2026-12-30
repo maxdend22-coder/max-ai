@@ -713,3 +713,9 @@ body{background:radial-gradient(ellipse at 72% -18%,rgba(17,72,180,.38),transpar
 .region-select,.language-select{color:#d5e8ff}
 .status-dot{margin-right:8px}
 @media(max-width:650px){.sidebar{background:linear-gradient(180deg,#030b20,#061633)}.topbar{background:#030b20}}
+
+
+/* MAX AI corporate mark: flat, clean, balanced */
+.brand-mark{border:1px solid #29486f;background:#07162b;box-shadow:none}
+.brand-mark.small{border-radius:10px}
+.brand-image{object-fit:contain;padding:3px}

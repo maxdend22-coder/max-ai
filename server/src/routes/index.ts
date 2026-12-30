@@ -15,7 +15,6 @@ import {
   adminUpdateUser,
   getIntegrationsStatus,
 } from '../services/subscription.js';
-import { generateText } from '../providers/gemini.js';
 import { createVideoProject, getProjectsForUser } from '../services/videoOrchestrator.js';
 import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, validateSoftwareProjectRequest, validateLocalSoftwareProjectRequest, type SoftwareProject } from '../services/softwareBuilder.js';
 
@@ -146,58 +145,11 @@ apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (re
   }
 });
 
-apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
-  try {
-    const user = (req as AuthedRequest).user!;
-    const prompt = String(req.body?.message || '').trim();
-    if (!prompt || prompt.length > 30000) {
-      return res.status(400).json({ error: 'INVALID_MESSAGE', message: 'Envie uma mensagem de até 30.000 caracteres.' });
-    }
-    await assertModeAccess(user, 'general', false);
-    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
-      role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
-      content: String(entry.content || '').slice(0, 10000),
-    })) : [];
-    const useMemory = req.body?.useMemory === true;
-    const savedMemories = useMemory ? (await listRecords('memories')).filter((entry) => entry.uid === user.uid && !entry.deleted).slice(0, 15) : [];
-    const memoryContext = savedMemories.map((entry) => String(entry.content || '')).join('\n');
-    const language = String(req.body?.language || 'pt-BR').slice(0, 16);
-    const result = await generateText(prompt, history, memoryContext, undefined, false, language);
-    await assertModeAccess(user, 'general');
-
-    // Optional backend chat history persistence.
-    let sessionId = typeof req.body?.sessionId === 'string' && req.body.sessionId.trim() ? req.body.sessionId.trim().slice(0, 80) : '';
-    const now = Date.now();
-    if (sessionId) {
-      const existing = await getRecord('chatSessions', sessionId);
-      if (existing && existing.uid === user.uid) {
-        const previousMessages = Array.isArray(existing.messages) ? existing.messages : [];
-        const updatedMessages = [
-          ...previousMessages,
-          { role: 'user', content: prompt, at: now },
-          { role: 'assistant', content: result.text, demo: result.demo, at: Date.now() },
-        ].slice(-100);
-        const title = existing.title === 'Nova conversa' || !existing.title ? prompt.slice(0, 60) : existing.title;
-        await setRecord('chatSessions', sessionId, { title, messages: updatedMessages, updatedAt: Date.now() }, true);
-      } else {
-        sessionId = '';
-      }
-    }
-    if (!sessionId && req.body?.persist !== false) {
-      sessionId = randomUUID();
-      const title = prompt.slice(0, 60) || 'Nova conversa';
-      const messages = [
-        ...history.map((m: { role: 'user' | 'assistant'; content: string }) => ({ ...m, at: now })),
-        { role: 'user', content: prompt, at: now },
-        { role: 'assistant', content: result.text, demo: result.demo, at: Date.now() },
-      ].slice(-100);
-      await setRecord('chatSessions', sessionId, { sessionId, uid: user.uid, title, messages, createdAt: now, updatedAt: Date.now() }, false);
-    }
-
-    res.json({ ...result, sessionId: sessionId || undefined });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'AI_ERROR', message: error.message || 'Falha na IA.' });
-  }
+apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (_req, res) => {
+  return res.status(410).json({
+    error: 'CLOUD_AI_REMOVED',
+    message: 'A MAX AI não usa mais Gemini nem outro provedor de IA em nuvem. Conecte o MAX AI Local e use Qwen (Ollama) neste computador.',
+  });
 });
 
 /* ---------------- Software Builder / Project Factory ---------------- */
@@ -323,6 +275,16 @@ apiRouter.post('/video/projects', requireAuth, videoLimiter, async (req, res) =>
 apiRouter.get('/video/projects', requireAuth, async (req, res) => {
   const user = (req as AuthedRequest).user!;
   res.json(await getProjectsForUser(user.uid));
+});
+
+apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    await assertModeAccess(user, 'video');
+    res.json({ ok: true, provider: 'wan22-local' });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_ACCESS_ERROR', message: error.message || 'Não foi possível autorizar a geração local.' });
+  }
 });
 
 apiRouter.delete('/video/projects/:projectId', requireAuth, async (req, res) => {
@@ -477,6 +439,49 @@ apiRouter.get('/owner/integrations', requireAuth, requireOwner, async (_req, res
   res.json(getIntegrationsStatus());
 });
 
+// Apenas dados de identificação da conta de recebimento. Certificado, chave privada,
+// senha bancária e Client Secret nunca passam pelo navegador nem são armazenados aqui.
+apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, async (_req, res) => {
+  const config = await getRecord('ownerIntegrations', 'sicoob');
+  res.json(config || {
+    institution: 'Sicoob',
+    agency: '',
+    accountNumber: '',
+    accountType: 'corrente',
+    pixKey: '',
+    pixKeyType: 'aleatoria',
+    pixAutomaticContracted: false,
+  });
+});
+
+apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, async (req, res) => {
+  const current = await getRecord('ownerIntegrations', 'sicoob');
+  const agency = String(req.body?.agency || '').trim().slice(0, 20);
+  const accountNumber = String(req.body?.accountNumber || '').trim().slice(0, 30);
+  const accountType = req.body?.accountType === 'poupanca' ? 'poupanca' : 'corrente';
+  const pixKey = String(req.body?.pixKey || '').trim().slice(0, 140);
+  const pixKeyType = ['cpf', 'cnpj', 'email', 'telefone', 'aleatoria'].includes(String(req.body?.pixKeyType))
+    ? String(req.body.pixKeyType) : 'aleatoria';
+  const pixAutomaticContracted = req.body?.pixAutomaticContracted === true;
+  if (!agency || !accountNumber || !pixKey) {
+    return res.status(400).json({ error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED', message: 'Informe agência, conta e chave Pix da conta recebedora.' });
+  }
+  const saved = {
+    institution: 'Sicoob',
+    agency,
+    accountNumber,
+    accountType,
+    pixKey,
+    pixKeyType,
+    pixAutomaticContracted,
+    updatedAt: Date.now(),
+    configuredForReceiving: true,
+    apiConnectionStatus: 'pending_credentials_and_homologation',
+  };
+  await setRecord('ownerIntegrations', 'sicoob', saved, Boolean(current));
+  res.json({ ok: true, config: saved, connected: false });
+});
+
 apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (_req, res) => {
   return res.status(409).json({
     error: 'AUTOMATIC_PAYMENT_ONLY',
@@ -503,7 +508,7 @@ apiRouter.get('/owner/health', requireAuth, requireOwner, (_req, res) => {
     nodeEnv: env.nodeEnv,
     videoProviderMode: env.videoProviderMode,
     demoAuth: env.devAuthEnabled,
-    aiConfigured: Boolean(env.geminiApiKey),
+    aiMode: 'local-only',
   });
 });
 

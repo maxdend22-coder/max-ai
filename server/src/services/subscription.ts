@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { env } from '../config/env.js';
 import { firebaseAdminReady } from '../config/firebaseAdmin.js';
 import { activatePaidSubscription, getRecord, listRecords, setRecord, storeMode } from '../store.js';
@@ -219,6 +218,9 @@ export async function adminUpdateUser(
   const now = Date.now();
   const patch: Record<string, any> = { updatedAt: now, updatedBy: actorUid };
 
+  if (updates.role === 'owner' && !env.ownerEmails.includes(String(existing.email || '').trim().toLowerCase())) {
+    throw Object.assign(new Error('Somente e-mails autorizados em OWNER_EMAILS podem ter papel de proprietário.'), { status: 403, code: 'OWNER_ROLE_ALLOWLIST_ONLY' });
+  }
   if (updates.role === 'owner' || updates.role === 'client') {
     if (uid === actorUid && updates.role !== 'owner') {
       throw Object.assign(new Error('Você não pode remover sua própria permissão de proprietário.'), { status: 400, code: 'CANNOT_DEMOTE_SELF' });
@@ -275,17 +277,7 @@ export async function adminUpdateUser(
   return { ...(await getRecord('users', uid)) };
 }
 
-export function checkFfmpegAvailable(): boolean {
-  try {
-    const result = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore', timeout: 3000 });
-    return result.status === 0;
-  } catch {
-    return false;
-  }
-}
-
 export function getIntegrationsStatus() {
-  const ffmpegAvailable = checkFfmpegAvailable();
   return {
     environment: {
       nodeEnv: env.nodeEnv,
@@ -351,24 +343,13 @@ export function getIntegrationsStatus() {
         note: 'A MAX AI não usa chaves de API para inteligência artificial. Cada cliente conecta o MAX AI Local e executa Qwen no próprio computador; o painel não vê modelos instalados nos dispositivos dos clientes.',
       },
       {
-        id: 'wan22-local',
-        name: 'Wan 2.2 (ComfyUI local)',
+        id: 'wan21-webgpu-local',
+        name: 'Wan 2.1 (WebGPU no navegador)',
         category: 'Geração de vídeo',
-        configured: false,
-        mode: 'per-device',
+        configured: true,
+        mode: 'browser-local-webgpu',
         requiredEnv: [],
-        note: 'Vídeos são gerados no computador do cliente com Wan 2.2 + ComfyUI, sem chave de API. A disponibilidade depende da instalação dos modelos, espaço em disco e hardware compatível.',
-      },
-      {
-        id: 'ffmpeg',
-        name: 'FFmpeg (Montagem de MP4)',
-        category: 'Processamento de Mídia',
-        configured: ffmpegAvailable,
-        mode: ffmpegAvailable ? 'installed' : 'missing',
-        requiredEnv: [],
-        note: ffmpegAvailable
-          ? 'FFmpeg encontrado no servidor e pronto para concatenar clipes MP4.'
-          : 'FFmpeg não encontrado neste ambiente. No Replit/Docker ele já está incluído via replit.nix e Dockerfile.',
+        note: 'O Estúdio de Vídeos já inclui o motor Wan 2.1 T2V no navegador e exporta MP4 no aparelho, sem ComfyUI, Ollama, agente desktop ou chave de API. Cada cliente ainda precisa de WebGPU, codificação compatível e espaço/memória para baixar o modelo (~6,7 GB); a validação final em aparelhos físicos permanece obrigatória.',
       },
       {
         id: 'sicoob',
@@ -404,7 +385,7 @@ export async function getPublicConfig() {
     plans: publicPlans,
     trial: { hours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds },
     paid: { priceBRL: env.paidPriceBrl, durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds },
-    videoMode: 'wan22-local',
+    videoMode: 'wan21-webgpu-local',
     aiMode: 'local-only',
   };
 }

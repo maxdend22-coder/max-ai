@@ -1,12 +1,12 @@
 # Pendências obrigatórias antes do lançamento da MAX AI
 
-A branch de Preview já contém os PWAs separados, API Node, Supabase Auth/PostgreSQL, agente local Qwen/Wan e uma integração Mercado Pago em preparação. Isso não é ainda uma autorização para vender nem para publicar em Produção.
+A branch de Preview já contém os PWAs separados, API Node, Supabase Auth/PostgreSQL e agente local Qwen/Wan. O recebimento será por Pix direto na conta Sicoob do proprietário; a integração Sicoob ainda precisa de implementação e homologação. Isso não é ainda uma autorização para vender nem para publicar em Produção.
 
 ## Bloqueios operacionais restantes
 
 1. **Auth Preview:** adicionar os aliases de Cliente e Proprietário à allowlist de redirect URLs do Supabase; criar/confirmar a conta autorizada do Proprietário; testar cadastro e login em navegador real.
-2. **Conta recebedora:** criar o aplicativo Mercado Pago Developers, ativar OAuth Authorization Code + PKCE, cadastrar callback e webhook, inserir Client ID/Client Secret/Webhook Secret no cofre Preview e conectar a conta recebedora pelo painel Proprietário. As variáveis públicas de callback/webhook e a chave criptográfica do Preview já estão preparadas.
-3. **Pix real:** executar compra em ambiente de teste; validar QR Code/Copia e Cola, evento webhook assinado, consulta server-side, valor/conta/moeda, idempotência, pagamentos pendentes/recusados, reembolsos e estorno/contestações. Não mudar para credenciais live antes de aprovação.
+2. **Conta recebedora Sicoob:** confirmar habilitação da conta para API Pix Recebimentos com a cooperativa; criar/autorizar o aplicativo no Portal Developers; obter credenciais e certificado para mTLS; definir a chave Pix recebedora; confirmar URLs oficiais de API/token e webhook. Inserir todo material sensível somente em Secrets do backend Preview.
+3. **Pix Sicoob:** implementar emissão de cobrança dinâmica, QR Code/Copia e Cola, consulta e webhook protegido por mTLS conforme o contrato oficial; testar pagador de outro banco, valor/chave/txid, idempotência, expiração, notificações repetidas/atrasadas e conciliação server-side. Não usar credenciais live antes da homologação.
 4. **Instalador Windows:** instalar o artefato NSIS x64 em Windows limpo; verificar instalação, inicialização, pareamento, atualizações, encerramento e remoção.
 5. **IA local:** testar Qwen/Ollama em máquina real; gerar resposta, criar projeto pela Fábrica e salvar/exportar. Testar Wan/ComfyUI em GPU compatível, VRAM, tempo, cancelamento, saída e recuperação de falha.
 6. **Navegadores:** testar Private Network Access, CORS e permissões do agente local nos navegadores suportados.
@@ -16,19 +16,16 @@ A branch de Preview já contém os PWAs separados, API Node, Supabase Auth/Postg
 10. **Legal e operação:** publicar termos, privacidade, cancelamento/reembolso, uso justo e suporte; revisar LGPD (incluindo tratamento de CPF no pagamento), retenção/exclusão, backups, logs, monitoramento, alertas e resposta a incidentes.
 11. **Produção:** revisar variáveis, domínios HTTPS, redirect OAuth e webhook em produção separadamente. Executar checklist completo e só então autorizar PR/merge/deploy.
 
-## Mercado Pago — o que já foi preparado no código
+## Sicoob — integração escolhida
 
-- OAuth Code + PKCE iniciado pelo Painel do Proprietário.
-- Tokens OAuth armazenados criptografados no backend com AES-256-GCM.
-- Pix com chave de idempotência, QR Code, Pix Copia e Cola e URL do ticket.
-- Validação HMAC do webhook e verificação server-side do pagamento.
-- Conferência de external reference, ID da cobrança, conta recebedora, valor e BRL antes de conceder o plano.
-- Idempotência transacional no PostgreSQL com marcador único por pagamento; duas chamadas simultâneas para o mesmo pagamento resultaram em uma única ativação.
-- Reembolso/chargeback do pagamento mais recente coloca a conta em estado expirado até revisão; estorno antigo não revoga renovação posterior.
-- Painel permite trocar/reautorizar a conta recebedora.
-- Estado da integração exibido na aba **Integrações**.
+- O recebedor será a conta Sicoob do proprietário.
+- Os clientes poderão pagar por qualquer instituição participante do Pix, usando QR Code dinâmico ou Pix Copia e Cola.
+- O fluxo desejado é Pix Cobrança via API Pix Recebimentos, com conciliação no backend e liberação idempotente do plano após confirmação bancária.
+- A implementação da API, autenticação mTLS, webhook seguro e testes de ponta a ponta ainda estão pendentes.
+- Não cadastrar credenciais Mercado Pago. O documento antigo foi marcado como aposentado.
+- Enquanto a integração Sicoob não estiver implementada e homologada, a criação de cobranças fica bloqueada.
 
-O fluxo permanece bloqueado até credenciais do aplicativo, webhook seguro e conta autorizada estarem configurados. As credenciais ainda precisam ser fornecidas pelo proprietário no painel seguro do provedor, nunca no chat.
+Veja `docs/PAGAMENTOS_SICOOB.md` para a arquitetura e os requisitos que precisam ser confirmados com o Sicoob.
 
 ## Motores locais
 

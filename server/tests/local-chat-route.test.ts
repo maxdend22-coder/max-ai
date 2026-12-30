@@ -141,6 +141,8 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
       method: 'PUT',
       headers: ownerHeaders,
       body: JSON.stringify({
+        companyName: 'MAX AI Tecnologia Ltda',
+        cnpj: '12345678000195',
         agency: '1234',
         accountNumber: '56789-0',
         accountType: 'corrente',
@@ -148,6 +150,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
         pixKey: 'recebimentos@maxai.example',
         pixKeyType: 'email',
         pixAutomaticContracted: false,
+        pixApiRequested: true,
       }),
     });
     assert.equal(ownerSave.status, 200);
@@ -156,10 +159,13 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(savedAccount.connected, false);
     assert.equal(savedAccount.config.pixKeyType, 'email');
     const storedAccount = await getRecord('ownerIntegrations', 'sicoob');
+    assert.equal(storedAccount?.companyName, 'MAX AI Tecnologia Ltda');
+    assert.equal(storedAccount?.cnpj, '12345678000195');
+    assert.equal(storedAccount?.pixApiRequested, true);
     assert.equal(storedAccount?.agency, '1234');
     assert.equal(storedAccount?.accountNumber, '56789-0');
     assert.equal(storedAccount?.businessAccountEligible, true);
-    assert.equal(storedAccount?.apiConnectionStatus, 'pending_credentials_and_homologation');
+    assert.equal(storedAccount?.apiConnectionStatus, 'pending_sicoob_approval_and_backend_validation');
   } finally {
     if (videoAttemptId) await deleteRecord('videoLocalAttempts', videoAttemptId).catch(() => false);
     if (savedSessionId) await deleteRecord('chatSessions', savedSessionId).catch(() => false);

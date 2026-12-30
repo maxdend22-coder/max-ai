@@ -48,7 +48,24 @@ export default function App() {
   const [personality, setPersonality] = useState('Analítica, criativa e em português brasileiro.');
   const [view, setView] = useState<'overview' | 'users' | 'payments' | 'projects' | 'integrations' | 'settings'>('overview');
   const [saving, setSaving] = useState(false);
+  const [connectingMercadoPago, setConnectingMercadoPago] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get('mercadopago');
+    if (result === 'connected') {
+      setNotice('Conta Mercado Pago autorizada. Confira o estado do webhook antes de liberar cobranças.');
+      setView('integrations');
+      url.searchParams.delete('mercadopago');
+      window.history.replaceState({}, '', url.toString());
+    } else if (result === 'error') {
+      setError('A conexão com o Mercado Pago não foi concluída. Confira as credenciais e tente novamente.');
+      setView('integrations');
+      url.searchParams.delete('mercadopago');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
 
   useEffect(() => {
     const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
@@ -144,6 +161,25 @@ export default function App() {
       await load();
     } catch (e: any) { setError(e.message); }
     finally { setSaving(false); }
+  }
+
+  async function connectMercadoPago() {
+    if (!session) return;
+    setConnectingMercadoPago(true); setNotice(''); setError('');
+    try {
+      const result = await request<{ authorizationUrl: string }>('/owner/payments/mercadopago/connect', session, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      const authorization = new URL(result.authorizationUrl);
+      if (authorization.origin !== 'https://auth.mercadopago.com') {
+        throw new Error('O endereço de autorização retornado não é confiável.');
+      }
+      window.location.assign(authorization.toString());
+    } catch (e: any) {
+      setError(e.message || 'Não foi possível iniciar a conexão Mercado Pago.');
+      setConnectingMercadoPago(false);
+    }
   }
 
   async function updateUser(uid: string, payload: Record<string, any>, successMessage: string) {
@@ -392,6 +428,39 @@ export default function App() {
                   <span><b>Modo demo auth:</b> {data.integrations?.environment?.demoAuthEnabled ? 'Ligado (somente dev)' : 'Desligado'}</span>
                 </div>
               </div>
+              <div className="owner-panel merchant-connection">
+                <div className="panel-title">
+                  <div>
+                    <b>RECEBIMENTOS DA SUA AGÊNCIA</b>
+                    <small>Conecte a conta Mercado Pago que receberá os pagamentos dos clientes.</small>
+                  </div>
+                  <span className={`state ${data.integrations?.paymentProvider?.ready ? 'completed' : 'rejected'}`}>
+                    {data.integrations?.paymentProvider?.ready ? 'Pronto para receber' : data.integrations?.paymentProvider?.connected ? 'Conexão incompleta' : 'Aguardando conexão'}
+                  </span>
+                </div>
+                {!data.integrations?.paymentProvider?.credentialsConfigured && (
+                  <p className="warning">Primeiro, cadastre no backend os dados do aplicativo Mercado Pago: Client ID, Client Secret e segredo do webhook. Nenhum desses dados deve ser inserido no navegador ou no GitHub.</p>
+                )}
+                {data.integrations?.paymentProvider?.connected && (
+                  <p className="muted">
+                    Conta vinculada: <strong>{data.integrations.paymentProvider.accountId}</strong>
+                    {' • '}
+                    {data.integrations.paymentProvider.liveMode ? 'Produção' : 'Modo de teste'}
+                  </p>
+                )}
+                {data.integrations?.paymentProvider?.connected && !data.integrations?.paymentProvider?.webhookConfigured && (
+                  <p className="warning">A conta está autorizada, mas o webhook assinado ainda não está configurado. Cobranças automáticas permanecem bloqueadas.</p>
+                )}
+                {data.integrations?.paymentProvider?.ready && (
+                  <p className="success">Sua conta está vinculada e o webhook está configurado. O Pix automático pode ser validado em ambiente de testes antes da liberação comercial.</p>
+                )}
+                {data.integrations?.paymentProvider?.canConnect && (
+                  <button className="primary" disabled={connectingMercadoPago} onClick={connectMercadoPago}>
+                    <PlugZap size={16} /> {connectingMercadoPago ? 'Abrindo Mercado Pago...' : 'Conectar minha conta Mercado Pago'}
+                  </button>
+                )}
+                <p className="tiny muted">A autorização ocorre diretamente no Mercado Pago. A MAX AI guarda tokens criptografados no backend; a conta conectada continua sendo sua.</p>
+              </div>
               <div className="integration-grid">
                 {integrations.map((item) => (
                   <article className={`owner-panel integration-card ${item.configured ? 'ok' : 'pending'}`} key={item.id}>
@@ -455,12 +524,13 @@ function PaymentsTable({ payments, verifyPayment, saving }: { payments: any[]; v
             <small>COBRANÇA #{p.paymentId.slice(0, 8)}</small>
             <b>{p.email}</b>
             <span>R$ {Number(p.amount).toFixed(2).replace('.', ',')} • {new Date(p.createdAt).toLocaleString('pt-BR')}</span>
+            {p.provider === 'mercadopago' && <em>Mercado Pago • Pix automático</em>}
             {p.proofReference && <em>Comprovante: {p.proofReference}</em>}
           </div>
           <div className="payment-status">
-            <span className={`state ${p.status.toLowerCase()}`}>{p.status === 'APPROVED' ? 'Aprovado' : p.status === 'REJECTED' ? 'Recusado' : p.status === 'PROOF_SENT' ? 'Comprovante enviado' : 'Pendente'}</span>
+            <span className={`state ${p.status === 'REVIEW_REQUIRED' ? 'rejected' : p.status.toLowerCase()}`}>{p.status === 'APPROVED' ? 'Aprovado' : p.status === 'REJECTED' ? 'Recusado' : p.status === 'PROOF_SENT' ? 'Comprovante enviado' : p.status === 'REVIEW_REQUIRED' ? 'Exige revisão' : 'Pendente'}</span>
           </div>
-          {p.status !== 'APPROVED' && p.status !== 'REJECTED' && (
+          {p.provider !== 'mercadopago' && p.status !== 'APPROVED' && p.status !== 'REJECTED' && (
             <div className="payment-actions">
               <button disabled={saving || p.status !== 'PROOF_SENT'} className="approve" onClick={() => verifyPayment(p.paymentId, true)}><Check size={14} /> Aprovar</button>
               <button disabled={saving} className="reject" onClick={() => verifyPayment(p.paymentId, false)}><X size={14} /> Recusar</button>

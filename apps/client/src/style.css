@@ -63,3 +63,14 @@
 .local-chat-link{border:0;background:transparent;color:#59dce7;cursor:pointer;font:inherit;font-size:10px}
 .local-chat-link:hover{text-decoration:underline}
 @media(max-width:850px){.panel-heading{flex-wrap:wrap}.local-chat-toggle{margin-left:0}}
+
+/* Checkout Pix: CPF minimizado e QR Code */
+.payer-identification{display:grid;gap:7px;margin:14px 0;color:#b9d7e8;font-size:11px;font-weight:700}
+.payer-identification input{width:100%;padding:11px 12px;border:1px solid #29445c;border-radius:10px;background:#081727;color:#f1fbff;outline:none}
+.payer-identification small{font-size:10px;line-height:1.5;color:#7f9ab0;font-weight:400}
+.mercadopago-pix{display:grid;justify-items:center;gap:12px;margin-top:14px;padding:14px;border:1px solid #244b60;border-radius:12px;background:#091b2b}
+.mercadopago-pix img{display:block;width:min(220px,100%);height:auto;padding:8px;border-radius:10px;background:#fff}
+.mercadopago-pix label{display:grid;width:100%;gap:7px;color:#a9c8d9;font-size:11px}
+.mercadopago-pix textarea{width:100%;resize:vertical;padding:10px;border:1px solid #2c5369;border-radius:9px;background:#061321;color:#d7f5ff;font:10px/1.5 'DM Mono',monospace;overflow-wrap:anywhere}
+.mercadopago-pix a{color:#6fe3ee;font-size:11px;text-decoration:underline}
+.mercadopago-pix small{color:#8ca9bf;font-size:10px}

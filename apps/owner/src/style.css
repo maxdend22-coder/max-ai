@@ -34,3 +34,9 @@
 .env-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .env-tags code{padding:3px 7px;border-radius:6px;border:1px solid #313a5d;background:#090f20;color:#9cdff0;font:10px 'DM Mono',monospace}
 @media(max-width:900px){.integration-grid{grid-template-columns:1fr}}
+
+.merchant-connection{display:grid;gap:12px;border-color:#31536c;background:linear-gradient(135deg,#0d1d32,#101b30)}
+.merchant-connection .panel-title{margin-bottom:0}
+.merchant-connection .primary{justify-self:start;display:inline-flex;align-items:center;gap:8px}
+.merchant-connection .warning,.merchant-connection .success{margin:0;font-size:11px;line-height:1.6}
+.merchant-connection .tiny{margin:0;font-size:10px;line-height:1.5}

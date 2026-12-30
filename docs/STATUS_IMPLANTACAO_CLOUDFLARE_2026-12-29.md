@@ -64,6 +64,21 @@ A compilação do instalador foi aprovada; isso não substitui sua instalação 
 - `GEMINI_API_KEY` não está configurada no backend Preview; a IA de nuvem permanece indisponível até o proprietário configurar sua chave no backend.
 - `VIDEO_PROVIDER_MODE=disabled`; geração cloud de vídeo continua desativada. O caminho Wan/ComfyUI local não exige uma chave cloud, mas depende do computador e hardware do cliente.
 
+## Recebimentos e Mercado Pago
+
+A branch inclui uma integração Mercado Pago no backend e no Painel do Proprietário:
+
+- OAuth Authorization Code com PKCE para o próprio proprietário autorizar a conta recebedora.
+- Tokens de acesso/renovação criptografados em repouso com AES-256-GCM; segredos não são enviados ao frontend.
+- Pix dinâmico com chave de idempotência, QR Code, Pix Copia e Cola e validade.
+- Webhook HMAC; a API consulta a transação ao Mercado Pago e confere referência, conta recebedora, valor, moeda e meio Pix antes de ativar o plano.
+- Proteção contra webhook repetido/atrasado para não conceder ciclos de assinatura duplicados.
+- A interface do Cliente mostra QR/Copia e Cola e permite consultar o estado. O painel do Proprietário mostra o estado de conexão e o botão de autorizar a conta.
+
+As variáveis públicas de callback, webhook e origem do proprietário foram configuradas apenas para Preview; uma chave AES-256 de Preview foi criada no cofre da Vercel. **Client ID, Client Secret e Webhook Secret ainda não foram fornecidos/configurados**, portanto o botão de conexão não estará liberado e nenhuma cobrança automática real é possível. O proprietário deverá criar o aplicativo Mercado Pago e inserir essas três credenciais diretamente nos Secrets da Vercel Preview, nunca no chat/GitHub. O passo a passo está em `docs/PAGAMENTOS_MERCADO_PAGO.md`.
+
+A alternativa Pix manual continua condicionada à configuração de chave manual e exige conferência bancária/aprovação do proprietário. Reembolso/contestação entra em revisão; não deve ser tratado como pagamento novo aprovado.
+
 ## Pendências para liberação comercial
 
 1. Completar teste manual no navegador: cadastro/confirmar e-mail, login Cliente, primeiro cadastro do Proprietário, autorização correta por e-mail, sessão, criação e recuperação de projetos/conversas.
@@ -74,7 +89,7 @@ A compilação do instalador foi aprovada; isso não substitui sua instalação 
 4. Executar inferência real do Qwen 2.5 Coder 7B e gerar um site pelo chat/Fábrica de Projetos num computador de teste.
 5. Testar geração Wan 2.2 em GPU compatível, incluindo VRAM, tempo, cancelamento, saída e recuperação de falhas.
 6. Testar Private Network Access/CORS do navegador com o agente local em navegadores suportados.
-7. Fazer teste operacional de pagamento/acesso/expiração; o teste automatizado valida configuração e regras, não uma transação Pix real.
+7. Criar o aplicativo Mercado Pago, configurar OAuth/PKCE e webhook, conectar a conta recebedora pelo Owner Preview e executar teste Pix completo em ambiente de testes. O CI não realizou uma transação real.
 
 ## Produção
 

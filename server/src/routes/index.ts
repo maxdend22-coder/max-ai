@@ -17,6 +17,14 @@ import {
   getIntegrationsStatus,
 } from '../services/subscription.js';
 import { generateText } from '../providers/gemini.js';
+import {
+  completeMercadoPagoOAuth,
+  createMercadoPagoConnectUrl,
+  getMercadoPagoConnectionStatus,
+  getMercadoPagoConnectedAccountId,
+  getMercadoPagoPayment,
+  verifyMercadoPagoWebhookSignature,
+} from '../services/mercadoPago.js';
 import { createVideoProject, getProjectsForUser } from '../services/videoOrchestrator.js';
 import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, type SoftwareProject } from '../services/softwareBuilder.js';
 
@@ -26,6 +34,63 @@ const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 30, keyPrefix: 'ai'
 const factoryLimiter = createRateLimiter({ windowMs: 60_000, max: 12, keyPrefix: 'factory' });
 const videoLimiter = createRateLimiter({ windowMs: 60_000, max: 10, keyPrefix: 'video' });
 const billingLimiter = createRateLimiter({ windowMs: 60_000, max: 10, keyPrefix: 'billing' });
+
+function mercadoPagoOwnerReturnUrl(result: 'connected' | 'error') {
+  const target = new URL(env.ownerOrigin);
+  const isLocal = target.hostname === 'localhost' || target.hostname === '127.0.0.1';
+  if (target.protocol !== 'https:' && !(env.nodeEnv !== 'production' && isLocal)) {
+    throw new Error('OWNER_ORIGIN precisa ser uma origem HTTPS válida para retornar do Mercado Pago.');
+  }
+  if (!env.allowedOrigins.includes(target.origin)) {
+    throw new Error('OWNER_ORIGIN não está na lista de origens autorizadas.');
+  }
+  target.searchParams.set('mercadopago', result);
+  return target.toString();
+}
+
+async function reconcileMercadoPagoPayment(localPaymentId: string, providerPayment: Record<string, any>) {
+  const payment = await getRecord('payments', localPaymentId);
+  if (!payment || payment.provider !== 'mercadopago') {
+    throw Object.assign(new Error('Cobrança Mercado Pago não encontrada.'), { status: 404, code: 'PAYMENT_NOT_FOUND' });
+  }
+  if (String(providerPayment.id) !== String(payment.providerPaymentId)
+    || String(providerPayment.external_reference || '') !== String(payment.paymentId)) {
+    throw Object.assign(new Error('A transação não corresponde à cobrança criada pela MAX AI.'), { status: 409, code: 'PAYMENT_REFERENCE_MISMATCH' });
+  }
+  const accountId = await getMercadoPagoConnectedAccountId();
+  if (!accountId || String(providerPayment.collector_id || '') !== accountId) {
+    throw Object.assign(new Error('O pagamento não pertence à conta de recebimento conectada.'), { status: 409, code: 'PAYMENT_RECEIVER_MISMATCH' });
+  }
+  const amountCents = Math.round(Number(providerPayment.transaction_amount) * 100);
+  const expectedCents = Math.round(Number(payment.amount) * 100);
+  if (amountCents !== expectedCents || providerPayment.currency_id !== 'BRL'
+    || String(providerPayment.payment_method_id || '').toLowerCase() !== 'pix') {
+    throw Object.assign(new Error('Valor, moeda ou meio de pagamento divergente. A assinatura não foi ativada.'), { status: 409, code: 'PAYMENT_AMOUNT_MISMATCH' });
+  }
+
+  const providerStatus = String(providerPayment.status || '').toLowerCase();
+  if (providerStatus === 'refunded' || providerStatus === 'charged_back') {
+    await setRecord('payments', localPaymentId, { status: 'REVIEW_REQUIRED', providerStatus, updatedAt: Date.now() }, true);
+    return { status: 'REVIEW_REQUIRED' };
+  }
+  if (providerStatus === 'rejected' || providerStatus === 'cancelled') {
+    await setRecord('payments', localPaymentId, { status: 'REJECTED', providerStatus, updatedAt: Date.now() }, true);
+    return { status: 'REJECTED' };
+  }
+  if (providerStatus === 'approved') {
+    await activatePaidPlan(payment.uid, payment.paymentId);
+    await setRecord('payments', localPaymentId, {
+      status: 'APPROVED',
+      providerStatus,
+      approvedAt: payment.approvedAt || Date.now(),
+      planActivatedAt: payment.planActivatedAt || Date.now(),
+    }, true);
+    return { status: 'APPROVED' };
+  }
+  if (payment.status === 'APPROVED') return { status: 'APPROVED' };
+  await setRecord('payments', localPaymentId, { providerStatus, lastCheckedAt: Date.now() }, true);
+  return { status: payment.status || 'PENDING', providerStatus };
+}
 
 function sanitizeFilename(raw: string): string {
   return String(raw || 'projeto')
@@ -37,6 +102,43 @@ function sanitizeFilename(raw: string): string {
 }
 
 apiRouter.get('/public-config', async (_req, res) => res.json(await getPublicConfig()));
+
+apiRouter.post('/billing/mercadopago/webhook', async (req, res) => {
+  const dataId = String(req.query['data.id'] || req.body?.data?.id || '');
+  const valid = verifyMercadoPagoWebhookSignature(
+    req.get('x-signature'),
+    req.get('x-request-id'),
+    dataId,
+  );
+  if (!valid) return res.status(401).json({ error: 'INVALID_WEBHOOK_SIGNATURE' });
+  try {
+    const details = await getMercadoPagoPayment(dataId);
+    const localPaymentId = String(details.external_reference || '');
+    if (!localPaymentId) return res.status(200).json({ received: true });
+    const payment = await getRecord('payments', localPaymentId);
+    if (!payment || payment.provider !== 'mercadopago' || String(payment.providerPaymentId) !== dataId) {
+      return res.status(200).json({ received: true });
+    }
+    await reconcileMercadoPagoPayment(localPaymentId, details);
+    return res.status(200).json({ received: true });
+  } catch {
+    return res.status(500).json({ error: 'WEBHOOK_PROCESSING_FAILED' });
+  }
+});
+
+apiRouter.get('/owner/payments/mercadopago/callback', async (req, res) => {
+  try {
+    if (req.query.error) throw new Error('O acesso à conta Mercado Pago foi cancelado.');
+    await completeMercadoPagoOAuth(String(req.query.code || ''), String(req.query.state || ''));
+    return res.redirect(303, mercadoPagoOwnerReturnUrl('connected'));
+  } catch {
+    try {
+      return res.redirect(303, mercadoPagoOwnerReturnUrl('error'));
+    } catch {
+      return res.status(503).send('Autorização retornada, mas OWNER_ORIGIN não está configurado para redirecionamento seguro.');
+    }
+  }
+});
 
 apiRouter.get('/billing/status', requireAuth, async (req, res) => {
   const user = (req as AuthedRequest).user!;
@@ -361,13 +463,51 @@ apiRouter.get('/video/projects/:projectId/download', requireAuth, async (req, re
 /* ---------------- Billing & Pix ---------------- */
 
 apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
-  res.json({ pixKey: env.pixKey || null, receiverName: env.pixReceiverName || null, bankName: env.pixBankName || null });
+  const provider = await getMercadoPagoConnectionStatus();
+  res.json({
+    pixKey: env.pixKey || null,
+    receiverName: env.pixReceiverName || null,
+    bankName: env.pixBankName || null,
+    provider: provider.ready ? 'mercadopago' : (provider.connected ? 'mercadopago-pending' : (env.pixKey ? 'manual_pix' : 'unavailable')),
+    requiresPayerIdentification: provider.connected,
+    available: provider.ready || (!provider.connected && Boolean(env.pixKey && env.pixReceiverName)),
+  });
 });
 
 apiRouter.post('/billing/create-charge', requireAuth, billingLimiter, async (req, res) => {
-  const user = (req as AuthedRequest).user!;
-  if (req.body?.planId !== 'VIDEO_PRO') return res.status(400).json({ error: 'INVALID_PLAN', message: 'Plano não disponível.' });
-  res.status(201).json(await createPayment(user.uid, user.email));
+  try {
+    const user = (req as AuthedRequest).user!;
+    if (req.body?.planId !== 'VIDEO_PRO') return res.status(400).json({ error: 'INVALID_PLAN', message: 'Plano não disponível.' });
+    const payerCpf = String(req.body?.payerIdentification?.number || '');
+    res.status(201).json(await createPayment(user.uid, user.email, payerCpf));
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.code || 'PAYMENT_CREATE_ERROR', message: error.message || 'Não foi possível iniciar o pagamento.' });
+  }
+});
+
+apiRouter.get('/billing/payments/:paymentId', requireAuth, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    const paymentId = String(req.params.paymentId);
+    const payment = await getRecord('payments', paymentId);
+    if (!payment || (payment.uid !== user.uid && user.role !== 'owner')) {
+      return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Cobrança não encontrada.' });
+    }
+    if (payment.provider === 'mercadopago' && payment.providerPaymentId) {
+      const details = await getMercadoPagoPayment(String(payment.providerPaymentId));
+      const result = await reconcileMercadoPagoPayment(paymentId, details);
+      const updated = await getRecord('payments', paymentId);
+      return res.json({
+        paymentId,
+        status: result.status,
+        provider: 'mercadopago',
+        providerStatus: result.providerStatus || updated?.providerStatus || details.status,
+      });
+    }
+    return res.json({ paymentId, status: payment.status, provider: payment.provider || 'manual_pix' });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.code || 'PAYMENT_STATUS_ERROR', message: error.message || 'Não foi possível consultar o pagamento.' });
+  }
 });
 
 apiRouter.post('/billing/submit-proof', requireAuth, async (req, res) => {
@@ -377,6 +517,9 @@ apiRouter.post('/billing/submit-proof', requireAuth, async (req, res) => {
   if (!paymentId || !proofReference) return res.status(400).json({ error: 'INVALID_PROOF', message: 'Informe o identificador do pagamento e do comprovante.' });
   const payment = await getRecord('payments', paymentId);
   if (!payment || payment.uid !== user.uid || payment.status !== 'PENDING') return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Cobrança não encontrada ou já processada.' });
+  if (payment.provider === 'mercadopago') {
+    return res.status(409).json({ error: 'AUTOMATIC_PAYMENT_ONLY', message: 'Este Pix é confirmado automaticamente pelo Mercado Pago. Não é necessário enviar comprovante.' });
+  }
   await setRecord('payments', paymentId, { proofReference, proofSentAt: Date.now(), status: 'PROOF_SENT' }, true);
   res.json({ ok: true, message: 'Comprovante enviado para análise do proprietário.' });
 });
@@ -388,7 +531,8 @@ apiRouter.get('/owner/overview', requireAuth, requireOwner, async (_req, res) =>
     listRecords('payments'), listRecords('users'), listRecords('videoProjects'), listRecords('softwareProjects'),
   ]);
   const config = await getPublicConfig();
-  const integrations = getIntegrationsStatus();
+  const paymentProvider = await getMercadoPagoConnectionStatus();
+  const integrations = getIntegrationsStatus(paymentProvider);
   const activeProUsers = users.filter((u) => u.subscription?.planId === 'VIDEO_PRO' && u.subscription?.status === 'active').length;
   const suspendedUsers = users.filter((u) => u.disabled === true).length;
   res.json({
@@ -447,8 +591,19 @@ apiRouter.patch('/owner/users/:uid', requireAuth, requireOwner, async (req, res)
   }
 });
 
-apiRouter.get('/owner/integrations', requireAuth, requireOwner, (_req, res) => {
-  res.json(getIntegrationsStatus());
+apiRouter.get('/owner/integrations', requireAuth, requireOwner, async (_req, res) => {
+  const paymentProvider = await getMercadoPagoConnectionStatus();
+  res.json(getIntegrationsStatus(paymentProvider));
+});
+
+apiRouter.post('/owner/payments/mercadopago/connect', requireAuth, requireOwner, async (req, res) => {
+  try {
+    const owner = (req as AuthedRequest).user!;
+    const authorizationUrl = await createMercadoPagoConnectUrl(owner.uid);
+    res.json({ authorizationUrl });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.code || 'MERCADOPAGO_CONNECT_ERROR', message: error.message || 'Não foi possível iniciar a conexão.' });
+  }
 });
 
 apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (req, res) => {
@@ -456,6 +611,9 @@ apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, a
   const approved = req.body?.approved === true;
   const payment = await getRecord('payments', paymentId);
   if (!payment) return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Pagamento não encontrado.' });
+  if (payment.provider === 'mercadopago') {
+    return res.status(409).json({ error: 'AUTOMATIC_PAYMENT_ONLY', message: 'Pagamentos Mercado Pago são conciliados automaticamente pelo webhook e pela consulta de status.' });
+  }
   if (payment.status === 'APPROVED' || payment.status === 'REJECTED') return res.status(409).json({ error: 'PAYMENT_ALREADY_PROCESSED', message: 'Este pagamento já foi processado.' });
   if (approved && payment.status !== 'PROOF_SENT') return res.status(400).json({ error: 'PROOF_REQUIRED', message: 'O cliente precisa enviar o comprovante antes da aprovação.' });
   if (approved) {

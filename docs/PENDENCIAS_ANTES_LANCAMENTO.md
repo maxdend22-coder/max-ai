@@ -1,34 +1,40 @@
-# Pendências obrigatórias antes de vender a max IA
+# Pendências obrigatórias antes do lançamento da MAX AI
 
-Esta entrega organiza o código e prepara o fluxo de publicação. Ela não representa uma implantação de produção nem um serviço de geração de vídeo já contratado.
+A branch de Preview já contém os PWAs separados, API Node, Supabase Auth/PostgreSQL, agente local Qwen/Wan e uma integração Mercado Pago em preparação. Isso não é ainda uma autorização para vender nem para publicar em Produção.
 
-## O que precisa ser ligado
+## Bloqueios operacionais restantes
 
-1. **Firebase real:** criar projeto, ativar Email/Senha e Google, criar Firestore, cadastrar variáveis web e credencial privada do backend e publicar as regras.
-2. **Gemini real:** cadastrar `GEMINI_API_KEY` no segredo do servidor. O chat usa `gemini-3.5-flash-lite` por padrão e o construtor de software usa `gemini-3.8-flash` (ambos configuráveis); a chave não pode ir para o frontend ou para o GitHub.
-3. **Vídeo real:** escolher o fornecedor, criar/adaptar o gateway para o contrato de `docs/VIDEO_PROVIDER.md`, testar qualidade, concorrência, falhas e custo. `VIDEO_PROVIDER_MODE=mock` é somente uma simulação por FFmpeg. `VIDEO_PROVIDER_MODE=http` só funciona quando o gateway compatível estiver implantado e configurado.
-4. **Armazenamento em nuvem:** API e worker precisam acessar os mesmos arquivos MP4. O `compose.yaml` compartilha um volume persistente, adequado para um servidor/VM com disco persistente. Um ambiente com disco efêmero, inclusive uma implantação simples em Cloud Run, não está pronto para os MP4s até ser implementado um adaptador de Cloud Storage/S3.
-5. **Pix e cobrança:** a versão atual cria uma cobrança de referência e exige envio de identificador/comprovante e aprovação manual do dono. Não há integração automática com banco, webhook Pix, antifraude ou renovação automática.
-6. **Dono:** cadastrar o e-mail correto em `OWNER_EMAILS` e testar a conta de proprietário com autenticação Firebase. Nunca ativar `DEV_AUTH_ENABLED` em produção.
-7. **Aplicativos:** os dois frontends são PWAs separados. A logo oficial enviada pelo proprietário já foi aplicada aos dois PWAs (login, navegação, favicon, ícones 192/512, maskable e Apple Touch). Para Google Play ou APK nativo, ainda falta o empacotamento Android/Capacitor, assinatura e cadastro da loja.
-8. **Construtor de software:** a versão inicial gera starters/arquivos com assistência de Gemini e orientações; não cria modelos de IA. Revise cada arquivo gerado, execute testes, verifique dependências e faça revisão de segurança antes de publicar. SaaS exigem backend/banco/autenticação e regras de acesso reais; apps móveis nativos exigem empacotamento e assinatura fora do PWA.
-9. **Documentos legais:** preparar e publicar política de privacidade, termos de uso, regras de uso justo, política de cancelamento/reembolso e canal de atendimento. O aceite visual na tela não substitui esses documentos.
-10. **Operação:** configurar domínio HTTPS, monitoramento, logs, backup, limite de requisições, alertas de custo, recuperação de trabalhos interrompidos e política de retenção/exclusão dos vídeos.
+1. **Auth Preview:** adicionar os aliases de Cliente e Proprietário à allowlist de redirect URLs do Supabase; criar/confirmar a conta autorizada do Proprietário; testar cadastro e login em navegador real.
+2. **Conta recebedora:** criar o aplicativo Mercado Pago Developers, ativar OAuth Authorization Code + PKCE, cadastrar callback e webhook, inserir Client ID/Client Secret/Webhook Secret no cofre Preview e conectar a conta recebedora pelo painel Proprietário.
+3. **Pix real:** executar compra em ambiente de teste; validar QR Code/Copia e Cola, evento webhook assinado, consulta server-side, valor/conta/moeda, idempotência, pagamentos pendentes/recusados, reembolsos e estorno/contestações. Não mudar para credenciais live antes de aprovação.
+4. **Instalador Windows:** instalar o artefato NSIS x64 em Windows limpo; verificar instalação, inicialização, pareamento, atualizações, encerramento e remoção.
+5. **IA local:** testar Qwen/Ollama em máquina real; gerar resposta, criar projeto pela Fábrica e salvar/exportar. Testar Wan/ComfyUI em GPU compatível, VRAM, tempo, cancelamento, saída e recuperação de falha.
+6. **Navegadores:** testar Private Network Access, CORS e permissões do agente local nos navegadores suportados.
+7. **IA cloud:** `GEMINI_API_KEY` não está configurada no Preview. Só configurar se houver orçamento/consentimento e necessidade de oferecer Gemini cloud; Qwen local não depende dessa chave.
+8. **Vídeo cloud:** `VIDEO_PROVIDER_MODE=disabled`. O caminho Wan local é separado; provedor cloud precisa gateway, armazenamento e limites de custo dimensionados.
+9. **Política comercial:** confirmar plano R$ 180/30 dias, trial de 5h, limites razoáveis, custos reais por recurso e margem. Não prometer vídeo de 24h como instantâneo ou ilimitado.
+10. **Legal e operação:** publicar termos, privacidade, cancelamento/reembolso, uso justo e suporte; revisar LGPD (incluindo tratamento de CPF no pagamento), retenção/exclusão, backups, logs, monitoramento, alertas e resposta a incidentes.
+11. **Produção:** revisar variáveis, domínios HTTPS, redirect OAuth e webhook em produção separadamente. Executar checklist completo e só então autorizar PR/merge/deploy.
 
-## Limite técnico para vídeos muito longos
+## Mercado Pago — o que já foi preparado no código
 
-O app aceita um alvo de até 24 horas no plano pago e divide a tarefa em segmentos de 8 segundos por padrão. Isso só define a duração final que o orquestrador tenta montar; não garante geração instantânea, qualidade contínua ou disponibilidade do provedor.
+- OAuth Code + PKCE iniciado pelo Painel do Proprietário.
+- Tokens OAuth armazenados criptografados no backend com AES-256-GCM.
+- Pix com chave de idempotência, QR Code, Pix Copia e Cola e URL do ticket.
+- Validação HMAC do webhook e verificação server-side do pagamento.
+- Conferência de external reference, ID da cobrança, conta recebedora, valor e BRL antes de conceder o plano.
+- Idempotência na ativação do plano e extensão da validade em compras distintas.
+- Estado da integração exibido na aba **Integrações**.
 
-Como referência, o Veo 3.1 documenta segmentos de 4, 6 ou 8 segundos. Um vídeo de 24 horas montado com segmentos de 8 segundos exige 10.800 segmentos. O worker deste repositório processa um projeto por vez e sequencialmente, então a duração de processamento, o custo e a capacidade precisam ser dimensionados antes de oferecer esse recurso comercialmente.
+O fluxo permanece bloqueado até credenciais do aplicativo, webhook seguro e conta autorizada estarem configurados. As credenciais ainda precisam ser fornecidas pelo proprietário no painel seguro do provedor, nunca no chat.
 
-O aplicativo não adiciona uma quota artificial de tokens, mas isso não elimina as cotas do fornecedor, a janela de contexto, limites de taxa, moderação, disponibilidade ou cobrança por chamada/tempo.
+## Motores locais
 
-## Marca e instalação
+A compilação do agente e do instalador não substitui inferência física. Qwen requer Ollama/modelo disponível no computador. Wan requer ComfyUI, modelo e GPU compatíveis, e usa o disco/energia do cliente.
 
-A marca oficial está em `branding/logo-max-ia-original.webp`; os ícones derivados estão em `apps/client/public/` e `apps/owner/public/`. Depois de publicar cada frontend em HTTPS, o Chrome permite instalar o PWA como aplicativo independente. Isso ainda não é um instalador `.exe`/APK nativo.
+## Segurança e produção
 
-## Validação desta entrega
-
-- A sintaxe TypeScript/TSX e os arquivos JSON/manifests foram verificados estaticamente.
-- Foi feito um teste isolado de criação e concatenação de MP4 com FFmpeg.
-- O build do Vite/TypeScript, a instalação das dependências, os testes automatizados completos, login Firebase real, Gemini real, gateway de vídeo real, Pix real e publicação em nuvem ainda não foram executados. O ambiente desta montagem não conseguiu acessar o registro npm para baixar as dependências. A sintaxe TypeScript/TSX foi verificada separadamente; os novos testes ZIP foram adicionados ao conjunto automatizado para execução no GitHub Actions.
+- Não mesclar o PR enquanto os bloqueios acima estiverem pendentes.
+- Não alterar `cloudflare-deploy` nem variáveis Production durante a homologação.
+- O Pages Proprietário tem deploy de Produção desabilitado.
+- Nenhuma cobrança live deve ser emitida durante testes.

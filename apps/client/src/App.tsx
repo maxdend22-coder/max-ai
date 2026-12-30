@@ -32,6 +32,17 @@ async function request<T>(path: string, session: Session, init: RequestInit = {}
   return body as T;
 }
 
+function isValidCpf(value: string): boolean {
+  const cpf = String(value || '').replace(/\D/g, '');
+  if (!/^\\d{11}$/.test(cpf) || /^(\\d)\\1{10}$/.test(cpf)) return false;
+  const digits = cpf.split('').map(Number);
+  const first = digits.slice(0, 9).reduce((sum, digit, index) => sum + digit * (10 - index), 0);
+  const firstCheck = (first * 10) % 11 % 10;
+  const second = digits.slice(0, 10).reduce((sum, digit, index) => sum + digit * (11 - index), 0);
+  const secondCheck = (second * 10) % 11 % 10;
+  return firstCheck === digits[9] && secondCheck === digits[10];
+}
+
 function formatTime(seconds: number) {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
   return h ? `${h}h ${m}min` : m ? `${m}min ${s ? `${s}s` : ''}` : `${s}s`;
@@ -85,6 +96,9 @@ export default function App() {
   const [durationMinutes, setDurationMinutes] = useState(1);
   const [charge, setCharge] = useState<any>(null);
   const [proof, setProof] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<any>(null);
+  const [payerCpf, setPayerCpf] = useState('');
+  const [paymentBusy, setPaymentBusy] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [useMemory, setUseMemory] = useState(false);
   const [memories, setMemories] = useState<any[]>([]);
@@ -217,15 +231,17 @@ export default function App() {
     let active = true;
     const refresh = async () => {
       try {
-        const [status, list, savedMemories, softwareList, chats] = await Promise.all([
+        const [status, list, savedMemories, softwareList, chats, method] = await Promise.all([
           request<any>('/billing/status', session),
           request<Project[]>('/video/projects', session),
           request<any[]>('/memory', session),
           request<SoftwareProject[]>('/software/projects', session),
           request<ChatSessionMeta[]>('/chat/sessions', session),
+          request<any>('/billing/payment-method', session),
         ]);
         if (active) {
           setBilling(status);
+          setPaymentMethod(method);
           setProjects(list);
           setMemories(savedMemories);
           setSoftwareProjects(softwareList);
@@ -630,16 +646,62 @@ export default function App() {
 
   async function startPayment() {
     if (!session) return;
-    setError('');
-    try { setCharge(await request<any>('/billing/create-charge', session, { method: 'POST', body: JSON.stringify({ planId: 'VIDEO_PRO' }) })); }
-    catch (e: any) { setError(e.message); }
+    setError(''); setNotice('');
+    if (paymentMethod?.requiresPayerIdentification && !isValidCpf(payerCpf)) {
+      setError('Informe um CPF válido para gerar o Pix.');
+      return;
+    }
+    setPaymentBusy(true);
+    try {
+      const payload: Record<string, unknown> = { planId: 'VIDEO_PRO' };
+      if (paymentMethod?.requiresPayerIdentification) {
+        payload.payerIdentification = { type: 'CPF', number: payerCpf.replace(/\D/g, '') };
+      }
+      const created = await request<any>('/billing/create-charge', session, { method: 'POST', body: JSON.stringify(payload) });
+      setCharge(created);
+      setProof('');
+      setNotice(created.provider === 'mercadopago'
+        ? 'Pix gerado. O acesso será liberado automaticamente após a confirmação do Mercado Pago.'
+        : 'Solicitação Pix criada. Envie o identificador do comprovante após pagar.');
+    } catch (e: any) { setError(e.message); }
+    finally { setPaymentBusy(false); }
+  }
+  async function checkPaymentStatus() {
+    if (!session || !charge?.paymentId) return;
+    setPaymentBusy(true); setError('');
+    try {
+      const result = await request<any>(`/billing/payments/${encodeURIComponent(charge.paymentId)}`, session);
+      setCharge((old: any) => ({ ...old, status: result.status, providerStatus: result.providerStatus }));
+      if (result.status === 'APPROVED') {
+        const status = await request<any>('/billing/status', session);
+        setBilling(status);
+        setNotice('Pagamento confirmado! Seu MAX AI Completo já está ativo.');
+      } else if (result.status === 'REJECTED') {
+        setNotice('O Mercado Pago não aprovou este pagamento. Você pode gerar uma nova cobrança.');
+      } else if (result.status === 'REVIEW_REQUIRED') {
+        setNotice('O pagamento entrou em análise. O plano não foi alterado automaticamente.');
+      } else {
+        setNotice('Ainda aguardando a confirmação do pagamento.');
+      }
+    } catch (e: any) { setError(e.message); }
+    finally { setPaymentBusy(false); }
+  }
+  async function copyPixCode() {
+    if (!charge?.qrCode) return;
+    try {
+      await navigator.clipboard.writeText(charge.qrCode);
+      setNotice('Código Pix Copia e Cola copiado.');
+    } catch {
+      setError('Não foi possível copiar automaticamente. Selecione o código Pix e copie manualmente.');
+    }
   }
   async function submitProof(e: FormEvent) {
-    e.preventDefault(); if (!session || !charge) return;
+    e.preventDefault(); if (!session || !charge || charge.provider === 'mercadopago') return;
     try {
       await request('/billing/submit-proof', session, { method: 'POST', body: JSON.stringify({ paymentId: charge.paymentId, proofReference: proof }) });
       setNotice('Comprovante enviado. Aguarde a análise do proprietário.');
       setProof('');
+      setCharge((old: any) => ({ ...old, status: 'PROOF_SENT' }));
     } catch (e: any) { setError(e.message); }
   }
 
@@ -1321,17 +1383,68 @@ export default function App() {
                   <li><Check size={16} /> Até 1 hora por vídeo no teste</li>
                   <li><Check size={16} /> Até 24 horas por vídeo no plano pago</li>
                 </ul>
-                {subscription?.planId !== 'VIDEO_PRO' && <button className="primary" onClick={startPayment}><Wallet size={16} /> Solicitar plano completo — R$ {Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}</button>}
+                {subscription?.planId !== 'VIDEO_PRO' && (
+                  <>
+                    {paymentMethod?.requiresPayerIdentification && (
+                      <label className="payer-identification">
+                        CPF do pagador
+                        <input
+                          inputMode="numeric"
+                          autoComplete="off"
+                          maxLength={14}
+                          value={payerCpf}
+                          onChange={(e) => setPayerCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                          placeholder="Somente números"
+                        />
+                        <small>O CPF é enviado diretamente à API de pagamentos para identificar o pagador; a MAX AI não o armazena no cadastro.</small>
+                      </label>
+                    )}
+                    <button
+                      className="primary"
+                      onClick={startPayment}
+                      disabled={paymentBusy || (paymentMethod?.requiresPayerIdentification && !isValidCpf(payerCpf)) || paymentMethod?.available === false}
+                    >
+                      <Wallet size={16} /> {paymentBusy ? 'Preparando pagamento...' : `Solicitar plano completo — R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}`}
+                    </button>
+                    {paymentMethod?.available === false && (
+                      <p className="warning">A conta de recebimento ainda não está pronta. O proprietário precisa concluir a conexão de pagamentos.</p>
+                    )}
+                  </>
+                )}
                 {charge && (
                   <div className="charge-box">
                     <b>Solicitação #{charge.paymentId?.slice(0, 8)}</b>
-                    <p>Valor: R$ {charge.amount}</p>
-                    {charge.pixKey ? <p>Chave Pix: <strong>{charge.pixKey}</strong></p> : <p className="warning">A chave Pix ainda precisa ser cadastrada pelo proprietário.</p>}
+                    <p>Valor: R$ {Number(charge.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                    <p>Status: <strong>{charge.status === 'APPROVED' ? 'Pago' : charge.status === 'REJECTED' ? 'Recusado' : charge.status === 'PROOF_SENT' ? 'Comprovante enviado' : charge.status === 'REVIEW_REQUIRED' ? 'Em análise' : 'Aguardando pagamento'}</strong></p>
                     <p>{charge.instructions}</p>
-                    <form onSubmit={submitProof}>
-                      <input required value={proof} onChange={(e) => setProof(e.target.value)} placeholder="ID da transação / comprovante" />
-                      <button className="secondary">Enviar comprovante</button>
-                    </form>
+                    {charge.provider === 'mercadopago' && charge.qrCodeBase64 && (
+                      <div className="mercadopago-pix">
+                        <img
+                          src={`data:image/png;base64,${charge.qrCodeBase64}`}
+                          alt="QR Code Pix do Mercado Pago"
+                          width={220}
+                          height={220}
+                        />
+                        <label>Pix Copia e Cola
+                          <textarea readOnly rows={4} value={charge.qrCode} onFocus={(e) => e.currentTarget.select()} />
+                        </label>
+                        <button type="button" className="secondary" onClick={copyPixCode}>Copiar código Pix</button>
+                        {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir página segura do Mercado Pago</a>}
+                        <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação do Pix</button>
+                        {charge.expiresAt && <small>Válido até {new Date(charge.expiresAt).toLocaleString('pt-BR')}</small>}
+                      </div>
+                    )}
+                    {charge.provider !== 'mercadopago' && (
+                      <>
+                        {charge.pixKey ? <p>Chave Pix: <strong>{charge.pixKey}</strong></p> : <p className="warning">A chave Pix ainda precisa ser cadastrada pelo proprietário.</p>}
+                        {charge.status === 'PENDING' && (
+                          <form onSubmit={submitProof}>
+                            <input required value={proof} onChange={(e) => setProof(e.target.value)} placeholder="ID da transação / comprovante" />
+                            <button className="secondary">Enviar comprovante</button>
+                          </form>
+                        )}
+                      </>
+                    )}
                   </div>
                 )}
               </div>

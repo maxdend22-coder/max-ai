@@ -1,52 +1,80 @@
 # Ativação segura das integrações — MAX AI
 
-## Onde inserir as chaves
+## Arquitetura atual
 
-As chaves privadas não devem ser digitadas no aplicativo público, no chat, no GitHub, nem em arquivos .env versionados. Elas devem ser cadastradas como **Secrets / variáveis secretas do ambiente de produção do backend**.
+- `apps/client`: PWA Cliente publicado no Cloudflare Pages.
+- `apps/owner`: PWA Proprietário publicado no Cloudflare Pages.
+- `server`: API Express/Node e worker publicados separadamente; o backend usa Node 22.
+- Preview usa Supabase Auth e PostgreSQL no Brasil. Firebase continua como caminho legado de Production até uma migração de produção ser validada.
 
-O projeto atual é um monorepo:
-- `apps/client`: frontend cliente (Cloudflare Pages).
-- `apps/owner`: painel administrativo (frontend separado).
-- `server`: API Express/Node e worker de vídeo.
+As chaves privadas pertencem ao backend. Nunca as coloque no chat, em campos do frontend, em commits, issues, capturas de tela, variáveis `VITE_*` ou arquivos versionados.
 
-O Cloudflare Pages configurado como `max-ai-cliente` publica somente `apps/client/dist`. Ele não hospeda automaticamente a API Express nem o worker FFmpeg. Portanto, não cadastrar GEMINI_API_KEY como variável do Pages para tentar habilitar a IA: o código que consome essa chave roda no backend.
+## Variáveis secretas do backend
 
-## Segredos e configurações esperadas pelo backend
+| Variável | Finalidade | Tipo |
+|---|---|---|
+| `SUPABASE_SECRET_KEY` | Persistência segura no PostgreSQL | Secret |
+| `GEMINI_API_KEY` | IA cloud de texto e Fábrica | Secret |
+| `FIREBASE_PRIVATE_KEY` | Compatibilidade Firebase legado | Secret |
+| `VIDEO_PROVIDER_API_KEY` | Gateway cloud de vídeo | Secret |
+| `MERCADOPAGO_CLIENT_SECRET` | Aplicativo OAuth Mercado Pago | Secret |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Assinatura dos webhooks Mercado Pago | Secret |
+| `MERCADOPAGO_TOKEN_ENCRYPTION_KEY` | Chave hexadecimal de 32 bytes para criptografar tokens OAuth guardados no PostgreSQL | Secret |
 
-| Nome | Finalidade |
-|---|---|
-| GEMINI_API_KEY | Chave privada do Google Gemini; usada somente no backend |
-| FIREBASE_PROJECT_ID | Projeto Firebase Admin |
-| FIREBASE_CLIENT_EMAIL | Conta de serviço Firebase Admin |
-| FIREBASE_PRIVATE_KEY | Chave privada Firebase Admin |
-| OWNER_EMAILS | E-mail autorizado do proprietário |
-| VIDEO_PROVIDER_MODE | `http`, `mock` ou `disabled` |
-| VIDEO_PROVIDER_URL | Endpoint do provedor real de vídeo |
-| VIDEO_PROVIDER_API_KEY | Segredo do provedor de vídeo |
-| CLIENT_ORIGIN | Origem HTTPS do cliente |
-| OWNER_ORIGIN | Origem HTTPS do painel proprietário |
-| CORS_ORIGINS | Origens HTTPS adicionais autorizadas |
+Outras variáveis não secretas relevantes:
 
-Variáveis públicas Firebase do cliente (`VITE_FIREBASE_*`) não são segredos de servidor, mas devem corresponder ao mesmo projeto Firebase.
+- `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`.
+- `OWNER_EMAILS`: allowlist de e-mails autorizados a administrar.
+- `OWNER_ORIGIN`, `CLIENT_ORIGIN`, `CORS_ORIGINS`.
+- `MERCADOPAGO_CLIENT_ID`: Client ID do aplicativo Mercado Pago.
+- `MERCADOPAGO_REDIRECT_URI`: URL de retorno OAuth exata.
+- `MERCADOPAGO_WEBHOOK_URL`: endpoint HTTPS que recebe notificações.
+- `PAID_PLAN_PRICE_BRL=180`, `PAID_PLAN_DURATION_HOURS=720`, `FREE_TRIAL_HOURS=5`.
 
-## Segurança obrigatória
+## Conectar a conta que recebe os pagamentos
 
-- Nunca enviar chaves pelo ChatGPT, GitHub Issues, commits, logs ou capturas de tela.
-- Não criar campo de API key no frontend estático: isso exporia o segredo ao navegador.
-- O backend deve receber as chaves por secret manager/variáveis secretas do host e nunca devolvê-las em respostas.
-- Desativar `DEV_AUTH_ENABLED` e `DEV_MOCK_AI` em produção.
-- Configurar autenticação Firebase e manter a promoção do proprietário restrita ao e-mail autorizado.
-- Não considerar IA ou vídeo ativos até uma chamada real de saúde/teste no backend.
+A integração Mercado Pago foi preparada no backend e no painel do Proprietário:
 
-## Estado atual
+1. Criar um aplicativo em Mercado Pago Developers para Checkout/API de pagamentos.
+2. Habilitar Authorization Code com PKCE e cadastrar a URL de retorno exata.
+3. Configurar notificações de pagamentos para o endpoint HTTPS e copiar o segredo de assinatura do webhook.
+4. Cadastrar Client ID, Client Secret e Webhook Secret como variáveis secretas do backend Preview. Não cadastrar no Cloudflare Pages nem no frontend.
+5. Abrir o Painel do Proprietário, acessar **Integrações** e pressionar **Conectar minha conta Mercado Pago**. A autorização e a seleção da conta recebedora acontecem no próprio Mercado Pago.
+6. Voltar ao painel e confirmar que a conta está conectada e o webhook configurado.
 
-Ainda não existe implantação verificada do backend. O Pages atual é apenas frontend e os eventos de deploy estão sendo ignorados pelo filtro de caminhos (`path_config`). A API Express usa recursos Node e o worker de vídeo usa FFmpeg/armazenamento local, então precisa de runtime compatível antes de configurar as chaves de produção.
+O backend armazena access/refresh tokens criptografados com AES-256-GCM. A conexão não expõe tokens à interface. Cobranças Mercado Pago ficam bloqueadas enquanto as credenciais, a autorização OAuth e o webhook seguro não estiverem todos prontos.
 
-## Próxima fase técnica
+### URLs do Preview
 
-1. Corrigir e validar o gatilho/build do Pages.
-2. Escolher runtime compatível com Express/Node e processo de vídeo.
-3. Configurar armazenamento persistente e Firebase Admin.
-4. Cadastrar segredos diretamente no painel seguro do runtime.
-5. Configurar URL da API e CORS no frontend.
-6. Executar testes reais de autenticação, IA e vídeo.
+- OAuth callback: `https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app/api/owner/payments/mercadopago/callback`
+- Webhook: `https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app/api/billing/mercadopago/webhook`
+- Painel Proprietário: `https://feature-local-ai-engines.max-ai-owner.pages.dev`
+
+Essas URLs são exclusivas do Preview. A produção terá endpoints e credenciais de produção próprios, configurados somente após homologação e autorização de liberação.
+
+### Segurança de cobrança
+
+- O backend cria o Pix usando uma chave de idempotência por cobrança.
+- O CPF do pagador é enviado ao Mercado Pago para identificação do pagador; não é persistido no registro da MAX AI.
+- O webhook só é aceito com assinatura HMAC válida e confirmação server-side do pagamento.
+- Antes de ativar o plano, o backend confere ID da cobrança, referência externa, conta recebedora, valor e moeda BRL.
+- Webhooks repetidos não devem renovar o mesmo pagamento duas vezes. Compras distintas estendem a validade a partir do vencimento já existente.
+- Pagamentos reembolsados/contestados ficam para análise; o sistema não deve fingir que continuam aprovados.
+- A alternativa Pix manual só fica disponível quando a conta Mercado Pago não está vinculada e o proprietário cadastrou uma chave manual; ela exige conferência no banco e aprovação pelo proprietário.
+
+## Auth e Supabase
+
+No Supabase Auth, adicionar os aliases do Preview em Authentication → URL Configuration:
+
+- `https://feature-local-ai-engines.max-ai-cliente.pages.dev`
+- `https://feature-local-ai-engines.max-ai-owner.pages.dev`
+
+O backend atribui a função `owner` exclusivamente com base na allowlist `OWNER_EMAILS`; nunca confie em `user_metadata` para decidir permissões.
+
+## Regras de segurança
+
+- Nunca enviar credenciais pelo ChatGPT, GitHub ou formulário de usuário.
+- Não criar campos de chave privada no frontend.
+- Produção e Preview usam variáveis separadas.
+- `DEV_AUTH_ENABLED` e `DEV_MOCK_AI` devem permanecer desligados em produção.
+- Não ativar pagamentos reais até concluir os testes de assinatura, QR Pix, webhook, conciliação, expiração e reembolso.

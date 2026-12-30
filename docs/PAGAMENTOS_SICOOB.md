@@ -4,18 +4,18 @@
 
 A MAX AI usará **a conta Sicoob do proprietário como conta recebedora** por meio da API Pix do próprio Sicoob. O Mercado Pago não será utilizado.
 
-O cliente poderá pagar pelo aplicativo de **qualquer banco ou instituição participante do Pix**. O banco do pagador não precisa ser Sicoob: ele apenas lê o QR Code ou cola o código Pix Copia e Cola emitido para a cobrança da MAX AI. O valor será creditado na conta Sicoob configurada pelo proprietário.
+O cliente poderá autorizar e pagar pelo aplicativo do banco ou instituição participante do Pix que utiliza. O banco do pagador não precisa ser Sicoob. O valor liquidado é destinado à conta recebedora Sicoob cadastrada para a MAX AI.
 
-O produto a cobrar é Pix Cobrança (cobrança imediata), não Pix Automático/recorrência.
+O objetivo comercial é uma mensalidade recorrente via Pix Automático, com autorização prévia do pagador no banco dele. Caso o Sicoob não habilite Pix Automático para a conta do proprietário, não ativar cobrança recorrente sem alternativa oficialmente aprovada.
 
 ## Fluxo esperado do cliente
 
-1. O cliente escolhe o plano MAX AI Completo (R$ 180 por 30 dias).
-2. O backend solicita ao Sicoob uma cobrança Pix individual, com identificador único e validade.
-3. A tela do cliente mostra QR Code dinâmico e Pix Copia e Cola, permitindo pagar em qualquer banco.
-4. O backend recebe a notificação do Sicoob e/ou consulta a cobrança diretamente na API autenticada do banco.
-5. Antes de ativar a assinatura, o backend confere o identificador da cobrança, o valor exato em BRL, o estado de liquidação e a chave/conta recebedora.
-6. O processamento é idempotente: notificações repetidas não podem estender o plano mais de uma vez. O acesso só é liberado após confirmação bancária.
+1. O cliente escolhe MAX AI Completo por R$ 180 a cada 30 dias.
+2. A plataforma cria uma solicitação de autorização de recorrência no Pix Automático, vinculada ao recebedor Sicoob.
+3. O cliente autoriza a recorrência no banco ou instituição que usa para pagar; só então as cobranças mensais podem ocorrer conforme o consentimento.
+4. A liquidação é recebida na conta Sicoob do proprietário; o backend recebe os eventos e concilia cada cobrança.
+5. Antes de ativar/renovar o plano, o backend confere consentimento, identificador, valor em BRL, estado de liquidação e recebedor.
+6. O processamento é idempotente: notificações repetidas não podem renovar o plano mais de uma vez.
 
 O navegador, o comprovante enviado pelo cliente e a simples exibição do QR Code nunca são prova suficiente de pagamento.
 
@@ -33,7 +33,7 @@ Antes da implementação e homologação, o proprietário precisa confirmar com 
 - URLs oficiais de token e API para cada ambiente, escopos liberados, regras de expiração e limites.
 - URL de webhook/callback aceita pelo banco e requisitos de autenticação mútua também para as notificações recebidas.
 
-A autenticação Pix do Sicoob envolve credenciais da aplicação e certificado/mTLS. A configuração final deve seguir exatamente os dados e o manual fornecidos ao aplicativo do proprietário; não presumir endpoints, escopos ou formatos de certificado.
+Pix Automático é um produto de adesão e deve ser habilitado pelo Sicoob para a conta PJ elegível. A adesão em canal empresarial é necessária além das credenciais técnicas; não basta preencher agência e conta no painel. A autenticação da API pode envolver credenciais da aplicação e certificado/mTLS, conforme a documentação vinculada ao produto. A configuração final deve seguir exatamente os dados e o manual fornecidos ao aplicativo do proprietário; não presumir endpoints, escopos ou formatos de certificado.
 
 ## Segurança e armazenamento
 
@@ -57,6 +57,6 @@ A autenticação Pix do Sicoob envolve credenciais da aplicação e certificado/
 
 ## Estado atual do projeto
 
-A troca do provedor foi iniciada na branch de Preview: o painel administrativo deixa de oferecer conexão Mercado Pago e passa a identificar o Sicoob como destino escolhido. **A integração de API, a emissão de cobranças, o webhook mTLS e o teste Pix de ponta a ponta ainda não estão homologados.** Até isso estar pronto, a criação de cobranças permanece bloqueada; nenhum pagamento deve ser aprovado manualmente como substituto de uma confirmação bancária.
+O painel de proprietário permite registrar a agência, conta e chave Pix de recebimento. **Salvar esses dados não conecta a API do banco. A habilitação do Pix Automático, as credenciais, certificado, notificações e homologação ainda são etapas obrigatórias antes de cobrar clientes.** Até isso estar pronto, a criação de cobranças permanece bloqueada; nenhum pagamento deve ser aprovado manualmente como substituto de uma confirmação bancária.
 
 O código legado Mercado Pago não deve ser reativado nem receber credenciais. O próximo passo técnico é implementar o cliente Sicoob após obter o contrato de API/credenciais/certificado oficiais da conta do proprietário.

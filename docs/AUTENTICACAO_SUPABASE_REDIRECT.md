@@ -1,57 +1,48 @@
-# Corrigir redirecionamento da confirmação de e-mail — MAX AI
+# Configurar redirecionamento do Supabase Auth — MAX AI Cliente
 
-Atualizado em: 2026-12-30
+Atualizado em: 30/12/2026
 
-## Diagnóstico
+## Escopo
 
-O cadastro Supabase do Cliente e do Proprietário já passa `emailRedirectTo: window.location.origin` para `supabase.auth.signUp`. O cliente Supabase também usa `detectSessionInUrl: true`.
+Este guia trata somente do login e confirmação de e-mail do **Aplicativo Cliente público**. O Console do Proprietário não possui domínio público e não deve ser adicionado como redirect público. Seu acesso futuro deverá usar ambiente administrativo privado, protegido por identidade e allowlist do backend.
 
-Se o e-mail leva o navegador a `http://localhost`, o Supabase não aceitou o `redirectTo` enviado ou a URL de fallback **Site URL** ainda está configurada para localhost. Isso é uma configuração do Supabase Auth, não uma permissão do Gmail.
+## Configuração Preview
 
-## Configuração do projeto Preview
+Projeto Supabase: max-ai  
+Project ref: jxdpeogdasoddurynvcz
 
-Projeto Supabase: `max-ai`  
-Project ref: `jxdpeogdasoddurynvcz`
+No Dashboard Supabase, abra Authentication → URL Configuration.
 
-No Dashboard Supabase, abra **Authentication → URL Configuration** e configure:
+**Site URL** (homologação do Cliente):
+https://feature-local-ai-engines.max-ai-cliente.pages.dev
 
-**Site URL** (para homologação Preview):
-`https://feature-local-ai-engines.max-ai-cliente.pages.dev`
+**Redirect URLs permitidos**:
+- https://feature-local-ai-engines.max-ai-cliente.pages.dev
+- http://localhost:5173/** (somente desenvolvimento local, opcional)
 
-**Redirect URLs adicionais** (adicionar ambas, como URLs exatas):
-- `https://feature-local-ai-engines.max-ai-cliente.pages.dev`
-- `https://feature-local-ai-engines.max-ai-owner.pages.dev`
+Não adicionar a antiga origem max-ai-owner.pages.dev. Quando houver domínio de Produção definitivo, substituir o Site URL pelo domínio Cliente de Production e adicionar o domínio Preview apenas durante homologação.
 
-Para desenvolvimento local, opcionalmente adicionar:
-- `http://localhost:5173/**`
-- `http://localhost:5174/**`
+## Template de confirmação
 
-Não deixe localhost como **Site URL** do ambiente hospedado. Quando houver domínio de Produção definitivo, trocar o Site URL pelo endereço canônico de Produção e adicionar os dois endereços HTTPS de Produção à allowlist. Manter os domínios Preview apenas enquanto forem necessários para homologação.
+Em Authentication → Email Templates → Confirm signup, usar o link fornecido pelo Supabase:
 
-## Template do e-mail
-
-Em **Authentication → Email Templates → Confirm signup**, o link de confirmação deve preferir:
-
-```html
 <a href="{{ .ConfirmationURL }}">Confirmar meu e-mail</a>
-```
 
-Se o template construir manualmente uma rota de retorno do app, usar `{{ .RedirectTo }}` como destino, não `{{ .SiteURL }}` (por exemplo, `{{ .RedirectTo }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`). Um template que usa `{{ .SiteURL }}` diretamente pode ignorar o destino específico informado no cadastro.
+Não construir manualmente um link localhost nem trocar confirmação de e-mail por desativação da segurança.
 
-Não desativar a confirmação de e-mail para contornar o problema.
+## Teste
 
-## Depois de salvar
+1. Abrir o Cliente Preview em HTTPS.
+2. Criar uma conta de teste.
+3. Abrir o e-mail mais recente de confirmação.
+4. Confirmar que o navegador retorna ao domínio do Cliente, nunca a localhost.
+5. Entrar com o mesmo e-mail e senha.
+6. Confirmar que a conta recebe papel client.
 
-1. Abrir novamente o MAX AI Cliente ou o MAX AI Proprietário no domínio Preview correto.
-2. Informar o endereço de e-mail usado no cadastro.
-3. Clicar em **Reenviar confirmação por e-mail** e abrir somente o link mais recente.
-4. Confirmar que o navegador retorna ao domínio `pages.dev`, nunca a localhost.
-5. Entrar com o mesmo e-mail e senha. O primeiro acesso OWNER ainda depende da verificação de `OWNER_EMAILS` no backend.
-
-Links antigos que já foram enviados podem continuar contendo localhost. Reenviar a confirmação depois da correção gera um link novo.
+O backend só concede owner a e-mails definidos em OWNER_EMAILS. Metadados enviados pelo navegador, perfil salvo no banco ou cadastro público não promovem um cliente.
 
 ## Segurança
 
-- Não pedir nem compartilhar senha do Gmail, senha MAX AI, token de confirmação, chave Supabase ou token de sessão no chat.
-- Não liberar o papel OWNER de forma pública; o servidor continua validando o e-mail autorizado.
-- Esta configuração é apenas de Preview e não altera Production.
+- Não compartilhar senha, link de confirmação, token de sessão, chave Supabase ou código temporário.
+- Não adicionar o domínio Owner à lista pública de redirects.
+- Esta configuração Preview não altera Production.

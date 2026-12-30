@@ -231,6 +231,8 @@ test('quando o teste grátis acaba, o acesso aos modos pagos é bloqueado', asyn
 
 test('ativação por webhook é idempotente e estende o prazo em compras distintas', async () => {
   const user = { uid: `test-payment-renewal-${Date.now()}`, email: 'pagamento@local.invalid', role: 'client' as const };
+  const paymentOneId = `payment-one-${user.uid}`;
+  const paymentTwoId = `payment-two-${user.uid}`;
   await ensureUserAccount(user);
   const initialExpiry = Date.now() + 5 * 24 * HOUR_MS;
   await setRecord('users', user.uid, {
@@ -245,7 +247,7 @@ test('ativação por webhook é idempotente e estende o prazo em compras distint
   }, true);
 
   const firstAttempts = await Promise.all(
-    Array.from({ length: 8 }, () => activatePaidPlan(user.uid, 'payment-one')),
+    Array.from({ length: 8 }, () => activatePaidPlan(user.uid, paymentOneId)),
   );
   assert.equal(firstAttempts.filter(Boolean).length, 1);
   const first = await getRecord('users', user.uid);
@@ -253,19 +255,22 @@ test('ativação por webhook é idempotente e estende o prazo em compras distint
   assert.equal(firstExpiry, initialExpiry + 720 * HOUR_MS);
 
   const secondAttempts = await Promise.all(
-    Array.from({ length: 6 }, () => activatePaidPlan(user.uid, 'payment-two')),
+    Array.from({ length: 6 }, () => activatePaidPlan(user.uid, paymentTwoId)),
   );
   assert.equal(secondAttempts.filter(Boolean).length, 1);
   const renewed = await getRecord('users', user.uid);
   const renewedExpiry = renewed?.subscription.expiresAt;
   assert.equal(renewedExpiry, Number(firstExpiry) + 720 * HOUR_MS);
-  assert.equal(renewed?.subscription.lastPaymentId, 'payment-two');
+  assert.equal(renewed?.subscription.lastPaymentId, paymentTwoId);
 
   // Um evento atrasado do primeiro pagamento não pode adicionar outro ciclo.
-  assert.equal(await activatePaidPlan(user.uid, 'payment-one'), false);
+  assert.equal(await activatePaidPlan(user.uid, paymentOneId), false);
   const replayed = await getRecord('users', user.uid);
   assert.equal(replayed?.subscription.expiresAt, renewedExpiry);
-  assert.deepEqual(replayed?.subscription.processedPaymentIds, ['payment-one', 'payment-two']);
+  assert.deepEqual(replayed?.subscription.processedPaymentIds, [paymentOneId, paymentTwoId]);
+  await deleteRecord('integrations', `payment_activation_${paymentOneId}`);
+  await deleteRecord('integrations', `payment_activation_${paymentTwoId}`);
+  await deleteRecord('users', user.uid);
 });
 
 test('reembolso/chargeback do pagamento atual suspende o plano até revisão', async () => {

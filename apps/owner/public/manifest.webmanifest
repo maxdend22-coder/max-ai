@@ -1,37 +1,12 @@
 {
   "id": "/proprietario/",
-  "name": "max IA — Painel do Proprietário",
-  "short_name": "max IA Dono",
-  "description": "Administração protegida da plataforma max IA.",
+  "name": "MAX AI — Painel do Proprietário",
+  "short_name": "MAX AI Dono",
+  "description": "Administração protegida da plataforma MAX AI.",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#06101f",
-  "theme_color": "#06101f",
+  "background_color": "#030a1d",
+  "theme_color": "#07347f",
   "orientation": "any",
-  "icons": [
-    {
-      "src": "./icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
-  ]
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

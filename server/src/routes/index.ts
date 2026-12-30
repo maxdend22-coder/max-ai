@@ -525,7 +525,7 @@ apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, asyn
 apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, async (req, res) => {
   const current = await getRecord('ownerIntegrations', 'sicoob');
   const companyName = String(req.body?.companyName || '').trim().slice(0, 120);
-  const cnpj = String(req.body?.cnpj || '').replace(/\\D/g, '').slice(0, 14);
+  const cnpj = String(req.body?.cnpj || '').replace(/\D/g, '').slice(0, 14);
   const agency = String(req.body?.agency || '').trim().slice(0, 20);
   const accountNumber = String(req.body?.accountNumber || '').trim().slice(0, 30);
   const accountType = 'corrente';

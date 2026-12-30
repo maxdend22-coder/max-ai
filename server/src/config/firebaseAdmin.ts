@@ -15,8 +15,16 @@ if (env.firebaseProjectId && env.firebaseClientEmail && env.firebasePrivateKey) 
 }
 
 const initialized = firebaseApp !== null;
-if (env.nodeEnv === 'production' && !initialized) {
-  throw new Error('Firebase Admin precisa estar configurado em produção.');
+
+export function firebaseAdminRequired(authProvider: string, nodeEnv: string, isInitialized: boolean): boolean {
+  return authProvider !== 'supabase' && nodeEnv === 'production' && !isInitialized;
+}
+
+// Firebase credentials are mandatory only when Firebase is the selected auth provider.
+// Supabase Preview/Production must not crash during module import just because legacy
+// Firebase credentials are intentionally absent from that environment.
+if (firebaseAdminRequired(env.authProvider, env.nodeEnv, initialized)) {
+  throw new Error('Firebase Admin precisa estar configurado quando Firebase Auth está selecionado em produção.');
 }
 
 export const firebaseAdminReady = initialized;

@@ -7,7 +7,6 @@ on:
     paths:
       - "server/**"
       - "apps/client/**"
-      - "apps/owner/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/preview-smoke.yml"
@@ -31,9 +30,9 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const base = 'https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app';
+          // Somente o aplicativo Cliente é publicado. O painel Owner é privado e não tem origem pública.
           const origins = [
             'https://feature-local-ai-engines.max-ai-cliente.pages.dev',
-            'https://feature-local-ai-engines.max-ai-owner.pages.dev',
           ];
           const deadline = Date.now() + 240_000;
           let lastError = 'API ainda não respondeu';
@@ -47,6 +46,9 @@ jobs:
               const health = await response.json();
               if (!response.ok || health.ok !== true) {
                 throw new Error(`health HTTP ${response.status}: ${JSON.stringify(health)}`);
+              }
+              if (health.videoMode !== 'wan21-webgpu-local' || health.videoExecution !== 'browser-local-webgpu') {
+                throw new Error(`Motor de vídeo divergente: ${JSON.stringify({ videoMode: health.videoMode, videoExecution: health.videoExecution })}`);
               }
               if (health.authProvider !== 'supabase' || health.authConfigured !== true) {
                 throw new Error(`Auth Preview não está pronto: ${JSON.stringify({
@@ -123,7 +125,8 @@ jobs:
                 persistentStorageConfigured: health.persistentStorageConfigured,
                 persistentStorageReachable: health.persistentStorageReachable,
                 storage: health.storage,
-                videoProviderMode: health.videoProviderMode,
+                videoMode: health.videoMode,
+                videoExecution: health.videoExecution,
                 aiConfigured: health.aiConfigured,
                 plan: {
                   priceBRL: publicConfig.paid.priceBRL,

@@ -65,11 +65,11 @@ npm run start:replit
 
 ## Publicação e pendências externas
 
-- **Vídeo web:** o Estúdio abre o IMA Video em uma nova aba. O acesso gratuito é uma declaração do terceiro, sem API documentada para integração automática; leia `docs/LOCAL_AI_ENGINES.md`.
+- **Vídeo web:** o Estúdio abre o IMA Video em uma nova aba. A IMA anuncia esse modo como gratuito e sem cota diária, mas isso é uma declaração do fornecedor; a integração é manual, sem API gratuita documentada para geração/importação automática. Consulte [`docs/LOCAL_AI_ENGINES.md`](docs/LOCAL_AI_ENGINES.md) para limites e privacidade.
 
 - **Deploy no Replit:** siga [`docs/REPLIT_DEPLOY.md`](docs/REPLIT_DEPLOY.md).
 - **Deploy em VPS/Docker ou Firebase Hosting:** siga [`docs/DEPLOY.md`](docs/DEPLOY.md).
-- **Vídeo web:** o Estúdio abre o IMA Video em uma nova aba. A geração é externa e manual; consulte [`docs/LOCAL_AI_ENGINES.md`](docs/LOCAL_AI_ENGINES.md) para limites e privacidade.
+
 - **Checklist antes de vender:** consulte [`docs/PENDENCIAS_ANTES_LANCAMENTO.md`](docs/PENDENCIAS_ANTES_LANCAMENTO.md).
 
 ## Segurança

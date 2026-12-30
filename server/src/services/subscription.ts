@@ -358,7 +358,7 @@ export async function getPublicConfig() {
   const saved = await getRecord('appConfig', 'public');
   const savedBrandName = String(saved?.brand?.name || '').trim();
   const savedPrimaryColor = String(saved?.brand?.primaryColor || '').trim();
-  const brandName = !savedBrandName || /^max\\s*ia$/i.test(savedBrandName) ? 'MAX AI' : savedBrandName;
+  const brandName = !savedBrandName || savedBrandName.toLowerCase() === 'max ia' ? 'MAX AI' : savedBrandName;
   const primaryColor = !savedPrimaryColor || /^#06b6d4$/i.test(savedPrimaryColor) ? '#315B91' : savedPrimaryColor;
   return {
     brand: {

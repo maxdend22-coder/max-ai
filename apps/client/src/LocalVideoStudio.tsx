@@ -406,6 +406,7 @@ export default function LocalVideoStudio({
               <option value="quality">{t('High detail')} · 5 {t('seconds')}</option>
             </select>
           </label>
+          <p className="tiny muted">{t('Local video render time note')}</p>
           <p className="tiny muted">{t('The commercial-use base model runs without the non-commercial CausVid speed adapter. This keeps the model license compatible with a paid product, but takes more steps and time.')}</p>
           <button type="button" className="primary" onClick={generateVideo} disabled={!prompt.trim()}>
             <Play size={17} /> {t('Generate on this device')}

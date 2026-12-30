@@ -10,7 +10,7 @@ import { auth, googleProvider, supabase } from './firebase';
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
 type IntegrationItem = { id: string; name: string; category: string; configured: boolean; mode: string; requiredEnv: string[]; note: string };
 type AdminUser = { uid: string; email: string; role: 'owner' | 'client'; disabled: boolean; createdAt: number | null; subscription: { planId: string; status: string; expiresAt?: number | null; trialEndsAt?: number | null } };
-type ReceivingAccount = { agency: string; accountNumber: string; accountType: 'corrente'; pixKey: string; pixKeyType: 'cpf' | 'cnpj' | 'email' | 'telefone' | 'aleatoria'; pixAutomaticContracted: boolean; pixApiRequested: boolean; updatedAt?: number; connected?: boolean };
+type ReceivingAccount = { agency: string; accountNumber: string; accountType: 'corrente'; pixKey: string; pixKeyType: 'cpf' | 'email' | 'telefone' | 'aleatoria'; pixAutomaticContracted: boolean; pixApiRequested: boolean; updatedAt?: number; connected?: boolean };
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 const DEFAULT_API = import.meta.env.DEV
@@ -501,7 +501,7 @@ export default function App() {
                   </label>
                   <label>Tipo da chave Pix
                     <select value={receivingAccount.pixKeyType} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKeyType: e.target.value as ReceivingAccount['pixKeyType'] }))}>
-                      <option value="aleatoria">Chave aleatória</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="telefone">Telefone</option>
+                      <option value="aleatoria">Chave aleatória</option><option value="cpf">CPF</option><option value="email">E-mail</option><option value="telefone">Telefone</option>
                     </select>
                   </label>
                 </div>

@@ -423,9 +423,14 @@ export default function LocalVideoStudio({
         </div>
       )}
       {phase === 'error' && (
-        <div className="local-video-actions">
-          <button type="button" className="secondary" onClick={checkDevice}>{t('Check compatibility again')}</button>
-          <a href="https://www.imastudio.com/ai-video-generator" target="_blank" rel="noopener noreferrer" className="tiny"><ExternalLink size={14} /> {t('Open external IMA video generator')}</a>
+        <div className="local-engine-note warning">
+          <b>{t('Local generation failed')}</b>
+          <p>{t('The external IMA fallback is a separate third-party service. If you send a prompt or upload media there, it leaves this device and is handled under IMA privacy terms. Do not send sensitive information.')}</p>
+          <p><a href="https://www.imastudio.com/pt/protocol/privacy" target="_blank" rel="noopener noreferrer">{t('IMA privacy policy link')}</a></p>
+          <div className="local-video-actions">
+            <button type="button" className="secondary" onClick={checkDevice}>{t('Check compatibility again')}</button>
+            <a href="https://www.imastudio.com/ai-video-generator" target="_blank" rel="noopener noreferrer" className="tiny"><ExternalLink size={14} /> {t('Open external IMA video generator')}</a>
+          </div>
         </div>
       )}
       {videoUrl && (

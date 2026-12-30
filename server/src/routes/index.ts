@@ -161,7 +161,8 @@ apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
     const useMemory = req.body?.useMemory === true;
     const savedMemories = useMemory ? (await listRecords('memories')).filter((entry) => entry.uid === user.uid && !entry.deleted).slice(0, 15) : [];
     const memoryContext = savedMemories.map((entry) => String(entry.content || '')).join('\n');
-    const result = await generateText(prompt, history, memoryContext);
+    const language = String(req.body?.language || 'pt-BR').slice(0, 16);
+    const result = await generateText(prompt, history, memoryContext, undefined, false, language);
 
     // Optional backend chat history persistence.
     let sessionId = typeof req.body?.sessionId === 'string' && req.body.sessionId.trim() ? req.body.sessionId.trim().slice(0, 80) : '';

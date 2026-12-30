@@ -10,6 +10,15 @@ test('um ciclo comercial padrão equivale a 30 dias exatos', () => {
   assert.equal(env.paidPlanDurationHours, 720);
 });
 
+test('existe um único plano pago combinado por R$ 180 a cada 30 dias', () => {
+  assert.equal(env.paidPriceBrl, 180);
+  assert.equal(publicPlans.VIDEO_PRO.name, 'MAX AI Completo');
+  assert.equal(publicPlans.VIDEO_PRO.priceBRL, 180);
+  assert.ok(publicPlans.VIDEO_PRO.allowedModes.includes('programming'));
+  assert.ok(publicPlans.VIDEO_PRO.allowedModes.includes('video'));
+  assert.deepEqual(Object.keys(publicPlans).filter((id) => !['TRIAL', 'FREE_EXPIRED'].includes(id)), ['VIDEO_PRO']);
+});
+
 test('teste grátis e duração de vídeo seguem a regra configurada', () => {
   assert.equal(publicPlans.TRIAL.durationHours, 5);
   assert.equal(publicPlans.TRIAL.videoMaxSeconds, 3600);

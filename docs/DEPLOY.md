@@ -58,7 +58,7 @@ Sem `GEMINI_API_KEY`, somente no modo local de desenvolvimento com `DEV_MOCK_AI=
 
 O sistema aceita um alvo máximo de 86.400 segundos no plano pago e divide o trabalho em segmentos. A geração real depende do limite de duração de cada chamada no provedor escolhido. Um vídeo final de 24 horas pode exigir centenas ou milhares de chamadas, renderização prolongada e grande armazenamento. O provedor pode cobrar por segundo/minuto, limitar concorrência ou rejeitar conteúdo. Portanto, o app não consegue prometer vídeo de 24 horas a custo zero ou tempo ilimitado.
 
-O plano mensal de R$ 100 pode não cobrir os custos de geração. Antes de vender, defina uma política de uso justo, calcule custo por minuto, taxa de falhas, armazenamento e margem. Nenhum limite de tokens é imposto pelo aplicativo, mas o modelo Gemini e os demais provedores têm cotas, limites de contexto e faturamento próprios.
+O plano único MAX AI Completo custa R$ 180 por 30 dias e pode não cobrir todos os custos de geração. Antes de vender, defina uma política de uso justo, calcule custo por minuto, taxa de falhas, armazenamento e margem. Nenhum limite de tokens é imposto pelo aplicativo, mas o modelo Gemini e os demais provedores têm cotas, limites de contexto e faturamento próprios.
 
 ## 8. Local versus nuvem
 

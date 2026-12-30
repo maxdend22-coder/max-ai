@@ -466,13 +466,16 @@ apiRouter.get('/video/projects/:projectId/download', requireAuth, async (req, re
 
 apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
   const provider = await getMercadoPagoConnectionStatus();
+  const manualPixAvailable = !provider.connected && Boolean(env.pixKey && env.pixReceiverName);
+  const mercadoPagoAvailable = provider.ready;
   res.json({
-    pixKey: env.pixKey || null,
-    receiverName: env.pixReceiverName || null,
-    bankName: env.pixBankName || null,
-    provider: provider.ready ? 'mercadopago' : (provider.connected ? 'mercadopago-pending' : (env.pixKey ? 'manual_pix' : 'unavailable')),
+    // Only expose manual Pix destination details when manual Pix is the active option.
+    pixKey: manualPixAvailable ? env.pixKey : null,
+    receiverName: manualPixAvailable ? env.pixReceiverName : null,
+    bankName: manualPixAvailable ? (env.pixBankName || null) : null,
+    provider: mercadoPagoAvailable ? 'mercadopago' : (provider.connected ? 'mercadopago-pending' : (manualPixAvailable ? 'manual_pix' : 'unavailable')),
     requiresPayerIdentification: provider.connected,
-    available: provider.ready || (!provider.connected && Boolean(env.pixKey && env.pixReceiverName)),
+    available: mercadoPagoAvailable || manualPixAvailable,
   });
 });
 
@@ -487,7 +490,7 @@ apiRouter.post('/billing/create-charge', requireAuth, billingLimiter, async (req
   }
 });
 
-apiRouter.get('/billing/payments/:paymentId', requireAuth, async (req, res) => {
+apiRouter.get('/billing/payments/:paymentId', requireAuth, billingLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
     const paymentId = String(req.params.paymentId);
@@ -619,8 +622,10 @@ apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, a
   if (payment.status === 'APPROVED' || payment.status === 'REJECTED') return res.status(409).json({ error: 'PAYMENT_ALREADY_PROCESSED', message: 'Este pagamento já foi processado.' });
   if (approved && payment.status !== 'PROOF_SENT') return res.status(400).json({ error: 'PROOF_REQUIRED', message: 'O cliente precisa enviar o comprovante antes da aprovação.' });
   if (approved) {
-    await setRecord('payments', paymentId, { status: 'APPROVED', approvedAt: Date.now(), approvedBy: (req as AuthedRequest).user!.uid }, true);
+    // Activate first: if the payment-record write fails, a retry is safe because
+    // activatePaidPlan is idempotent for each payment ID.
     await activatePaidPlan(payment.uid, paymentId);
+    await setRecord('payments', paymentId, { status: 'APPROVED', approvedAt: Date.now(), approvedBy: (req as AuthedRequest).user!.uid }, true);
   } else {
     await setRecord('payments', paymentId, { status: 'REJECTED', rejectedAt: Date.now(), rejectedBy: (req as AuthedRequest).user!.uid }, true);
   }

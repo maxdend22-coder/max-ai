@@ -1,38 +1,57 @@
 # Pendências antes do lançamento público
 
-Este documento registra o que ainda precisa ser comprovado antes de receber clientes pagantes. A branch de trabalho permanece em Preview; não publicar em Produção sem revisão e autorização.
+O único produto destinado ao público é o **Aplicativo Cliente**. O Console do Proprietário é interno, privado e não pode aparecer em URL pública, artefato, Release ou instalador.
+
+## Segurança do proprietário — bloqueador obrigatório
+
+- [ ] Tornar o repositório GitHub max-ai privado. A conexão GitHub usada nesta sessão não oferece a operação de mudança de visibilidade; o proprietário precisa alterar em https://github.com/maxdend22-coder/max-ai/settings (Danger Zone → Change repository visibility → Make private).
+- [x] Desconectar o projeto Cloudflare Pages max-ai-owner do Git.
+- [x] Remover implantações Preview concluídas do projeto Owner.
+- [x] Manter publicação Production do projeto Owner desativada.
+- [x] Retirar a criação de ZIP/Release do Owner do workflow principal.
+- [x] Remover a origem Owner do teste público de CORS.
+- [x] Tornar o backend a fonte de autoridade do papel Owner; papéis antigos no banco não concedem acesso.
+- [ ] Após tornar o repositório privado, confirmar que a conexão Cloudflare do Cliente ainda consegue ler o Git e publicar Preview/Production.
+- [ ] Remover ou restringir artefatos históricos do Owner que tenham sido criados antes desta alteração; ao tornar o repositório privado, confirmar que os artifacts antigos não podem ser acessados publicamente.
+- [ ] Definir um endereço de administração privado (VPN/Cloudflare Access ou mecanismo equivalente) antes de voltar a disponibilizar o painel. Não reutilizar o hostname público antigo.
 
 ## Inteligência artificial local
 
-- O chat e a fábrica de software devem usar Qwen via Ollama no MAX AI Local. Nenhum provedor de IA em nuvem ou chave de API deve ser habilitado.
-- Testar pareamento, instalação do Qwen, conversa, criação de software, persistência por usuário, desconexão e tratamento de computador offline.
-- Confirmar que o chat não faz fallback silencioso para serviços externos.
+- O chat e a Fábrica devem usar Qwen via Ollama no MAX AI Local, sem provedor de IA em nuvem e sem fallback silencioso.
+- [ ] Testar pareamento, instalação do Qwen, conversa, criação de software, persistência por usuário, desconexão e computador offline.
+- [ ] Testar permissões locais, encerramento e remoção do companheiro, incluindo Windows físico limpo.
+- [ ] Validar exportação ZIP e prévia dos projetos gerados.
 
 ## Geração de vídeo local (WebGPU)
 
-- O Estúdio usa Diffusers.js no navegador e o Wan 2.1 T2V 1.3B (Apache 2.0), com inferência local por WebGPU; não exige ComfyUI, Ollama, agente desktop ou chave de API de IA.
-- O primeiro download do modelo é de aproximadamente 6,7 GB; validar consentimento, espaço do navegador, cancelamento, retomada/cache e re-download após limpeza do cache.
-- Não usar o CausVid LoRA do exemplo de quatro passos: a licença é não comercial e a MAX AI tem plano pago. O pipeline comercial usa o modelo-base, sem esse adaptador, e por isso pode demorar mais.
-- Testar `WanPipeline.checkAvailability`, WebGPU, WebCodecs/H.264, `device_map: "cpu"`, CPU offload e exportação MP4 em navegadores e aparelhos representativos.
-- Medir tempo, memória, erros de GPU, estabilidade, bateria/aquecimento, cancelamento e recuperação em Android compatível, Safari/iOS compatível, notebooks e desktops. O teste de WebGPU não garante que o aparelho consiga carregar o modelo completo.
-- Validar os três perfis de saída (aprox. 2, 3 e 5 segundos a 16 fps) com o modelo-base em 30 passos; ajustar o perfil automático somente com medições reais de dispositivos.
-- Verificar que prompts, frames e MP4 não são enviados à API MAX AI: o backend recebe somente autorização/identificador da tentativa e confirmação de conclusão. A confirmação online é necessária para aplicar as regras de plano e iniciar o período de teste após tarefa bem-sucedida.
-- Em aparelhos incompatíveis, a interface deve explicar a limitação e oferecer o IMA Video apenas como fallback externo, mediante ação explícita e aviso de privacidade. Não chamar esse fallback de processamento local.
-- Validar o MP4 final em Chrome/Edge e Safari compatíveis; o encoder H.264/WebCodecs é uma dependência separada da inferência WebGPU.
+- O Estúdio usa Diffusers.js no navegador e Wan 2.1 T2V 1.3B (Apache 2.0), inferência local por WebGPU. Não exige ComfyUI, Ollama, agente desktop nem chave de API de IA.
+- O download inicial é de aproximadamente 6,7 GB e exige consentimento. O processamento e MP4 ficam no dispositivo.
+- [ ] Testar consentimento, espaço, cache, cancelamento, retomada e novo download.
+- [ ] Testar WebGPU e WebCodecs/H.264 em Android, iOS/Safari compatível, Chrome/Edge, notebooks e desktops físicos.
+- [ ] Medir tempo, memória, falhas GPU, estabilidade, bateria/aquecimento e exportação MP4.
+- [ ] Confirmar que dispositivos incompatíveis recebem explicação e só abrem IMA Video mediante ação explícita e aviso de privacidade.
+- O teste inicial de disponibilidade não garante que a memória do aparelho seja suficiente. Não prometer funcionamento em todo celular/PC.
 
 ## Sicoob e mensalidades
 
-- A área administrativa permite registrar os dados da conta recebedora. Salvar agência, conta e chave Pix não é uma conexão bancária.
-- Confirmar que a conta do proprietário tem CNPJ ativo, é conta corrente PJ elegível e concluir a adesão do Pix Automático no Sicoob.
-- Definir com o Sicoob qual canal a cooperativa habilitará (API própria/Portal Developers ou arquivos CNAB 750) e implementar o fluxo autorizado correspondente.
-- Obter credenciais e certificado oficiais, configurar Secrets apenas no backend, implementar API/webhook conforme o contrato do banco e homologar o ciclo de autorização, cobrança e liquidação.
-- Testar recorrência autorizada, cancelamento, cobrança vencida, evento repetido, valor divergente e conciliação idempotente.
-- Até a homologação, novas cobranças permanecem bloqueadas e nenhum cliente deve ser anunciado como assinante pago.
+- O plano comercial desejado é MAX AI Completo por R$ 180/30 dias, incluindo programação e geração de vídeo.
+- [ ] Confirmar conta Sicoob PJ elegível e contratação do Pix Automático.
+- [ ] Obter credenciais e certificado oficiais de homologação, Client ID/segredos, chave Pix, endpoints e escopos.
+- [ ] Implementar o canal oficial habilitado pelo Sicoob, autenticação mTLS e webhook seguro.
+- [ ] Homologar autorização, cobrança, liquidação, cancelamento, vencimento, evento repetido e conciliação idempotente.
+- [ ] Depois de homologar, configurar secrets de Production e validar uma cobrança real controlada.
+- Até lá, a criação de cobranças permanece bloqueada e nenhum cliente deve ser anunciado como assinante pago. Não usar comprovante manual como substituto da confirmação bancária.
 
-## Produção e segurança
+## Produção, autenticação e qualidade
 
-- Revisar autenticação Supabase/Firebase no ambiente de Produção, allowlist do proprietário, origem do painel Owner e URLs de redirecionamento.
-- Confirmar banco persistente e políticas de acesso; manter as operações administrativas apenas no backend.
-- Validar cadastro, login, recuperação de conta, expiração do teste gratuito, plano de R$ 180/30 dias, acesso após liquidação e cancelamento.
-- Executar a suíte completa, smoke tests, auditoria de dependências e teste ponta a ponta em Preview.
-- Validar termos, privacidade, suporte, política de cobrança e domínio público antes de abrir o cadastro ao público.
+- [ ] Obter deployment Production READY da API (o registro atual de Production está em ERROR).
+- [ ] Configurar Supabase Auth e armazenamento persistente no ambiente Production.
+- [ ] Configurar VITE_API_BASE_URL, VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no build Production do Cliente; hoje as variáveis Production do Pages não estão configuradas.
+- [ ] Validar CORS somente do domínio Cliente, redirects de autenticação e recuperação de conta.
+- [ ] Testar cadastro público como cliente, primeiro login, suspensão, expiração de trial, plano pago e separação de dados.
+- [ ] Executar suíte completa, smoke tests, auditoria de dependências e testes de segurança.
+- [ ] Validar termos, política de privacidade, suporte, cobrança e política de uso justo.
+
+## Critério de liberação
+
+A MAX AI só pode ser considerada pronta para lançamento quando os bloqueadores acima forem verificados com evidência. CI verde e Preview publicado são necessários, mas não substituem homologação bancária, testes de hardware e verificação de segurança em Production.

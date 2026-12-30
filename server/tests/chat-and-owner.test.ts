@@ -35,9 +35,12 @@ test('diagnóstico de integrações nunca expõe valores secretos', () => {
   assert.ok(Array.isArray(status.items));
   assert.ok(status.items.length >= 5);
   const serialized = JSON.stringify(status);
-  if (env.geminiApiKey) assert.ok(!serialized.includes(env.geminiApiKey));
+  assert.equal('geminiApiKey' in env, false);
+  assert.equal('geminiModel' in env, false);
+  assert.equal('geminiSoftwareModel' in env, false);
+  assert.ok(!serialized.toLowerCase().includes('gemini'));
   if (env.firebasePrivateKey) assert.ok(!serialized.includes(env.firebasePrivateKey));
-  if (env.videoProviderApiKey) assert.ok(!serialized.includes(env.videoProviderApiKey));
+  assert.ok(!serialized.toLowerCase().includes('videoprovider'));
 });
 
 test('sessões de chat são persistidas e removidas corretamente', async () => {
@@ -58,34 +61,22 @@ test('sessões de chat são persistidas e removidas corretamente', async () => {
   assert.equal(await getRecord('chatSessions', sessionId), null);
 });
 
-test('fábrica de projetos gera starter demo e exporta ZIP válido em modo local', async () => {
-  const prevMockAi = env.devMockAi;
-  const prevKey = env.geminiApiKey;
-  env.devMockAi = true;
-  env.geminiApiKey = '';
-  try {
-    const user = { uid: `test-factory-${Date.now()}`, email: 'factory@local.invalid', role: 'client' as const };
-    await ensureUserAccount(user);
-    const project = await createSoftwareProject(user, {
+test('fábrica de projetos em nuvem permanece bloqueada e exige Qwen local sem chave de API', async () => {
+  const user = { uid: `test-factory-local-${Date.now()}`, email: 'factory@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  await assert.rejects(
+    () => createSoftwareProject(user, {
       title: 'Agenda Express',
       projectType: 'app',
       objective: 'Aplicativo web PWA para agendamento de horários de barbearia com confirmação.',
       audience: 'Clientes e barbeiros',
       features: ['Agenda diária', 'Serviços', 'Confirmação'],
       stack: 'HTML, CSS e JavaScript',
-    });
-    assert.equal(project.generationMode, 'demo-template');
-    assert.ok(project.files.some((f) => f.path === 'index.html'));
-    assert.ok(project.files.some((f) => f.path === 'manifest.webmanifest'));
-
-    const list = await listUserSoftwareProjects(user.uid);
-    assert.ok(list.some((p) => p.projectId === project.projectId));
-
-    const zip = exportSoftwareProject(project);
-    assert.equal(zip.readUInt32LE(0), 0x04034b50);
-    assert.equal(zip.readUInt32LE(zip.length - 22), 0x06054b50);
-  } finally {
-    env.devMockAi = prevMockAi;
-    env.geminiApiKey = prevKey;
-  }
+    }),
+    (error: any) => error.status === 410 && error.code === 'LOCAL_AI_REQUIRED',
+  );
+  const list = await listUserSoftwareProjects(user.uid);
+  assert.deepEqual(list, []);
+  assert.equal('geminiApiKey' in env, false);
+  assert.equal('videoProviderApiKey' in env, false);
 });

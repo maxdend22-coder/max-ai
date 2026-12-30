@@ -37,6 +37,11 @@ Pix Automático é um produto de adesão e deve ser habilitado pelo Sicoob para 
 
 ## Segurança e armazenamento
 
+- Os campos de empresa e recebimento (razão social, CNPJ, agência/cooperativa, número de conta e chave Pix) são criptografados no backend com **AES-256-GCM** antes de serem persistidos. O registro no banco contém apenas um envelope com versão, IV, tag de autenticação e texto cifrado.
+- A descriptografia acontece apenas nas rotas `/owner/receiving-account-config`, protegidas simultaneamente por `requireAuth` e `requireOwner`, e a resposta usa `Cache-Control: private, no-store`.
+- A API pública e o app Cliente não recebem os dados bancários do proprietário. O endpoint de leitura exige papel Owner validado pelo servidor e não é exposto pelo Cliente.
+- A chave `SICOOB_CONFIG_ENCRYPTION_KEY` deve ser uma chave aleatória de 32 bytes, armazenada como **Secret** no ambiente Vercel do backend (Preview e Production); nunca usar prefixo `VITE_`, nunca commitar, nunca colocar no painel Owner ou no app Cliente. Perder ou substituir essa chave sem migração torna os dados cifrados irrecuperáveis.
+- O backend bloqueia gravação e descriptografia se a chave estiver ausente ou inválida. Dados bancários antigos em texto puro são migrados para o envelope cifrado durante a primeira leitura autenticada do Owner; a substituição é feita sem merge para apagar cópias antigas no registro.
 - Client Secret, certificado, chave privada e senha do certificado serão configurados somente como Secrets do backend.
 - Não enviar esses dados pelo ChatGPT, navegador, formulário público ou commit Git.
 - Não armazenar certificado/chave em `apps/client`, `apps/owner` nem em variáveis `VITE_*`.
@@ -71,7 +76,7 @@ Fluxo operacional inicial:
 
 ## Estado atual do projeto
 
-O painel Owner agora concentra o onboarding do Sicoob em uma única tela: **razão social, CNPJ, cooperativa/agência, conta corrente PJ, chave Pix, confirmação de conta empresarial, registro de solicitação à cooperativa e contratação do Pix Automático**. A tela separa três etapas: (1) cadastrar e identificar a conta; (2) solicitar ao Sicoob a habilitação da API Pix Recebimentos; (3) instalar a configuração técnica autorizada nos Secrets do backend e validar a conexão. Os dados não são exibidos no app Cliente. Salvar ou marcar que a solicitação foi enviada **não conecta a API, não cria contrato e não confirma pagamento**. A UI só poderá exibir conexão validada depois de existir uma implementação real de autenticação/teste e conciliação no backend.
+O painel Owner agora concentra o onboarding do Sicoob em uma única tela. **A tela e a API de cadastro bancário existem somente para o Proprietário; nada de agência, conta ou chave Pix da MAX AI aparece no app Cliente.** **razão social, CNPJ, cooperativa/agência, conta corrente PJ, chave Pix, confirmação de conta empresarial, registro de solicitação à cooperativa e contratação do Pix Automático**. A tela separa três etapas: (1) cadastrar e identificar a conta; (2) solicitar ao Sicoob a habilitação da API Pix Recebimentos; (3) instalar a configuração técnica autorizada nos Secrets do backend e validar a conexão. Os dados não são exibidos no app Cliente. Salvar ou marcar que a solicitação foi enviada **não conecta a API, não cria contrato e não confirma pagamento**. A UI só poderá exibir conexão validada depois de existir uma implementação real de autenticação/teste e conciliação no backend.
 
 O app Cliente permanece sem emissão de cobrança integrada até existir um fluxo seguro que vincule cada contrato à conta do cliente e permita conciliação. Portanto, ainda não se deve anunciar o checkout automático dentro da MAX AI como ativo.
 

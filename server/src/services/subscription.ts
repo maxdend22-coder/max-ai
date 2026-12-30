@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { env } from '../config/env.js';
 import { firebaseAdminReady } from '../config/firebaseAdmin.js';
-import { getRecord, listRecords, setRecord, storeMode } from '../store.js';
+import { activatePaidSubscription, getRecord, listRecords, setRecord, storeMode } from '../store.js';
 import { createMercadoPagoPixPayment, getMercadoPagoConnectionStatus } from './mercadoPago.js';
 import type { AuthUser, FeatureMode, PlanId } from '../types.js';
 
@@ -72,7 +72,7 @@ export async function getSubscription(user: AuthUser) {
 export async function assertModeAccess(user: AuthUser, mode: FeatureMode) {
   if (user.role === 'owner') return { plan: publicPlans.VIDEO_PRO, subscription: { planId: 'VIDEO_PRO', status: 'owner' } };
   const state = await getSubscription(user);
-  if (state.subscription.status === 'expired' || state.plan.allowedModes.length === 0) {
+  if (!['trial', 'active'].includes(String(state.subscription.status)) || state.plan.allowedModes.length === 0) {
     const error = Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
     throw error;
   }
@@ -84,30 +84,27 @@ export async function assertModeAccess(user: AuthUser, mode: FeatureMode) {
 }
 
 export async function activatePaidPlan(uid: string, paymentId: string) {
-  const user = await getRecord('users', uid);
-  const oldSubscription = user?.subscription || {};
-  const processedPaymentIds = Array.isArray(oldSubscription.processedPaymentIds)
-    ? oldSubscription.processedPaymentIds.map(String)
-    : [];
-  if (processedPaymentIds.includes(paymentId) || oldSubscription.lastPaymentId === paymentId) {
-    return;
-  }
+  return activatePaidSubscription(uid, paymentId, env.paidPlanDurationHours);
+}
 
+export async function markPaidSubscriptionForReview(uid: string, paymentId: string) {
+  const user = await getRecord('users', uid);
+  const current = user?.subscription || {};
+  if (current.planId !== 'VIDEO_PRO' || current.lastPaymentId !== paymentId) return false;
   const now = Date.now();
-  const priorExpiry = oldSubscription.planId === 'VIDEO_PRO' && oldSubscription.status === 'active'
-    ? Number(oldSubscription.expiresAt || 0)
-    : 0;
-  const baseTime = Math.max(now, Number.isFinite(priorExpiry) ? priorExpiry : 0);
-  const subscription = {
-    planId: 'VIDEO_PRO',
-    status: 'active',
-    startedAt: priorExpiry > now ? Number(oldSubscription.startedAt || now) : now,
-    expiresAt: baseTime + env.paidPlanDurationHours * HOUR_MS,
-    lastPaymentId: paymentId,
-    processedPaymentIds: [...processedPaymentIds, paymentId].slice(-100),
-    cycle: Number(oldSubscription.cycle || 0),
-  };
-  await setRecord('users', uid, { subscription }, true);
+  await setRecord('users', uid, {
+    subscription: {
+      planId: 'FREE_EXPIRED',
+      status: 'expired',
+      startedAt: Number(current.startedAt || now),
+      expiresAt: now,
+      expiredAt: now,
+      reviewPaymentId: paymentId,
+      reviewRequiredAt: now,
+      cycle: Number(current.cycle || 0),
+    },
+  }, true);
+  return true;
 }
 
 export async function adminUpdateUser(

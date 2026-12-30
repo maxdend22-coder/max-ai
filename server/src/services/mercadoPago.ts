@@ -111,7 +111,7 @@ export async function getMercadoPagoConnectionStatus() {
     webhookConfigured,
     connected,
     ready: configured && webhookConfigured && connected,
-    canConnect: configured && !connected,
+    canConnect: configured,
     accountId: connection?.accountId || null,
     liveMode: typeof connection?.liveMode === 'boolean' ? connection.liveMode : null,
     connectedAt: connection?.connectedAt || null,

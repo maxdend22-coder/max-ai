@@ -38,7 +38,7 @@ A MAX AI usa também `MERCADOPAGO_TOKEN_ENCRYPTION_KEY`, uma chave própria hexa
 1. Criar o aplicativo no Mercado Pago Developers e habilitar autorização OAuth com PKCE.
 2. Cadastrar a URL de retorno acima e o webhook acima, habilitando notificações de pagamentos.
 3. Copiar Client ID, Client Secret e Webhook Secret para variáveis Preview do backend, nunca para GitHub ou navegador.
-4. Acessar o Owner Preview → **Integrações** → **Conectar minha conta Mercado Pago**.
+4. Acessar o Owner Preview → **Integrações** → **Conectar minha conta Mercado Pago** (ou **Trocar ou reconectar conta** se já houver uma conta vinculada).
 5. Entrar no Mercado Pago, escolher a conta de recebimento e autorizar a integração.
 6. Voltar ao painel. O status precisa indicar conta conectada, credenciais configuradas e webhook pronto.
 
@@ -49,7 +49,10 @@ Não envie Client Secret, tokens ou Webhook Secret pelo ChatGPT. Insira-os diret
 - O cliente solicita o plano MAX AI Completo (R$ 180).
 - Quando o Mercado Pago está pronto, o backend cria Pix, QR e Pix Copia e Cola com chave de idempotência.
 - O Mercado Pago envia uma notificação; a API valida a assinatura HMAC e consulta a transação diretamente pelo token autorizado.
-- A API compara conta recebedora, referência, valor e moeda BRL. Só status confirmado como aprovado ativa o plano.
+- A API compara conta recebedora, referência, valor, moeda BRL e método Pix. Só status confirmado como aprovado ativa o plano.
+- A ativação é serializada numa transação PostgreSQL e guarda um marcador único por pagamento; webhooks simultâneos ou repetidos não estendem o ciclo mais de uma vez.
+- Cada compra distinta estende o vencimento atual; uma notificação atrasada de um pagamento anterior não duplica a renovação.
+- Se o último pagamento ativo for reembolsado/contestado, o acesso pago é bloqueado e a assinatura vai para revisão. O reembolso de uma cobrança antiga não cancela uma renovação posterior.
 - O frontend pode consultar o status; não concede acesso apenas por mostrar uma imagem de QR ou por receber um callback no navegador.
 
 Se a conta não estiver conectada, a alternativa Pix manual só pode ser usada quando o proprietário tiver cadastrado a chave manual. Ela exige conferência do crédito no banco e aprovação pelo painel; não é automática.
@@ -61,7 +64,9 @@ Se a conta não estiver conectada, a alternativa Pix manual só pode ser usada q
 3. Webhook válido, inválido, repetido e atrasado.
 4. Valor ou conta recebedora divergente.
 5. Pagamento recusado, expirado e reembolsado/contestado.
-6. Duas compras distintas e repetição da mesma notificação.
-7. Ativação por 720 horas, renovação e expiração.
+6. Duas compras distintas, notificações simultâneas/repetidas e evento atrasado.
+7. Ativação por 720 horas, renovação, expiração, reembolso e chargeback.
+
+A função transacional foi aplicada ao PostgreSQL de Preview e validada com duas chamadas simultâneas para o mesmo pagamento: exatamente uma ativou a assinatura. Ainda falta o teste de ponta a ponta no sandbox Mercado Pago com uma conta autorizada.
 
 Só depois desses testes e da revisão comercial/legal deve-se criar a integração live e conectar a conta de produção.

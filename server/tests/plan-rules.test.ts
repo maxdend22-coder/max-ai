@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { env } from '../src/config/env.js';
-import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, activatePaidPlan } from '../src/services/subscription.js';
+import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, activatePaidPlan, markPaidSubscriptionForReview, getSubscription } from '../src/services/subscription.js';
 import { createVideoProject } from '../src/services/videoOrchestrator.js';
 import { getRecord, setRecord } from '../src/store.js';
 
@@ -102,24 +102,70 @@ test('ativação por webhook é idempotente e estende o prazo em compras distint
     },
   }, true);
 
-  await activatePaidPlan(user.uid, 'payment-one');
+  const firstAttempts = await Promise.all(
+    Array.from({ length: 8 }, () => activatePaidPlan(user.uid, 'payment-one')),
+  );
+  assert.equal(firstAttempts.filter(Boolean).length, 1);
   const first = await getRecord('users', user.uid);
   const firstExpiry = first?.subscription.expiresAt;
   assert.equal(firstExpiry, initialExpiry + 720 * HOUR_MS);
 
-  await activatePaidPlan(user.uid, 'payment-one');
-  const duplicate = await getRecord('users', user.uid);
-  assert.equal(duplicate?.subscription.expiresAt, firstExpiry);
-
-  await activatePaidPlan(user.uid, 'payment-two');
+  const secondAttempts = await Promise.all(
+    Array.from({ length: 6 }, () => activatePaidPlan(user.uid, 'payment-two')),
+  );
+  assert.equal(secondAttempts.filter(Boolean).length, 1);
   const renewed = await getRecord('users', user.uid);
   const renewedExpiry = renewed?.subscription.expiresAt;
   assert.equal(renewedExpiry, Number(firstExpiry) + 720 * HOUR_MS);
   assert.equal(renewed?.subscription.lastPaymentId, 'payment-two');
 
   // Um evento atrasado do primeiro pagamento não pode adicionar outro ciclo.
-  await activatePaidPlan(user.uid, 'payment-one');
+  assert.equal(await activatePaidPlan(user.uid, 'payment-one'), false);
   const replayed = await getRecord('users', user.uid);
   assert.equal(replayed?.subscription.expiresAt, renewedExpiry);
   assert.deepEqual(replayed?.subscription.processedPaymentIds, ['payment-one', 'payment-two']);
+});
+
+test('reembolso/chargeback do pagamento atual suspende o plano até revisão', async () => {
+  const user = { uid: `test-payment-review-${Date.now()}`, email: 'revisao@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  await setRecord('users', user.uid, {
+    subscription: {
+      planId: 'VIDEO_PRO',
+      status: 'active',
+      startedAt: Date.now() - HOUR_MS,
+      expiresAt: Date.now() + 20 * 24 * HOUR_MS,
+      lastPaymentId: 'refunded-payment',
+      processedPaymentIds: ['refunded-payment'],
+    },
+  }, true);
+
+  assert.equal(await markPaidSubscriptionForReview(user.uid, 'refunded-payment'), true);
+  const state = await getSubscription(user);
+  assert.equal(state.subscription.planId, 'FREE_EXPIRED');
+  assert.equal(state.subscription.status, 'expired');
+  await assert.rejects(
+    () => assertModeAccess(user, 'general'),
+    (error: any) => error.code === 'SUBSCRIPTION_REQUIRED',
+  );
+});
+
+test('reembolso de pagamento antigo não suspende uma renovação mais recente', async () => {
+  const user = { uid: `test-old-payment-review-${Date.now()}`, email: 'renovacao@local.invalid', role: 'client' as const };
+  await ensureUserAccount(user);
+  await setRecord('users', user.uid, {
+    subscription: {
+      planId: 'VIDEO_PRO',
+      status: 'active',
+      startedAt: Date.now() - HOUR_MS,
+      expiresAt: Date.now() + 25 * 24 * HOUR_MS,
+      lastPaymentId: 'new-payment',
+      processedPaymentIds: ['old-payment', 'new-payment'],
+    },
+  }, true);
+
+  assert.equal(await markPaidSubscriptionForReview(user.uid, 'old-payment'), false);
+  const state = await assertModeAccess(user, 'general');
+  assert.equal(state.subscription.lastPaymentId, 'new-payment');
+  assert.equal(state.subscription.status, 'active');
 });

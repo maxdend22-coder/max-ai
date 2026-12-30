@@ -15,6 +15,7 @@ import {
   activatePaidPlan,
   adminUpdateUser,
   getIntegrationsStatus,
+  markPaidSubscriptionForReview,
 } from '../services/subscription.js';
 import { generateText } from '../providers/gemini.js';
 import {
@@ -71,6 +72,7 @@ async function reconcileMercadoPagoPayment(localPaymentId: string, providerPayme
   const providerStatus = String(providerPayment.status || '').toLowerCase();
   if (providerStatus === 'refunded' || providerStatus === 'charged_back') {
     await setRecord('payments', localPaymentId, { status: 'REVIEW_REQUIRED', providerStatus, updatedAt: Date.now() }, true);
+    await markPaidSubscriptionForReview(payment.uid, payment.paymentId);
     return { status: 'REVIEW_REQUIRED' };
   }
   if (providerStatus === 'rejected' || providerStatus === 'cancelled') {

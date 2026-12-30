@@ -91,6 +91,95 @@ export async function setRecord(collection: string, id: string, data: Data, merg
   });
 }
 
+function buildNextPaidSubscription(
+  oldSubscription: Data,
+  paymentId: string,
+  durationHours: number,
+  now: number,
+): Data | null {
+  const processedPaymentIds = Array.isArray(oldSubscription.processedPaymentIds)
+    ? oldSubscription.processedPaymentIds.map(String)
+    : [];
+  if (processedPaymentIds.includes(paymentId) || oldSubscription.lastPaymentId === paymentId) return null;
+
+  const priorExpiry = oldSubscription.planId === 'VIDEO_PRO' && oldSubscription.status === 'active'
+    ? Number(oldSubscription.expiresAt || 0)
+    : 0;
+  const baseTime = Math.max(now, Number.isFinite(priorExpiry) ? priorExpiry : 0);
+  return {
+    planId: 'VIDEO_PRO',
+    status: 'active',
+    startedAt: priorExpiry > now ? Number(oldSubscription.startedAt || now) : now,
+    expiresAt: baseTime + durationHours * 60 * 60 * 1000,
+    lastPaymentId: paymentId,
+    processedPaymentIds: [...processedPaymentIds, paymentId],
+    cycle: Number(oldSubscription.cycle || 0),
+  };
+}
+
+/**
+ * Atomically activates a paid cycle once per provider payment ID.
+ * Supabase uses a Postgres RPC/unique ledger; Firestore uses a transaction;
+ * the local development store serializes writes with its process lock.
+ */
+export async function activatePaidSubscription(
+  uid: string,
+  paymentId: string,
+  durationHours: number,
+): Promise<boolean> {
+  if (!uid || !paymentId || !Number.isInteger(durationHours) || durationHours < 1 || durationHours > 8760) {
+    throw new Error('Dados inválidos para ativar a assinatura paga.');
+  }
+
+  if (supabaseReady) {
+    return supabaseRequest<boolean>('rpc/max_ai_activate_paid_plan', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_uid: uid,
+        p_payment_id: paymentId,
+        p_duration_hours: durationHours,
+      }),
+      headers: { prefer: 'return=representation' },
+    });
+  }
+
+  const now = Date.now();
+  const activationRecordId = 'payment_activation_' + paymentId;
+  if (firestore) {
+    const userRef = firestore.collection('users').doc(uid);
+    const activationRef = firestore.collection('integrations').doc(activationRecordId);
+    return firestore.runTransaction(async (transaction) => {
+      const [activationSnapshot, userSnapshot] = await Promise.all([
+        transaction.get(activationRef),
+        transaction.get(userRef),
+      ]);
+      if (activationSnapshot.exists) return false;
+      if (!userSnapshot.exists) throw new Error('Conta do usuário não encontrada para ativar a assinatura.');
+      const current = (userSnapshot.data() as Data)?.subscription || {};
+      const next = buildNextPaidSubscription(current, paymentId, durationHours, now);
+      transaction.create(activationRef, { uid, paymentId, activatedAt: now });
+      if (!next) return false;
+      transaction.set(userRef, { subscription: next }, { merge: true });
+      return true;
+    });
+  }
+
+  return withLocalLock(async () => {
+    const database = await readLocal();
+    database.users ||= {};
+    database.integrations ||= {};
+    if (database.integrations[activationRecordId]) return false;
+    const user = database.users[uid];
+    if (!user) throw new Error('Conta do usuário não encontrada para ativar a assinatura.');
+    const current = user.subscription || {};
+    const next = buildNextPaidSubscription(current, paymentId, durationHours, now);
+    database.integrations[activationRecordId] = { uid, paymentId, activatedAt: now };
+    if (next) user.subscription = next;
+    await writeLocal(database);
+    return Boolean(next);
+  });
+}
+
 export async function deleteRecord(collection: string, id: string): Promise<boolean> {
   if (supabaseReady) {
     const rows = await supabaseRequest<Array<{ record_id: string }>>(

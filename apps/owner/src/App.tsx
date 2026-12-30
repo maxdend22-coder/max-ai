@@ -459,7 +459,7 @@ export default function App() {
                 )}
                 {data.integrations?.paymentProvider?.canConnect && (
                   <button className="primary" disabled={connectingMercadoPago} onClick={connectMercadoPago}>
-                    <PlugZap size={16} /> {connectingMercadoPago ? 'Abrindo Mercado Pago...' : 'Conectar minha conta Mercado Pago'}
+                    <PlugZap size={16} /> {connectingMercadoPago ? 'Abrindo Mercado Pago...' : data.integrations?.paymentProvider?.connected ? 'Trocar ou reconectar conta' : 'Conectar minha conta Mercado Pago'}
                   </button>
                 )}
                 <p className="tiny muted">A autorização ocorre diretamente no Mercado Pago. A MAX AI guarda tokens criptografados no backend; a conta conectada continua sendo sua.</p>

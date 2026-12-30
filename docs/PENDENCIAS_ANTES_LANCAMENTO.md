@@ -5,7 +5,7 @@ A branch de Preview já contém os PWAs separados, API Node, Supabase Auth/Postg
 ## Bloqueios operacionais restantes
 
 1. **Auth Preview:** adicionar os aliases de Cliente e Proprietário à allowlist de redirect URLs do Supabase; criar/confirmar a conta autorizada do Proprietário; testar cadastro e login em navegador real.
-2. **Conta recebedora:** criar o aplicativo Mercado Pago Developers, ativar OAuth Authorization Code + PKCE, cadastrar callback e webhook, inserir Client ID/Client Secret/Webhook Secret no cofre Preview e conectar a conta recebedora pelo painel Proprietário.
+2. **Conta recebedora:** criar o aplicativo Mercado Pago Developers, ativar OAuth Authorization Code + PKCE, cadastrar callback e webhook, inserir Client ID/Client Secret/Webhook Secret no cofre Preview e conectar a conta recebedora pelo painel Proprietário. As variáveis públicas de callback/webhook e a chave criptográfica do Preview já estão preparadas.
 3. **Pix real:** executar compra em ambiente de teste; validar QR Code/Copia e Cola, evento webhook assinado, consulta server-side, valor/conta/moeda, idempotência, pagamentos pendentes/recusados, reembolsos e estorno/contestações. Não mudar para credenciais live antes de aprovação.
 4. **Instalador Windows:** instalar o artefato NSIS x64 em Windows limpo; verificar instalação, inicialização, pareamento, atualizações, encerramento e remoção.
 5. **IA local:** testar Qwen/Ollama em máquina real; gerar resposta, criar projeto pela Fábrica e salvar/exportar. Testar Wan/ComfyUI em GPU compatível, VRAM, tempo, cancelamento, saída e recuperação de falha.
@@ -23,7 +23,9 @@ A branch de Preview já contém os PWAs separados, API Node, Supabase Auth/Postg
 - Pix com chave de idempotência, QR Code, Pix Copia e Cola e URL do ticket.
 - Validação HMAC do webhook e verificação server-side do pagamento.
 - Conferência de external reference, ID da cobrança, conta recebedora, valor e BRL antes de conceder o plano.
-- Idempotência na ativação do plano e extensão da validade em compras distintas.
+- Idempotência transacional no PostgreSQL com marcador único por pagamento; duas chamadas simultâneas para o mesmo pagamento resultaram em uma única ativação.
+- Reembolso/chargeback do pagamento mais recente coloca a conta em estado expirado até revisão; estorno antigo não revoga renovação posterior.
+- Painel permite trocar/reautorizar a conta recebedora.
 - Estado da integração exibido na aba **Integrações**.
 
 O fluxo permanece bloqueado até credenciais do aplicativo, webhook seguro e conta autorizada estarem configurados. As credenciais ainda precisam ser fornecidas pelo proprietário no painel seguro do provedor, nunca no chat.

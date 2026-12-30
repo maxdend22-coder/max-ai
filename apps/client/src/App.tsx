@@ -950,7 +950,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark small"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
-          <div><b>{brand.name}</b><small>ESPAÇO DO CLIENTE</small></div>
+          <div><b>{brand.name}</b></div>
         </div>
         <div className="workspace-label"><span className="status-dot" /> WORKSPACE MAX AI</div>
         <nav className="primary-navigation" aria-label="Navegação principal">

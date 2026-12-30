@@ -284,7 +284,7 @@ export default function App() {
                         </div>
                       </div>
                       <div className="user-actions">
-                        <button disabled={saving} className="action-chip pro" onClick={() => updateUser(u.uid, { planId: 'VIDEO_PRO', durationHours: 720 }, `Plano Video Pro (30 dias) ativado para ${u.email}.`)}>Ativar Pro 30d</button>
+                        <button disabled={saving} className="action-chip pro" onClick={() => updateUser(u.uid, { planId: 'VIDEO_PRO', durationHours: 720 }, `MAX AI Completo (30 dias) ativado para ${u.email}.`)}>Ativar MAX AI 30d</button>
                         <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { planId: 'TRIAL', durationHours: 5 }, `Novo teste grátis de 5h concedido para ${u.email}.`)}>Teste 5h</button>
                         <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { role: u.role === 'owner' ? 'client' : 'owner' }, `Permissão atualizada para ${u.email}.`)}>
                           <Shield size={13} /> {u.role === 'owner' ? 'Tornar cliente' : 'Tornar dono'}

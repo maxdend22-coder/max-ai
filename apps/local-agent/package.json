@@ -17,7 +17,7 @@
   "main": "desktop/main.cjs",
   "devDependencies": {
     "electron": "45.8.2",
-    "electron-builder": "26.18.1"
+    "electron-builder": "27.0.0-alpha.18"
   },
   "build": {
     "appId": "com.maxai.localagent",

@@ -408,7 +408,7 @@ export default function App() {
 
         const systemPrompt = [
           'Você é o assistente geral da MAX AI, trabalhando localmente no computador do cliente.',
-          'Responda em português brasileiro, com clareza, precisão e foco em ajudar.',
+          `Responda em ${LOCALE_OPTIONS.find((option) => option.value === locale)?.label || locale}, com clareza, precisão e foco em ajudar.`,
           'Ajude com perguntas, planejamento, explicação de código, ideias, escrita e tarefas.',
           'Se não souber algo ou não puder executar uma ação, diga isso claramente. Nunca afirme que acessou sites, arquivos ou serviços externos se não o fez.',
           'Quando receber código, explique as mudanças e forneça exemplos completos quando apropriado.',
@@ -465,7 +465,7 @@ export default function App() {
 
       const answer = await request<any>('/ai/chat', session, {
         method: 'POST',
-        body: JSON.stringify({ message: current, history, useMemory, sessionId: activeChatId || undefined }),
+        body: JSON.stringify({ message: current, history, useMemory, language: locale, sessionId: activeChatId || undefined }),
       });
       const suffix = answer.demo ? '\n\n[Modo demonstração]' : '';
       setMessages((old) => [...old, { role: 'assistant', content: String(answer.text || '') + suffix }]);

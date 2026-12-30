@@ -96,8 +96,10 @@ jobs:
 
               const protectedRoutes = [
             { path: '/api/billing/payment-method', method: 'GET' },
+            { path: '/api/billing/create-charge', method: 'POST', body: { planId: 'VIDEO_PRO' } },
+            { path: '/api/billing/submit-proof', method: 'POST', body: { paymentId: 'smoke', proofReference: 'fake' } },
             { path: '/api/owner/integrations', method: 'GET' },
-            { path: '/api/owner/payments/mercadopago/connect', method: 'POST', body: {} },
+            { path: '/api/owner/overview', method: 'GET' },
           ];
           for (const route of protectedRoutes) {
             const response = await fetch(base + route.path, {
@@ -112,30 +114,7 @@ jobs:
             }
           }
 
-          const callbackResponse = await fetch(
-            `${base}/api/owner/payments/mercadopago/callback?error=access_denied`,
-            { redirect: 'manual', signal: AbortSignal.timeout(10_000) },
-          );
-          const callbackLocation = callbackResponse.headers.get('location');
-          if (callbackResponse.status !== 303
-            || callbackLocation !== `${origins[1]}/?mercadopago=error`) {
-            throw new Error(`Callback OAuth não retornou ao painel proprietário esperado: HTTP ${callbackResponse.status}, Location=${callbackLocation}`);
-          }
-
-          const invalidWebhook = await fetch(
-            `${base}/api/billing/mercadopago/webhook?data.id=123456789`,
-            {
-              method: 'POST',
-              headers: { origin: origins[0], 'content-type': 'application/json' },
-              body: JSON.stringify({ type: 'payment', data: { id: '123456789' } }),
-              signal: AbortSignal.timeout(10_000),
-            },
-          );
-          if (invalidWebhook.status !== 401) {
-            throw new Error(`Webhook Mercado Pago sem assinatura válida deveria retornar HTTP 401, recebeu ${invalidWebhook.status}`);
-          }
-
-          console.log('API Preview, Auth, PostgreSQL, CORS, rotas protegidas, OAuth callback e rejeição de webhook inválido validados.');
+          console.log('API Preview, Auth, PostgreSQL, CORS, proteção de cobrança e rotas administrativas autenticadas validados.');
               console.log(JSON.stringify({
                 service: health.service,
                 version: health.version,

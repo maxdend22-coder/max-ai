@@ -29,7 +29,7 @@ export const publicPlans = {
 export async function ensureUserAccount(user: AuthUser) {
   const existing = await getRecord('users', user.uid);
   const existingSubscription = existing?.subscription || {};
-  if (existingSubscription.planId) return existing;
+  if (existing && existingSubscription.planId) return existing;
 
   const now = Date.now();
   const previousTrialGrant = Number(

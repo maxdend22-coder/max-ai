@@ -25,26 +25,72 @@ test('teste grátis e duração de vídeo seguem a regra configurada', () => {
   assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 86400);
 });
 
-test('cliente novo recebe período de teste e o limite de acesso ao modo vídeo é reconhecido', async () => {
+test('login/status não iniciam o teste; vídeo indisponível também não consome as cinco horas', async () => {
   const user = { uid: `test-client-${Date.now()}`, email: 'teste@local.invalid', role: 'client' as const };
-  const account = await ensureUserAccount(user);
-  assert.equal(account.subscription.planId, 'TRIAL');
-  const state = await assertModeAccess(user, 'video');
-  assert.equal(state.plan.id, 'TRIAL');
   const oldMode = env.videoProviderMode;
   env.videoProviderMode = 'disabled';
   try {
+    const account = await ensureUserAccount(user);
+    assert.equal(account.subscription.planId, 'TRIAL');
+    assert.equal(account.subscription.status, 'not_started');
+    assert.equal(account.subscription.startedAt, null);
+    assert.equal(account.trialGrantedAt, null);
+
+    // Simulate repeated billing/status reads while the user only remains logged in.
+    for (let i = 0; i < 5; i++) {
+      const status = await getSubscription(user);
+      assert.equal(status.subscription.status, 'not_started');
+      assert.equal(status.subscription.trialEndsAt, null);
+    }
+
     await assert.rejects(
       () => createVideoProject(user, { title: 'Teste', prompt: 'Cena de teste', targetDurationSeconds: 10 }),
       (error: any) => error.status === 503 && error.code === 'VIDEO_PROVIDER_NOT_CONFIGURED',
     );
+    const afterUnavailableTask = await getSubscription(user);
+    assert.equal(afterUnavailableTask.subscription.status, 'not_started');
+    assert.equal(afterUnavailableTask.subscription.trialGrantedAt, null);
   } finally {
     env.videoProviderMode = oldMode;
     await deleteRecord('users', user.uid);
   }
 });
 
-test('perfil criado pela autenticação sem assinatura recebe as cinco horas de teste grátis', async () => {
+test('a primeira tarefa válida inicia cinco horas e leituras posteriores nunca reiniciam o relógio', async () => {
+  const user = { uid: `test-first-use-${Date.now()}`, email: 'primeiro-uso@local.invalid', role: 'client' as const };
+  const old = { mode: env.videoProviderMode, url: env.videoProviderUrl, key: env.videoProviderApiKey };
+  env.videoProviderMode = 'http';
+  env.videoProviderUrl = 'https://video-provider.test';
+  env.videoProviderApiKey = 'unit-test-only';
+  let projectId = '';
+  try {
+    await ensureUserAccount(user);
+    const beforeUse = await getSubscription(user);
+    assert.equal(beforeUse.subscription.status, 'not_started');
+
+    const project = await createVideoProject(user, { title: 'Primeira tarefa', prompt: 'Cena de teste válida', targetDurationSeconds: 10 });
+    projectId = project.projectId;
+    const afterUse = await getSubscription(user);
+    assert.equal(afterUse.subscription.status, 'trial');
+    assert.ok(afterUse.subscription.startedAt > 0);
+    assert.equal(afterUse.subscription.trialGrantedAt, afterUse.subscription.startedAt);
+    assert.equal(afterUse.subscription.trialEndsAt, afterUse.subscription.startedAt + 5 * HOUR_MS);
+
+    const originalStart = afterUse.subscription.startedAt;
+    await setRecord('users', user.uid, { subscription: { startedAt: originalStart - 60_000, trialEndsAt: originalStart - 60_000 + 5 * HOUR_MS } }, true);
+    const laterRead = await getSubscription(user);
+    assert.equal(laterRead.subscription.startedAt, originalStart - 60_000);
+    assert.equal(laterRead.subscription.trialEndsAt, originalStart - 60_000 + 5 * HOUR_MS);
+  } finally {
+    env.videoProviderMode = old.mode;
+    env.videoProviderUrl = old.url;
+    env.videoProviderApiKey = old.key;
+    if (projectId) await deleteRecord('videoProjects', projectId);
+    await deleteRecord('users', user.uid);
+  }
+});
+
+test('perfil criado pela autenticação mantém o teste disponível até a primeira tarefa', async () => {
   const uid = `test-profile-backfill-${Date.now()}`;
   const user = { uid, email: 'perfil@local.invalid', role: 'client' as const };
   const createdAt = Date.now() - 60_000;
@@ -61,13 +107,19 @@ test('perfil criado pela autenticação sem assinatura recebe as cinco horas de 
 
     const account = await ensureUserAccount(user);
     assert.equal(account.subscription.planId, 'TRIAL');
-    assert.equal(account.subscription.status, 'trial');
+    assert.equal(account.subscription.status, 'not_started');
+    assert.equal(account.subscription.trialEndsAt, null);
     assert.equal(account.createdAt, createdAt);
-    assert.ok(account.subscription.trialEndsAt > Date.now());
-    assert.ok(account.subscription.trialEndsAt <= Date.now() + 5 * HOUR_MS + 1000);
+
+    const readOnly = await getSubscription(user);
+    assert.equal(readOnly.subscription.status, 'not_started');
+    assert.equal(readOnly.subscription.trialEndsAt, null);
 
     const access = await assertModeAccess(user, 'general');
     assert.equal(access.plan.id, 'TRIAL');
+    assert.equal(access.subscription.status, 'trial');
+    assert.ok(access.subscription.trialEndsAt > Date.now());
+    assert.ok(access.subscription.trialEndsAt <= Date.now() + 5 * HOUR_MS + 1000);
   } finally {
     await deleteRecord('users', uid);
   }
@@ -154,16 +206,19 @@ test('assinatura paga expirada não concede um segundo teste grátis', async () 
   assert.equal(accountAfterRead.trialGrantedAt, originalTrialGrant);
 });
 
-test('perfil com teste previamente concedido não recebe trial novamente se o campo subscription sumir', async () => {
+test('depois que o teste começou, apagar o campo de assinatura não concede outras cinco horas', async () => {
   const user = { uid: `test-trial-backfill-once-${Date.now()}`, email: 'trial-once@local.invalid', role: 'client' as const };
-  const account = await ensureUserAccount(user);
-  const originalTrialGrant = account.trialGrantedAt;
+  await ensureUserAccount(user);
+  const started = await assertModeAccess(user, 'general');
+  const originalTrialGrant = started.subscription.trialGrantedAt;
+  assert.ok(originalTrialGrant > 0);
 
   await setRecord('users', user.uid, { subscription: null }, true);
   const restored = await ensureUserAccount(user);
   assert.equal(restored.subscription.planId, 'FREE_EXPIRED');
   assert.equal(restored.subscription.status, 'expired');
   assert.equal(restored.trialGrantedAt, originalTrialGrant);
+  await deleteRecord('users', user.uid);
 });
 
 test('quando o teste grátis acaba, o acesso aos modos pagos é bloqueado', async () => {

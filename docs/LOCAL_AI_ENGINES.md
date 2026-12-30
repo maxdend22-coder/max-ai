@@ -64,15 +64,6 @@ Nenhuma chave de API é necessária para os modelos locais. O cliente fornece o 
 - [ ] Testar permissão de rede local (Private Network Access/CORS) em navegadores reais.
 - [ ] Executar fluxo ponta a ponta no Preview e revisão final de segurança antes de qualquer lançamento.
 
-## Plano de validação restante
-
-- [ ] Fase 1: agente local Windows, diagnóstico de hardware, pareamento seguro e tela de status.
-- [ ] Fase 2: instalar/gerenciar Ollama e validar chat local com modelo Qwen pequeno.
-- [ ] Fase 3: instalar/gerenciar ComfyUI e validar Wan 2.2 TI2V-5B com texto e imagem.
-- [ ] Fase 4: conectar o cliente MAX AI ao agente local sem alterar/remover os fluxos existentes.
-- [ ] Fase 5: testes em máquinas de baixa, média e alta capacidade; medir tempo, VRAM, RAM, falhas, cancelamento e recuperação.
-- [ ] Fase 6: empacotar instalador assinado e publicar somente depois de revisão de segurança e testes Preview.
-
 ## Critério de conclusão
 
 Só considerar a integração pronta quando o instalador funcionar numa máquina limpa, detectar hardware corretamente, instalar os runtimes/modelos mediante consentimento, gerar uma resposta Qwen e um vídeo Wan real, retornar os resultados à interface MAX AI, sobreviver a reinício/cancelamento e não quebrar os caminhos existentes. Até lá, o recurso deve aparecer como experimental/não disponível, nunca simular uma geração concluída.

@@ -16,6 +16,11 @@ export async function createVideoProject(user: AuthUser, input: {
   }
   const state = await assertModeAccess(user, 'video');
 
+  const maxSeconds = user.role === 'owner' ? 86400 : state.plan.videoMaxSeconds;
+  if (duration > maxSeconds) {
+    throw Object.assign(new Error(`Seu plano permite vídeos de até ${Math.floor(maxSeconds / 60)} minutos.`), { status: 402, code: 'VIDEO_DURATION_LIMIT' });
+  }
+
   // Never enqueue a user-visible project when no real cloud video provider is ready.
   // The mock provider is reserved for automated tests and must not be presented as AI generation.
   if (env.videoProviderMode === 'disabled') {
@@ -35,10 +40,6 @@ export async function createVideoProject(user: AuthUser, input: {
       new Error('O modo de vídeo sintético está restrito a testes automatizados e não gera vídeo por inteligência artificial.'),
       { status: 503, code: 'VIDEO_MOCK_NOT_PUBLIC' },
     );
-  }
-  const maxSeconds = user.role === 'owner' ? 86400 : state.plan.videoMaxSeconds;
-  if (duration > maxSeconds) {
-    throw Object.assign(new Error(`Seu plano permite vídeos de até ${Math.floor(maxSeconds / 60)} minutos.`), { status: 402, code: 'VIDEO_DURATION_LIMIT' });
   }
 
   const projectId = randomUUID();

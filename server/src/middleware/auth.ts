@@ -8,7 +8,7 @@ export async function verifySupabaseAccessToken(token: string): Promise<{ uid: s
   if (!env.supabaseUrl || !env.supabasePublishableKey) {
     throw Object.assign(new Error('Supabase Auth não está configurado no backend.'), { status: 503, code: 'AUTH_NOT_CONFIGURED' });
   }
-  const response = await fetch(`${env.supabaseUrl.replace(/\\/$/, '')}/auth/v1/user`, {
+  const response = await fetch(`${env.supabaseUrl.replace(/\/$/, '')}/auth/v1/user`, {
     method: 'GET',
     headers: {
       apikey: env.supabasePublishableKey,

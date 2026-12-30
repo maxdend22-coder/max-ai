@@ -488,6 +488,7 @@ apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, asyn
     agency: '',
     accountNumber: '',
     accountType: 'corrente',
+    businessAccountEligible: false,
     pixKey: '',
     pixKeyType: 'aleatoria',
     pixAutomaticContracted: false,
@@ -498,19 +499,21 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
   const current = await getRecord('ownerIntegrations', 'sicoob');
   const agency = String(req.body?.agency || '').trim().slice(0, 20);
   const accountNumber = String(req.body?.accountNumber || '').trim().slice(0, 30);
-  const accountType = req.body?.accountType === 'poupanca' ? 'poupanca' : 'corrente';
+  const accountType = 'corrente';
+  const businessAccountEligible = req.body?.businessAccountEligible === true;
   const pixKey = String(req.body?.pixKey || '').trim().slice(0, 140);
   const pixKeyType = ['cpf', 'cnpj', 'email', 'telefone', 'aleatoria'].includes(String(req.body?.pixKeyType))
     ? String(req.body.pixKeyType) : 'aleatoria';
   const pixAutomaticContracted = req.body?.pixAutomaticContracted === true;
-  if (!agency || !accountNumber || !pixKey) {
-    return res.status(400).json({ error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED', message: 'Informe agência, conta e chave Pix da conta recebedora.' });
+  if (!agency || !accountNumber || !pixKey || !businessAccountEligible) {
+    return res.status(400).json({ error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED', message: 'Informe agência, conta, chave Pix e confirme que é uma conta corrente PJ elegível, vinculada a CNPJ ativo.' });
   }
   const saved = {
     institution: 'Sicoob',
     agency,
     accountNumber,
     accountType,
+    businessAccountEligible,
     pixKey,
     pixKeyType,
     pixAutomaticContracted,

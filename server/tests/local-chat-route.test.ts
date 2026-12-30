@@ -8,7 +8,7 @@ process.env.NODE_ENV = 'test';
 process.env.DEV_AUTH_ENABLED = 'true';
 process.env.SICOOB_CONFIG_ENCRYPTION_KEY = 'a'.repeat(64);
 
-const [{ default: app }, { deleteRecord, getRecord }] = await Promise.all([
+const [{ default: app }, { deleteRecord, getRecord, setRecord }] = await Promise.all([
   import('../src/app.js'),
   import('../src/store.js'),
 ]);
@@ -138,6 +138,28 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(ownerDefault.status, 200);
     assert.equal((await ownerDefault.json()).institution, 'Sicoob');
 
+    // Existing legacy data is encrypted and the plaintext record is replaced on Owner-only read.
+    await setRecord('ownerIntegrations', 'sicoob', {
+      institution: 'Sicoob',
+      companyName: 'Empresa legado',
+      cnpj: '12345678000195',
+      agency: 'LEGACY-123',
+      accountNumber: '98765-4',
+      accountType: 'corrente',
+      businessAccountEligible: true,
+      pixKey: 'legacy@maxai.example',
+      pixKeyType: 'email',
+      pixAutomaticContracted: false,
+      pixApiRequested: false,
+    }, false);
+    const legacyRead = await fetch(`${base}/owner/receiving-account-config`, { headers: ownerHeaders });
+    assert.equal(legacyRead.status, 200);
+    assert.equal((await legacyRead.json()).agency, 'LEGACY-123');
+    const migratedLegacy = await getRecord('ownerIntegrations', 'sicoob');
+    assert.equal(migratedLegacy?.agency, undefined);
+    assert.equal(migratedLegacy?.pixKey, undefined);
+    assert.equal(migratedLegacy?.encryptedPayload?.algorithm, 'aes-256-gcm');
+
     const ownerSave = await fetch(`${base}/owner/receiving-account-config`, {
       method: 'PUT',
       headers: ownerHeaders,
@@ -158,6 +180,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     const savedAccount = await ownerSave.json();
     assert.equal(savedAccount.ok, true);
     assert.equal(savedAccount.connected, false);
+    assert.equal(savedAccount.encryptedAtRest, true);
     assert.equal(savedAccount.config.pixKeyType, 'email');
     const storedAccount = await getRecord('ownerIntegrations', 'sicoob');
     assert.equal(storedAccount?.companyName, undefined);

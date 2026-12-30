@@ -94,6 +94,59 @@ apiRouter.delete('/chat/sessions/:sessionId', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    await assertModeAccess(user, 'general');
+    const prompt = String(req.body?.message || '').trim();
+    const answer = String(req.body?.answer || '').trim();
+    if (!prompt || prompt.length > 30000 || !answer || answer.length > 50000) {
+      return res.status(400).json({ error: 'INVALID_LOCAL_CHAT_TURN', message: 'A mensagem ou a resposta local está vazia ou excede o limite permitido.' });
+    }
+
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
+      role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
+      content: String(entry.content || '').slice(0, 10000),
+    })) : [];
+    const now = Date.now();
+    let sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim().slice(0, 80) : '';
+    let existing: any = null;
+
+    if (sessionId) {
+      existing = await getRecord('chatSessions', sessionId);
+      if (!existing || existing.uid !== user.uid) {
+        sessionId = '';
+        existing = null;
+      }
+    }
+
+    const turn = [
+      { role: 'user', content: prompt, at: now },
+      { role: 'assistant', content: answer, provider: 'ollama-local', model: 'qwen2.5-coder:7b', at: Date.now() },
+    ];
+    if (existing && sessionId) {
+      const previousMessages = Array.isArray(existing.messages) ? existing.messages : [];
+      const updatedMessages = [...previousMessages, ...turn].slice(-100);
+      const title = existing.title === 'Nova conversa' || !existing.title ? prompt.slice(0, 60) : existing.title;
+      await setRecord('chatSessions', sessionId, { title, messages: updatedMessages, updatedAt: Date.now() }, true);
+    } else {
+      sessionId = randomUUID();
+      const title = prompt.slice(0, 60) || 'Conversa local';
+      const messages = [
+        ...history,
+        ...turn,
+      ].slice(-100);
+      await setRecord('chatSessions', sessionId, {
+        sessionId, uid: user.uid, title, messages, createdAt: now, updatedAt: Date.now(),
+      }, false);
+    }
+
+    res.json({ sessionId, provider: 'ollama-local', model: 'qwen2.5-coder:7b', text: answer });
+  } catch (error: any) {
+    res.status(error.status || 500).json({ error: error.code || 'LOCAL_CHAT_PERSIST_ERROR', message: error.message || 'Não foi possível salvar a resposta da IA local.' });
+  }
+});
+
 apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;

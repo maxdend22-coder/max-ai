@@ -80,6 +80,10 @@ export default function App() {
   const deviceTimeZone = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : 'UTC';
   const localTime = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: deviceTimeZone }).format(Date.now());
   const t = (key: string) => translate(locale, key);
+  const updateRegionPreference = (nextRegion: RegionPreference) => {
+    setRegionPreference(nextRegion);
+    setLocalePreference(nextRegion === 'auto' ? 'auto' : getRegionLocale(nextRegion));
+  };
   const [brand, setBrand] = useState<BrandConfig>({ name: 'max IA', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -963,7 +967,16 @@ export default function App() {
           <div className="eyebrow">INTELIGÊNCIA ARTIFICIAL MULTIFUNCIONAL</div>
           <h1>{brand.name}</h1>
           <p className="muted">{t('Sua central de criação')}</p>
-          <label className="language-picker auth-language-picker"><Languages size={15} /><select aria-label={t('Idioma')} value={localePreference} onChange={(e) => setLocalePreference(e.target.value as LocalePreference)}><option value="auto">{t('Automático (dispositivo)')}</option>{LOCALE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <div className="auth-preferences">
+            <label className="region-picker auth-region-picker" title={t('Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.')}>
+              <Globe size={15} />
+              <select aria-label={t('Região')} value={regionPreference} onChange={(e) => updateRegionPreference(e.target.value as RegionPreference)}>
+                <option value="auto">{t('Região automática')} · {region.flag} {region.label}</option>
+                {REGION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.flag} {option.label}</option>)}
+              </select>
+            </label>
+            <label className="language-picker auth-language-picker"><Languages size={15} /><select aria-label={t('Idioma')} value={localePreference} onChange={(e) => setLocalePreference(e.target.value as LocalePreference)}><option value="auto">{t('Automático (dispositivo)')}</option>{LOCALE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          </div>
           <form onSubmit={login} className="stack">
             <input type="email" placeholder={t('Seu e-mail')} required value={email} onChange={(e) => setEmail(e.target.value)} />
             <input type="password" placeholder={t('Senha (mínimo 6 caracteres)')} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -1057,11 +1070,7 @@ export default function App() {
                 className="region-select"
                 aria-label={t('Região')}
                 value={regionPreference}
-                onChange={(e) => {
-                  const nextRegion = e.target.value as RegionPreference;
-                  setRegionPreference(nextRegion);
-                  setLocalePreference(nextRegion === 'auto' ? 'auto' : getRegionLocale(nextRegion));
-                }}
+                onChange={(e) => updateRegionPreference(e.target.value as RegionPreference)}
               >
                 <option value="auto">{t('Região automática')} · {region.flag} {region.label}</option>
                 {REGION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.flag} {option.label}</option>)}

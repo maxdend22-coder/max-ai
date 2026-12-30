@@ -88,7 +88,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(authorizeVideo.status, 200);
     const authorization = await authorizeVideo.json() as { attemptId: string; provider: string };
     assert.ok(authorization.attemptId);
-    assert.equal(authorization.provider, 'wan22-local');
+    assert.equal(authorization.provider, 'wan21-webgpu-local');
     videoAttemptId = authorization.attemptId;
     const beforeVideoCompletion = await getRecord('users', videoUid);
     assert.equal(beforeVideoCompletion?.subscription.status, 'not_started');

@@ -739,7 +739,6 @@ export default function App() {
       sessionStorage.setItem('max-ai-local-token', data.token);
       setLocalPairCode('');
       setUseLocalChat(true);
-      setSoftwareUseLocalQwen(true);
       setNotice('Computador pareado com a MAX AI. Os modelos locais continuam no seu computador.');
     } catch (e: any) { setLocalError(e.message); }
     finally { setLocalBusy(false); }
@@ -930,7 +929,6 @@ export default function App() {
     setMemories([]); setCharge(null); setSoftwareProjects([]); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
     setError(''); setNotice('');
     sessionStorage.removeItem('max-ai-local-token'); setLocalToken('');
-    setSoftwareUseLocalQwen(false);
     setUseLocalChat(false);
   }
   async function installApp() {

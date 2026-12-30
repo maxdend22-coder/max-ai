@@ -123,3 +123,23 @@ body{background:radial-gradient(ellipse at 55% -18%,rgba(35,74,117,.25),transpar
 .owner-search input{color:#eff3fb}
 .owner-footer{color:#6e87a6}
 @media(max-width:650px){.owner-sidebar{background:linear-gradient(180deg,#050f1f,#07162a)}.owner-top{background:#050f1f}}
+
+
+/* Sicoob owner onboarding */
+.sicoob-setup{gap:14px}
+.sicoob-progress-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sicoob-progress{display:grid;gap:6px;padding:14px;border:1px solid #243d5a;border-radius:13px;background:#071529}
+.sicoob-progress span,.sicoob-step-label{font-size:10px;letter-spacing:.12em;font-weight:800;color:#8ea9ca}
+.sicoob-progress b{font-size:13px;color:#e7eef8}
+.sicoob-progress small{font-size:11px;line-height:1.5;color:#9db0c8}
+.sicoob-progress.current{border-color:#567ba6;background:linear-gradient(145deg,#122a46,#091a2f)}
+.sicoob-progress.done{border-color:#467b6c;background:linear-gradient(145deg,#0c2a2a,#081d2a)}
+.sicoob-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sicoob-action-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sicoob-action-row .primary,.sicoob-action-row .secondary{justify-self:start;display:inline-flex;align-items:center;gap:8px}
+.sicoob-next-step,.sicoob-alternative{display:grid;gap:10px;padding:15px;border:1px solid #263f5c;border-radius:13px;background:#08182b}
+.sicoob-next-step b,.sicoob-alternative b{font-size:13px;color:#e7eef8}
+.sicoob-next-step p,.sicoob-alternative p{margin:0}
+.sicoob-external-link{display:inline-flex;width:max-content;max-width:100%;color:#bcd4f2;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.sicoob-external-link:hover{color:#fff}
+@media(max-width:760px){.sicoob-progress-grid,.sicoob-fields-grid{grid-template-columns:1fr}.sicoob-action-row{align-items:stretch;flex-direction:column}.sicoob-action-row button{width:100%;justify-content:center}}

@@ -35,9 +35,9 @@ Nenhuma chave de API é necessária para os modelos locais. O cliente fornece o 
 4. Downloads de modelos são explícitos, mostram tamanho, origem, licença e espaço necessário; não baixar vários GB sem consentimento do cliente.
 5. O agente local oferece uma API HTTP somente em `127.0.0.1`, nunca em `0.0.0.0`. Exigir pareamento explícito com a origem oficial da MAX AI, token aleatório local, validação de Origin/Host, proteção contra CSRF/DNS rebinding e limite de tamanho/tempo das requisições.
 6. A PWA detecta o agente local e oferece "Usar IA deste computador". Se não estiver instalado ou não for compatível, mantém os caminhos atuais da nuvem sem falhar.
-7. O roteador encaminha chat/código para Ollama e geração de vídeo para ComfyUI. A IA principal pode preparar prompts/roteiros e enviar tarefas para a fábrica de vídeo; não expor shell ou execução arbitrária de comandos ao modelo.
+7. O roteador encaminha chat/código para Ollama e geração de vídeo para ComfyUI. O Qwen local pode preparar prompts/roteiros e enviar tarefas para a fábrica de vídeo; não expor shell ou execução arbitrária de comandos ao modelo.
 8. Vídeos e artefatos locais permanecem no computador do cliente por padrão. Upload para a nuvem somente após ação explícita do cliente.
-9. Manter os endpoints e provedores atuais como fallback opcional. Os modelos locais não criam cobrança por chamada; o acesso comercial às ferramentas da MAX AI continua sujeito ao plano único Completo de R$ 180 por 30 dias. Não ativar provedores pagos adicionais sem aprovação do proprietário.
+9. Não manter fallback para provedores de IA em nuvem. Os modelos locais não criam cobrança por chamada; o acesso comercial às ferramentas da MAX AI continua sujeito ao plano único Completo de R$ 180 por 30 dias. Não ativar provedores pagos adicionais sem aprovação do proprietário.
 
 ## Regras de compatibilidade e segurança
 

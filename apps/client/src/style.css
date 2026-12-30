@@ -764,3 +764,11 @@ body{background:radial-gradient(ellipse at 52% -18%,rgba(35,74,117,.28),transpar
 .project-card,.memory-item,.software-history{border-color:#203955;background:#08182c}
 .download-video{border-color:#355577;background:#0c2038;color:#c4d5e9}
 @media(max-width:650px){.sidebar{background:linear-gradient(180deg,#050f1f,#07162a)}.topbar{background:#050f1f}}
+
+
+.local-engine-note{margin:14px 0;padding:14px 15px;border:1px solid #29465d;border-radius:13px;background:#0b1d2e;color:#b7cad9;font-size:11px;line-height:1.7}
+.local-engine-note.warning{border-color:#8a6134;background:#2a2017;color:#f2d7b5}
+.local-engine-note b{color:#e4f4fb}
+.video-external-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0}
+.video-external-actions .primary{text-decoration:none}
+.video-external-actions button:disabled{opacity:.45;cursor:not-allowed}

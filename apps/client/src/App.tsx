@@ -418,7 +418,8 @@ export default function App() {
         if (updatedList) setChatSessions(updatedList);
       }
     } catch (e: any) {
-      setError(e.message || 'Falha ao enviar a mensagem.');
+      const detail = e.message || 'Falha ao enviar a mensagem.';
+      setError(useLocalChat ? `${detail} A mensagem não foi enviada para a nuvem.` : detail);
     }
     finally { setBusy(false); }
   }

@@ -95,7 +95,6 @@ export default function App() {
   const [videoStyle, setVideoStyle] = useState('cinematic');
   const [durationMinutes, setDurationMinutes] = useState(1);
   const [charge, setCharge] = useState<any>(null);
-  const [proof, setProof] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<any>(null);
   const [payerCpf, setPayerCpf] = useState('');
   const [paymentBusy, setPaymentBusy] = useState(false);
@@ -659,7 +658,6 @@ export default function App() {
       }
       const created = await request<any>('/billing/create-charge', session, { method: 'POST', body: JSON.stringify(payload) });
       setCharge(created);
-      setProof('');
       setNotice(created.provider === 'sicoob'
         ? 'Pix gerado. O acesso será liberado automaticamente após a confirmação do Sicoob.'
         : 'Solicitação Pix criada. Envie o identificador do comprovante após pagar.');
@@ -695,17 +693,6 @@ export default function App() {
       setError('Não foi possível copiar automaticamente. Selecione o código Pix e copie manualmente.');
     }
   }
-  async function submitProof(e: FormEvent) {
-    e.preventDefault(); if (!session || !charge || charge.provider === 'sicoob') return;
-    try {
-      await request('/billing/submit-proof', session, { method: 'POST', body: JSON.stringify({ paymentId: charge.paymentId, proofReference: proof }) });
-      setNotice('Comprovante enviado. Aguarde a análise do proprietário.');
-      setProof('');
-      setCharge((old: any) => ({ ...old, status: 'PROOF_SENT' }));
-    } catch (e: any) { setError(e.message); }
-  }
-
-
   async function pairLocalAgent() {
     setLocalError(''); setLocalBusy(true);
     try {
@@ -1435,15 +1422,7 @@ export default function App() {
                       </div>
                     )}
                     {charge.provider !== 'sicoob' && (
-                      <>
-                        {charge.pixKey ? <p>Chave Pix: <strong>{charge.pixKey}</strong></p> : <p className="warning">A chave Pix ainda precisa ser cadastrada pelo proprietário.</p>}
-                        {charge.status === 'PENDING' && (
-                          <form onSubmit={submitProof}>
-                            <input required value={proof} onChange={(e) => setProof(e.target.value)} placeholder="ID da transação / comprovante" />
-                            <button className="secondary">Enviar comprovante</button>
-                          </form>
-                        )}
-                      </>
+                      <p className="warning">Esta cobrança não veio do Sicoob e não pode ser paga por comprovante manual. Aguarde a integração oficial de Pix ficar disponível.</p>
                     )}
                   </div>
                 )}

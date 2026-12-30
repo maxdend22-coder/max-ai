@@ -82,15 +82,16 @@ test('Gemini adapter fails clearly without a real API key instead of returning a
 test('video project is not queued while cloud video provider is disabled', async () => {
   env.videoProviderMode = 'disabled';
   const owner = { uid: `video-disabled-owner-${Date.now()}`, email: 'owner@test.invalid', role: 'owner' as const };
-
-  await assert.rejects(
-    () => createVideoProject(owner, {
-      title: 'Readiness test',
-      prompt: 'A short cinematic test scene.',
-      targetDurationSeconds: 5,
-    }),
-    (error: any) => error.status === 503 && error.code === 'VIDEO_PROVIDER_NOT_CONFIGURED',
-  );
+  try {
+    await assert.rejects(
+      () => createVideoProject(owner, {
+        title: 'Readiness test',
+        prompt: 'A short cinematic test scene.',
+        targetDurationSeconds: 5,
+      }),
+      (error: any) => error.status === 503 && error.code === 'VIDEO_PROVIDER_NOT_CONFIGURED',
+    );
+  } finally { restore(); }
 });
 
 test('video HTTP provider requires both URL and API key before creating a project', async () => {
@@ -98,27 +99,29 @@ test('video HTTP provider requires both URL and API key before creating a projec
   env.videoProviderUrl = '';
   env.videoProviderApiKey = '';
   const owner = { uid: `video-missing-credentials-${Date.now()}`, email: 'owner@test.invalid', role: 'owner' as const };
-
-  await assert.rejects(
-    () => createVideoProject(owner, {
-      title: 'Credentials test',
-      prompt: 'A short cinematic test scene.',
-      targetDurationSeconds: 5,
-    }),
-    (error: any) => error.status === 503 && error.code === 'VIDEO_PROVIDER_CREDENTIALS_MISSING',
-  );
+  try {
+    await assert.rejects(
+      () => createVideoProject(owner, {
+        title: 'Credentials test',
+        prompt: 'A short cinematic test scene.',
+        targetDurationSeconds: 5,
+      }),
+      (error: any) => error.status === 503 && error.code === 'VIDEO_PROVIDER_CREDENTIALS_MISSING',
+    );
+  } finally { restore(); }
 });
 
 test('synthetic video mock cannot be exposed as public AI video generation', async () => {
   env.videoProviderMode = 'mock';
   const owner = { uid: `video-mock-owner-${Date.now()}`, email: 'owner@test.invalid', role: 'owner' as const };
-
-  await assert.rejects(
-    () => createVideoProject(owner, {
-      title: 'Mock must be blocked',
-      prompt: 'A short cinematic test scene.',
-      targetDurationSeconds: 5,
-    }),
-    (error: any) => error.status === 503 && error.code === 'VIDEO_MOCK_NOT_PUBLIC',
-  );
+  try {
+    await assert.rejects(
+      () => createVideoProject(owner, {
+        title: 'Mock must be blocked',
+        prompt: 'A short cinematic test scene.',
+        targetDurationSeconds: 5,
+      }),
+      (error: any) => error.status === 503 && error.code === 'VIDEO_MOCK_NOT_PUBLIC',
+    );
+  } finally { restore(); }
 });

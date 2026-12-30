@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider, supabase } from './firebase';
+import LocalVideoStudio from './LocalVideoStudio';
 import { detectBrowserLocale, detectBrowserRegion, getLocalePreference, getRegionLocale, getRegionPreference, LOCALE_OPTIONS, REGION_OPTIONS, translate, type LocalePreference, type RegionPreference } from './i18n';
 import {
   Bot, Brain, Check, Clock3, Code2, Copy, Cpu, CreditCard, Download, Eye, Film, FileCode2,
@@ -1066,57 +1067,32 @@ export default function App() {
 
           {view === 'video' && (
             <div className="video-layout">
-              <section className="panel create-panel">
-                <div className="panel-heading">
-                  <div className="icon-tile"><Film size={20} /></div>
-                  <div>
-                    <b>{t('Browser video generator')}</b>
-                    <small>{t('No local video setup')}</small>
-                  </div>
-                </div>
-                <label>{t('Título do projeto')}<input maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Ex.: Documentário sobre o oceano')} /></label>
-                <label>{t('Estilo visual')}
-                  <select value={videoStyle} onChange={(e) => setVideoStyle(e.target.value)}>
-                    <option value="cinematic">{t('Cinematográfico')}</option>
-                    <option value="documentary">{t('Documentário')}</option>
-                    <option value="animation">{t('Animação / Motion')}</option>
-                    <option value="commercial">{t('Comercial / Anúncio')}</option>
-                    <option value="minimal">{t('Minimalista')}</option>
-                  </select>
-                </label>
-                <label>{t('Descreva o vídeo')}<textarea required maxLength={2600} rows={7} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
-                <div className="local-engine-note">
-                  <b>{t('How it works:')}</b> {t('IMA browser generator explanation')}
-                </div>
-                <div className="video-external-actions">
-                  <button type="button" className="secondary" disabled={!prompt.trim()} onClick={() => {
-                    const prepared = `Título: ${title.trim() || 'Vídeo sem título'}\nEstilo visual: ${videoStyle}\n\nPrompt: ${prompt.trim()}`;
-                    if (!navigator.clipboard?.writeText) { setError(t('Video prompt copy failed')); return; }
-                    navigator.clipboard.writeText(prepared)
-                      .then(() => setNotice(t('Video prompt copied')))
-                      .catch(() => setError(t('Video prompt copy failed')));
-                  }}><Copy size={16} /> {t('Copy prompt')}</button>
-                  <a className="primary" href="https://www.imastudio.com/ai-video-generator" target="_blank" rel="noopener noreferrer">
-                    <Film size={17} /> {t('Open IMA Video')} <span aria-hidden="true">↗</span>
-                  </a>
-                </div>
-                {notice && <p className="tiny success">{notice}</p>}
-                {error && <p className="tiny error">{error}</p>}
-                <div className="local-engine-note warning">
-                  <b>{t('IMA privacy warning title')}</b> {t('IMA privacy warning body')}
-                </div>
-                <p className="tiny muted">
-                  {t('No automatic upload to IMA')}
-                </p>
-                <p className="tiny muted">
-                  <a href="https://www.imastudio.com/pt/protocol/privacy" target="_blank" rel="noopener noreferrer">{t('IMA privacy policy link')}</a> · <a href="https://imastudio.com/terms-and-conditions" target="_blank" rel="noopener noreferrer">{t('IMA terms link')}</a>
-                </p>
-              </section>
+              <LocalVideoStudio
+                title={title}
+                setTitle={setTitle}
+                prompt={prompt}
+                setPrompt={setPrompt}
+                videoStyle={videoStyle}
+                setVideoStyle={setVideoStyle}
+                t={t}
+                onAuthorize={async () => {
+                  if (!session) throw new Error(t('Login required'));
+                  return request<{ attemptId: string }>('/video/local/authorize', session, { method: 'POST' });
+                }}
+                onComplete={async (attemptId) => {
+                  if (!session) throw new Error(t('Login required'));
+                  return request('/video/local/complete', session, { method: 'POST', body: JSON.stringify({ attemptId }) });
+                }}
+                onCancel={async (attemptId) => {
+                  if (!session) return;
+                  return request('/video/local/cancel', session, { method: 'POST', body: JSON.stringify({ attemptId }) });
+                }}
+              />
 
               <div className="panel projects-panel">
                 <div className="panel-heading"><div><b>{t('Previous videos')}</b><small>{t('Previously saved projects')}</small></div><span className="count-pill">{projects.length}</span></div>
                 {projects.length === 0 ? (
-                  <div className="empty-small"><Film size={26} /><p>{t('IMA videos stay at IMA')}</p></div>
+                  <div className="empty-small"><Film size={26} /><p>{t('Local MP4s stay on device')}</p></div>
                 ) : (
                   projects.map((p) => (
                     <article className="project-card" key={p.projectId}>

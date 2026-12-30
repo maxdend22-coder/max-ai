@@ -303,17 +303,38 @@ apiRouter.post('/video/local/complete', requireAuth, videoLimiter, async (req, r
     const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
     if (!attemptId) return res.status(400).json({ error: 'VIDEO_ATTEMPT_REQUIRED', message: 'Identificador de geração ausente.' });
     const attempt = await getRecord('videoLocalAttempts', attemptId);
-    if (!attempt || attempt.uid !== user.uid || attempt.status !== 'authorized') {
+    if (!attempt || attempt.uid !== user.uid) {
       return res.status(404).json({ error: 'VIDEO_ATTEMPT_NOT_FOUND', message: 'Tentativa de geração não encontrada.' });
     }
-    if (Date.now() > Number(attempt.expiresAt || 0)) {
+    const now = Date.now();
+    // A completed attempt is idempotent for seven days. If the response was lost,
+    // the browser can reconnect and retry without consuming a second task or trial.
+    if (attempt.status === 'completed') {
+      if (now > Number(attempt.expiresAt || 0)) {
+        await deleteRecord('videoLocalAttempts', attemptId);
+        return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A confirmação antiga expirou.' });
+      }
+      return res.json({ ok: true, alreadyCompleted: true, subscription: attempt.subscription });
+    }
+    if (attempt.status !== 'authorized') {
+      return res.status(404).json({ error: 'VIDEO_ATTEMPT_NOT_FOUND', message: 'Tentativa de geração não encontrada.' });
+    }
+    if (now > Number(attempt.expiresAt || 0)) {
       await deleteRecord('videoLocalAttempts', attemptId);
       return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A autorização de geração expirou. Inicie novamente.' });
     }
-    await deleteRecord('videoLocalAttempts', attemptId);
     // Start the five-hour clock only after the local engine returns a completed video.
     const state = await assertModeAccess(user, 'video');
-    res.json({ ok: true, subscription: state.subscription });
+    const completedAt = Date.now();
+    await setRecord('videoLocalAttempts', attemptId, {
+      uid: user.uid,
+      status: 'completed',
+      createdAt: attempt.createdAt || completedAt,
+      completedAt,
+      expiresAt: completedAt + 7 * 24 * 60 * 60 * 1000,
+      subscription: state.subscription,
+    }, false);
+    res.json({ ok: true, alreadyCompleted: false, subscription: state.subscription });
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_COMPLETION_ERROR', message: error.message || 'Não foi possível confirmar a geração local.' });
   }
@@ -324,7 +345,8 @@ apiRouter.post('/video/local/cancel', requireAuth, videoLimiter, async (req, res
   const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
   if (!attemptId) return res.json({ ok: true });
   const attempt = await getRecord('videoLocalAttempts', attemptId);
-  if (attempt?.uid === user.uid) await deleteRecord('videoLocalAttempts', attemptId);
+  // Cancellation only removes an unfinished authorization; it must not undo a completed task.
+  if (attempt?.uid === user.uid && attempt.status === 'authorized') await deleteRecord('videoLocalAttempts', attemptId);
   return res.json({ ok: true });
 });
 

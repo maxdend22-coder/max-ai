@@ -83,6 +83,17 @@ jobs:
                 throw new Error(`Plano público divergente: ${JSON.stringify(publicConfig)}`);
               }
 
+              const localChatGuard = await fetch(`${base}/api/chat/sessions/local-message`, {
+                method: 'POST',
+                headers: { origin: origins[0], 'content-type': 'application/json' },
+                body: JSON.stringify({ message: 'smoke test', answer: 'não autorizado' }),
+                signal: AbortSignal.timeout(10_000),
+              });
+              const guardBody = await localChatGuard.json().catch(() => ({}));
+              if (localChatGuard.status !== 401 || guardBody.error !== 'AUTH_REQUIRED') {
+                throw new Error(`Rota de persistência do Qwen local não está protegida: HTTP ${localChatGuard.status} / ${JSON.stringify(guardBody)}`);
+              }
+
               console.log('API Preview acessível, Auth Supabase configurado, CORS correto e plano comercial validado.');
               console.log(JSON.stringify({
                 service: health.service,

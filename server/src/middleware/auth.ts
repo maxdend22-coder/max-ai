@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { getRecord, setRecord, storeMode } from '../store.js';
 import type { AuthUser, AuthedRequest } from '../types.js';
 
-async function verifySupabaseAccessToken(token: string): Promise<{ uid: string; email: string }> {
+export async function verifySupabaseAccessToken(token: string): Promise<{ uid: string; email: string }> {
   if (!env.supabaseUrl || !env.supabasePublishableKey) {
     throw Object.assign(new Error('Supabase Auth não está configurado no backend.'), { status: 503, code: 'AUTH_NOT_CONFIGURED' });
   }

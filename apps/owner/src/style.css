@@ -91,3 +91,35 @@ body{background:radial-gradient(ellipse at 75% -10%,rgba(15,64,166,.38),transpar
 /* MAX AI corporate mark: flat, clean, balanced */
 .owner-logo{border:1px solid #29486f;background:#07162b;box-shadow:none}
 .owner-brand-image{object-fit:contain;padding:3px}
+
+
+
+/* MAX AI — identidade aprovada: navy profundo + azul aço/royal */
+:root{color-scheme:dark;color:#edf2fa;background:#050f1f}
+body{background:radial-gradient(ellipse at 55% -18%,rgba(35,74,117,.25),transparent 42%),#050f1f}
+.login-shell{background:radial-gradient(ellipse at 50% 28%,rgba(34,68,108,.22),transparent 48%),#050f1f}
+.login-card{width:min(100%,520px);border-color:#203955;background:rgba(5,15,31,.97);box-shadow:0 28px 80px rgba(0,0,0,.38)}
+.brand-preview-lockup{display:block;width:min(100%,360px);height:auto;margin:0 auto 20px;border-radius:8px}
+.login-card h1{color:#f1f4fb}
+.eyebrow,.login-card h1 span{color:#7297c3}
+.owner-sidebar{background:linear-gradient(180deg,#050f1f,#07162a);border-right-color:#1c304b}
+.owner-top{background:rgba(5,15,31,.92);border-bottom-color:#1c304b}
+.owner-brand b{color:#eff3fb}
+.owner-logo{border:1px solid #29486f;background:#050f1f;box-shadow:none}
+.owner-brand-image{object-fit:contain;padding:3px}
+.owner-sidebar nav button.active{border-color:#315b91;background:linear-gradient(90deg,rgba(49,91,145,.28),rgba(8,22,40,.96));color:#d7e3f2;box-shadow:inset 3px 0 0 #7297c3}
+.owner-sidebar nav button:hover{background:#10233b;color:#eff3fb}
+.owner-content{color:#edf2fa}
+.owner-panel,.stat-card{border-color:#203955;background:linear-gradient(145deg,#091a2e,#061426);box-shadow:0 18px 45px rgba(0,0,0,.2)}
+.panel-title{border-bottom-color:#203955}
+.panel-title b{color:#d8e3f2}
+.stat-icon.cyan,.stat-icon.violet{background:#122a46;color:#a8bfdc}
+.stat-icon.amber{background:#273143;color:#bec8d7}
+.primary{background:linear-gradient(120deg,#315b91,#547eae);color:#fff;box-shadow:0 7px 22px rgba(38,75,119,.18)}
+.primary:hover{filter:brightness(1.1)}
+.secondary,.action-chip{border-color:#355577;background:#0c2038;color:#d7e3f2}
+.action-chip.pro{border-color:#547eae;background:#152d49;color:#d5e1ef}
+.owner-search{border-color:#243e5c;background:#091a30;color:#9bb5d5}
+.owner-search input{color:#eff3fb}
+.owner-footer{color:#6e87a6}
+@media(max-width:650px){.owner-sidebar{background:linear-gradient(180deg,#050f1f,#07162a)}.owner-top{background:#050f1f}}

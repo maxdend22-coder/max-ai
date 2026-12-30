@@ -597,7 +597,10 @@ const screenTranslations: Partial<Record<Locale, Record<string, string>>> = {
     'Como publicar':'طريقة النشر','Antes de colocar no ar':'قبل الإطلاق','Baixar Qwen 7B (aprox. 4–5 GB)':'تنزيل Qwen 7B (حوالي 4–5 جيجابايت)',
     'Testar Qwen local':'اختبار Qwen المحلي','Gerar vídeo com Wan 2.2':'إنشاء فيديو باستخدام Wan 2.2','Refinar roteiro com Qwen':'تحسين النص باستخدام Qwen',
     'Gerar vídeo localmente':'إنشاء فيديو محليًا','Baixar vídeo gerado':'تنزيل الفيديو المُنشأ',
-  },,
+  },
+};
+
+const additionalScreenTranslations: Partial<Record<Locale, Record<string, string>>> = {
 
   'en-US': {
     'Ex.: Documentário sobre o oceano':'e.g. Documentary about the ocean',
@@ -880,7 +883,9 @@ const screenTranslations: Partial<Record<Locale, Record<string, string>>> = {
 export function translate(locale: Locale, key: string): string {
   return translations[locale]?.[key]
     || screenTranslations[locale]?.[key]
+    || additionalScreenTranslations[locale]?.[key]
     || translations['en-US'][key]
     || screenTranslations['en-US']?.[key]
+    || additionalScreenTranslations['en-US']?.[key]
     || key;
 }

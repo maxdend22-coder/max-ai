@@ -30,9 +30,11 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const base = 'https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app';
-          // Somente o aplicativo Cliente é publicado. O painel Owner é privado e não tem origem pública.
+          // O Cliente é público; o Owner usa hostname Pages protegido por Cloudflare Access.
+          // Os dois frontends precisam passar CORS para a API, e o backend ainda protege /api/owner/*.
           const origins = [
             'https://feature-local-ai-engines.max-ai-cliente.pages.dev',
+            'https://feature-local-ai-engines.max-ai-owner.pages.dev',
           ];
           const deadline = Date.now() + 240_000;
           let lastError = 'API ainda não respondeu';

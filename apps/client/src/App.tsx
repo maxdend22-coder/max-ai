@@ -87,7 +87,7 @@ export default function App() {
   const [brand, setBrand] = useState<BrandConfig>({ name: 'max IA', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [register, setRegister] = useState(false);
+  const [register, setRegister] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cadastro') === '1');
   const [accepted, setAccepted] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');

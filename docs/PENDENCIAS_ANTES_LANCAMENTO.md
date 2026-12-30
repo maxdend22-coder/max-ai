@@ -1,39 +1,32 @@
-# Pendências obrigatórias antes do lançamento da MAX AI
+# Pendências antes do lançamento público
 
-A branch de Preview já contém os PWAs separados, API Node, Supabase Auth/PostgreSQL e agente local Qwen/Wan. O recebimento será por Pix direto na conta Sicoob do proprietário; a integração Sicoob ainda precisa de implementação e homologação. Isso não é ainda uma autorização para vender nem para publicar em Produção.
+Este documento registra o que ainda precisa ser comprovado antes de receber clientes pagantes. A branch de trabalho permanece em Preview; não publicar em Produção sem revisão e autorização.
 
-## Bloqueios operacionais restantes
+## Inteligência artificial local
 
-1. **Auth Preview:** adicionar os aliases de Cliente e Proprietário à allowlist de redirect URLs do Supabase; criar/confirmar a conta autorizada do Proprietário; testar cadastro e login em navegador real.
-2. **Conta recebedora Sicoob:** confirmar habilitação da conta para API Pix Recebimentos com a cooperativa; criar/autorizar o aplicativo no Portal Developers; obter credenciais e certificado para mTLS; definir a chave Pix recebedora; confirmar URLs oficiais de API/token e webhook. Inserir todo material sensível somente em Secrets do backend Preview.
-3. **Pix Sicoob:** implementar emissão de cobrança dinâmica, QR Code/Copia e Cola, consulta e webhook protegido por mTLS conforme o contrato oficial; testar pagador de outro banco, valor/chave/txid, idempotência, expiração, notificações repetidas/atrasadas e conciliação server-side. Não usar credenciais live antes da homologação.
-4. **Instalador Windows:** instalar o artefato NSIS x64 em Windows limpo; verificar instalação, inicialização, pareamento, atualizações, encerramento e remoção.
-5. **IA local:** testar Qwen/Ollama em máquina real; gerar resposta, criar projeto pela Fábrica e salvar/exportar. Testar Wan/ComfyUI em GPU compatível, VRAM, tempo, cancelamento, saída e recuperação de falha.
-6. **Navegadores:** testar Private Network Access, CORS e permissões do agente local nos navegadores suportados.
-7. **IA cloud:** `GEMINI_API_KEY` não está configurada no Preview. Só configurar se houver orçamento/consentimento e necessidade de oferecer Gemini cloud; Qwen local não depende dessa chave.
-8. **Vídeo cloud:** `VIDEO_PROVIDER_MODE=disabled`. O caminho Wan local é separado; provedor cloud precisa gateway, armazenamento e limites de custo dimensionados.
-9. **Política comercial:** confirmar plano R$ 180/30 dias, trial de 5h, limites razoáveis, custos reais por recurso e margem. Não prometer vídeo de 24h como instantâneo ou ilimitado.
-10. **Legal e operação:** publicar termos, privacidade, cancelamento/reembolso, uso justo e suporte; revisar LGPD (incluindo tratamento de CPF no pagamento), retenção/exclusão, backups, logs, monitoramento, alertas e resposta a incidentes.
-11. **Produção:** revisar variáveis, domínios HTTPS, redirect OAuth e webhook em produção separadamente. Executar checklist completo e só então autorizar PR/merge/deploy.
+- O chat e a fábrica de software devem usar Qwen via Ollama no MAX AI Local. Nenhum provedor de IA em nuvem ou chave de API deve ser habilitado.
+- Testar pareamento, instalação do Qwen, conversa, criação de software, persistência por usuário, desconexão e tratamento de computador offline.
+- Confirmar que o chat não faz fallback silencioso para serviços externos.
 
-## Sicoob — integração escolhida
+## Geração de vídeo local
 
-- O recebedor será a conta Sicoob do proprietário.
-- Os clientes poderão pagar por qualquer instituição participante do Pix, usando QR Code dinâmico ou Pix Copia e Cola.
-- O fluxo desejado é Pix Cobrança via API Pix Recebimentos, com conciliação no backend e liberação idempotente do plano após confirmação bancária.
-- A implementação da API, autenticação mTLS, webhook seguro e testes de ponta a ponta ainda estão pendentes.
-- Não cadastrar credenciais Mercado Pago. O documento antigo foi marcado como aposentado.
-- Enquanto a integração Sicoob não estiver implementada e homologada, a criação de cobranças fica bloqueada.
+- Wan 2.2 TI2V-5B e ComfyUI estão integrados ao agente local.
+- O perfil implementado é 832×480, 49 quadros a 24 fps (aproximadamente 2 segundos por clipe). Montagem automática de vídeos longos a partir de várias cenas ainda não está implementada.
+- Testar em uma máquina Windows real com GPU compatível, espaço livre, driver e ComfyUI instalados. A compilação do instalador não substitui teste físico de instalação e geração.
+- Medir tempo, VRAM, estabilidade, falhas e consumo no computador de teste. Não prometer geração em computadores incompatíveis.
 
-Veja `docs/PAGAMENTOS_SICOOB.md` para a arquitetura e os requisitos que precisam ser confirmados com o Sicoob.
+## Sicoob e mensalidades
 
-## Motores locais
+- A área administrativa permite registrar os dados da conta recebedora. Salvar agência, conta e chave Pix não é uma conexão bancária.
+- Confirmar que o Sicoob habilita Pix Automático para a conta PJ do proprietário e concluir a adesão no canal empresarial.
+- Obter credenciais e certificado oficiais, configurar Secrets apenas no backend, implementar API/webhook conforme o contrato do banco e homologar o ciclo de autorização, cobrança e liquidação.
+- Testar recorrência autorizada, cancelamento, cobrança vencida, evento repetido, valor divergente e conciliação idempotente.
+- Até a homologação, novas cobranças permanecem bloqueadas e nenhum cliente deve ser anunciado como assinante pago.
 
-A compilação do agente e do instalador não substitui inferência física. Qwen requer Ollama/modelo disponível no computador. Wan requer ComfyUI, modelo e GPU compatíveis, e usa o disco/energia do cliente.
+## Produção e segurança
 
-## Segurança e produção
-
-- Não mesclar o PR enquanto os bloqueios acima estiverem pendentes.
-- Não alterar `cloudflare-deploy` nem variáveis Production durante a homologação.
-- O Pages Proprietário tem deploy de Produção desabilitado.
-- Nenhuma cobrança live deve ser emitida durante testes.
+- Revisar autenticação Supabase/Firebase no ambiente de Produção, allowlist do proprietário, origem do painel Owner e URLs de redirecionamento.
+- Confirmar banco persistente e políticas de acesso; manter as operações administrativas apenas no backend.
+- Validar cadastro, login, recuperação de conta, expiração do teste gratuito, plano de R$ 180/30 dias, acesso após liquidação e cancelamento.
+- Executar a suíte completa, smoke tests, auditoria de dependências e teste ponta a ponta em Preview.
+- Validar termos, privacidade, suporte, política de cobrança e domínio público antes de abrir o cadastro ao público.

@@ -76,10 +76,19 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       return res.status(503).json({ error: 'USER_PROFILE_UNAVAILABLE', message: 'Não foi possível validar o perfil da conta. Tente novamente.' });
     }
 
-    if (stored?.disabled === true && user.role !== 'owner' && stored.role !== 'owner') {
+    // O perfil persistido nunca concede privilégio. Somente token assinado e OWNER_EMAILS
+    // determinam o papel; alinhe o registro para evitar que um owner antigo sobreviva à allowlist.
+    if (!user.demo && stored && stored.role !== user.role) {
+      try {
+        await setRecord('users', user.uid, { role: user.role }, true);
+        stored = { ...stored, role: user.role };
+      } catch {
+        return res.status(503).json({ error: 'USER_PROFILE_ROLE_SYNC_FAILED', message: 'Não foi possível sincronizar as permissões da conta. Tente novamente.' });
+      }
+    }
+    if (stored?.disabled === true && user.role !== 'owner') {
       return res.status(403).json({ error: 'ACCOUNT_SUSPENDED', message: 'Sua conta foi suspensa pelo administrador.' });
     }
-    if (!user.demo && stored?.role === 'owner') user.role = 'owner';
     user.disabled = Boolean(stored?.disabled);
 
     // Create the initial user record only after the identity provider has verified the account.

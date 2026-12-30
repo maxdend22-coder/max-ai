@@ -8,12 +8,13 @@ Este documento registra o que ainda precisa ser comprovado antes de receber clie
 - Testar pareamento, instalação do Qwen, conversa, criação de software, persistência por usuário, desconexão e tratamento de computador offline.
 - Confirmar que o chat não faz fallback silencioso para serviços externos.
 
-## Geração de vídeo local
+## Geração de vídeo
 
-- Wan 2.2 TI2V-5B e ComfyUI estão integrados ao agente local.
-- O perfil implementado é 832×480, 49 quadros a 24 fps (aproximadamente 2 segundos por clipe). Montagem automática de vídeos longos a partir de várias cenas ainda não está implementada.
-- Testar em uma máquina Windows real com GPU compatível, espaço livre, driver e ComfyUI instalados. A compilação do instalador não substitui teste físico de instalação e geração.
-- Medir tempo, VRAM, estabilidade, falhas e consumo no computador de teste. Não prometer geração em computadores incompatíveis.
+- O Estúdio de Vídeos abre o IMA Video em uma nova aba; não exige ComfyUI, modelos locais, GPU dedicada ou chave de API da MAX AI para esse caminho web.
+- A página da IMA declara uso gratuito sem cota diária e sem conta, mas avisa sobre filas em horários de pico. Validar disponibilidade, idioma, país e funcionamento em navegadores reais antes do lançamento; não transformar declaração comercial em garantia contratual.
+- A integração atual é um redirecionamento assistido com cópia manual do prompt. Não existe importação automática do MP4 nem API pública gratuita documentada para essa modalidade.
+- Exibir o aviso de privacidade antes de redirecionar: prompts, imagens e vídeos enviados ao terceiro são tratados pela IMA e por fornecedores descritos na política deles. Não prometer “100% de segurança”; não recomendar o envio de dados pessoais/confidenciais sem autorização.
+- Testar o fluxo em desktop e celular, incluindo fila, erro, retorno à MAX AI, cópia de prompt e download direto no site externo. Não afirmar que um vídeo foi gerado dentro da MAX AI.
 
 ## Sicoob e mensalidades
 

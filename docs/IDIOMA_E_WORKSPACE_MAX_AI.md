@@ -47,3 +47,9 @@ Idiomas sem tradução própria ainda caem para inglês; traduções adicionais 
 ## Limite de escopo
 
 A navegação principal, autenticação e a experiência inicial de chat possuem traduções. Conteúdos gerados pelo usuário e descrições retornadas por serviços externos não são traduzidos automaticamente. Algumas telas de produto ainda contêm textos estáticos em português e precisam de uma rodada adicional de internacionalização completa.
+
+## Idioma das respostas do assistente
+
+O Cliente envia a preferência de idioma selecionada no chat. O backend valida o locale contra a lista suportada antes de criar a instrução de idioma do provedor Gemini; entradas desconhecidas usam pt-BR. O Qwen local recebe a mesma orientação no system prompt. Os prompts de conversa existentes continuam preservados e a pessoa pode pedir explicitamente outra língua numa mensagem.
+
+No ambiente Preview inspecionado em 2026-12-30, a API retornou `aiConfigured=false`. Assim, a regra de idioma está implementada, mas respostas reais via nuvem não ficam disponíveis até o proprietário configurar a credencial do provedor no backend. O modo IA local exige o agente e o modelo instalados e pareados neste computador. O modo de vídeo em nuvem também segue desativado.

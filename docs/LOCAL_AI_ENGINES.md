@@ -1,25 +1,55 @@
-# Motores de IA na MAX AI
+# Geração de vídeo local na MAX AI
 
-## Caminho principal de geração de vídeo
+## Caminho principal: Diffusers.js + Wan 2.1 no navegador
 
-O Estúdio de Vídeos da MAX AI abre o gerador web **IMA Video** em uma nova aba. O usuário prepara o prompt na MAX AI, escolhe conscientemente copiá-lo e só então o cola no serviço externo. A MAX AI não envia prompts, imagens ou vídeos automaticamente para a IMA.
+O Estúdio de Vídeos executa o modelo no próprio aparelho do cliente, dentro do navegador, usando WebGPU. A integração usa a biblioteca open-source `@huggingface/diffusers`, fixada em `0.0.1-preview.1`, e o modelo `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`.
 
-A página oficial da IMA anuncia seu gerador IMA Video como gratuito, sem cota diária e sem exigir conta, dispositivo ou rede específica. A mesma página avisa que trabalhos podem aguardar em fila em períodos de alta demanda. Essas são declarações do fornecedor, não uma garantia da MAX AI; disponibilidade, regras, qualidade e limites podem mudar ou variar por região.
+- Inferência no aparelho: GPU do celular/notebook/computador compatível.
+- Modelo: Wan 2.1 T2V 1.3B, licença Apache 2.0.
+- Download inicial informado pela documentação da Diffusers.js: aproximadamente 6,7 GB.
+- O cliente confirma o download; os pesos podem ficar no cache do navegador para visitas futuras, mas o navegador pode removê-los.
+- Perfil atual da MAX AI: 480×832, 16 fps, 30 passos, orientação 5; clipes de aproximadamente 2, 3 ou 5 segundos, conforme o perfil escolhido.
+- Não usa ComfyUI, Ollama, agente desktop, servidor de inferência ou chave de API de IA para gerar.
+- A biblioteca usa WebGPU e WebCodecs para executar o modelo e exportar o resultado em MP4.
 
-- Gerador: https://www.imastudio.com/ai-video-generator
-- Política de privacidade: https://www.imastudio.com/pt/protocol/privacy
-- Termos: https://imastudio.com/terms-and-conditions
+A MAX AI **não usa o CausVid LoRA** do exemplo de quatro passos: a licença desse adaptador é não comercial, incompatível com o produto pago. O modelo-base Wan 2.1 é Apache 2.0 e roda sem esse acelerador, com mais passos e maior tempo de processamento.
 
-**Privacidade:** quando o cliente cola o prompt ou carrega arquivos na IMA, esses dados são processados fora da MAX AI. A política da IMA descreve o uso de fornecedores terceiros de infraestrutura e modelos de IA. A MAX AI não controla nem audita esses fornecedores e não promete segurança absoluta. A interface deve avisar o cliente antes de sair do produto e orientar a não enviar segredos, documentos ou dados pessoais/confidenciais de terceiros sem autorização e base legal.
+## Compatibilidade: não prometer universalidade
 
-**Limitação da integração:** a modalidade gratuita IMA Video é acessada diretamente no site. Não foi identificada uma API pública documentada que ofereça essa modalidade gratuita e ilimitada. O MCP oficial da IMA usa login OAuth e consome os créditos da conta IMA; não deve ser anunciado como geração gratuita sem limite ou como serviço incluído automaticamente no plano MAX AI.
+Geração de vídeo local exige:
+- navegador em HTTPS;
+- GPU e navegador com WebGPU ativo;
+- codificador H.264/WebCodecs compatível para exportar MP4;
+- espaço de armazenamento no navegador para baixar e manter temporariamente vários GB;
+- memória suficiente no sistema/GPU para a inferência.
 
-## IA local opcional para chat e programação
+A tela testa WebGPU, o adaptador e a capacidade de codificar MP4; usa `WanPipeline.checkAvailability` antes de baixar o modelo. Isso é uma verificação inicial, não uma garantia: os navegadores não informam de maneira confiável toda a VRAM disponível e a biblioteca avisa que modelos maiores podem precisar de GPU de ponta. A geração ainda pode falhar por memória, driver, limites do navegador, interrupção ou aquecimento do aparelho.
 
-O aplicativo complementar MAX AI Local pode executar Qwen via Ollama no computador do usuário. É um recurso opcional e separado do Estúdio de Vídeos. Ele pode exigir instalação, espaço em disco e memória; o desempenho depende do dispositivo. O cliente pode ignorar a IA local e ainda abrir o gerador web de vídeo.
+A biblioteca usa `device_map: "cpu"` e offload por componente para reduzir o pico de memória da GPU. Isso **não** transforma o modelo em uma solução de CPU-only: a execução continua precisando de WebGPU.
+
+O perfil inicial de duração é sugerido usando sinais aproximados de memória/CPU do navegador; o usuário pode escolher 2, 3 ou 5 segundos. Mais frames aumentam o trabalho e o tempo. O desempenho varia muito entre aparelhos. Não anunciar que funciona em todos os celulares/computadores ou que será rápido em qualquer hardware.
+
+## Privacidade e rede
+
+- O prompt, os quadros gerados e o MP4 são processados no navegador e não são enviados à API da MAX AI.
+- A API da MAX AI recebe somente as requisições de autorização de acesso ao plano e confirmação de uma tarefa concluída; o corpo dessas requisições contém o identificador da tentativa, não o prompt nem o vídeo.
+- Na primeira execução, o navegador baixa os pesos públicos do modelo no Hugging Face. O provedor recebe as requisições de download e metadados normais de rede, mas a MAX AI não envia o prompt para esse download.
+- O vídeo final é criado como Blob local e baixado diretamente no aparelho. Não é sincronizado nem armazenado nos servidores da MAX AI.
+- A confirmação do plano exige conexão com a API da MAX AI. A geração não é contabilizada quando o modelo falha/cancela; o período de teste começa após uma geração confirmada com sucesso.
+- Não prometer “100% de segurança”. A inferência é local, mas o navegador, os arquivos do modelo, o sistema e a conexão de conta continuam sendo partes da superfície de segurança.
+
+## Fallback opcional para aparelhos incompatíveis
+
+Se o navegador não tiver WebGPU ou codificação MP4 compatível, o Estúdio informa que a geração local não está disponível e oferece o link do IMA Video como opção externa. O envio de prompts/imagens/vídeos para esse site é uma decisão explícita do cliente e passa a seguir a política do terceiro; a MAX AI não controla a fila, a disponibilidade ou o tratamento desses dados.
+
+- Gerador externo: https://www.imastudio.com/ai-video-generator
+- Política de privacidade da IMA: https://www.imastudio.com/pt/protocol/privacy
+- Termos da IMA: https://imastudio.com/terms-and-conditions
+
+## Qwen local opcional para conversa e programação
+
+O aplicativo complementar MAX AI Local continua disponível para executar Qwen via Ollama e ajudar em conversa e programação. Isso é separado da geração de vídeo; não é necessário instalar o agente para usar o Estúdio de Vídeos.
 
 ## Legado Wan 2.2 / ComfyUI
 
-O workflow Wan 2.2 + ComfyUI permanece apenas como código legado/experimental no agente local. **Não é requisito para o Estúdio de Vídeos da MAX AI**, não deve ser apresentado como caminho padrão e não deve bloquear o acesso ao gerador web.
-
-Esse caminho legado não é universal: depende de instalação local, modelos grandes e GPU/VRAM compatíveis. Não anunciar compatibilidade com todos os computadores ou celulares, nem prometer geração local ilimitada em qualquer dispositivo.
+O antigo workflow Wan 2.2 + ComfyUI permanece apenas no código legado/experimental do agente local. Não é usado pelo Estúdio de Vídeos e não é requisito para clientes.

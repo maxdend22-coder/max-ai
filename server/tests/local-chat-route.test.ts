@@ -8,9 +8,10 @@ process.env.NODE_ENV = 'test';
 process.env.DEV_AUTH_ENABLED = 'true';
 process.env.SICOOB_CONFIG_ENCRYPTION_KEY = 'a'.repeat(64);
 
-const [{ default: app }, { deleteRecord, getRecord, setRecord }] = await Promise.all([
+const [{ default: app }, { deleteRecord, getRecord, setRecord }, { env }] = await Promise.all([
   import('../src/app.js'),
   import('../src/store.js'),
+  import('../src/config/env.js'),
 ]);
 
 test('local Qwen chat history requires auth, persists per-user and blocks cross-account reads', async () => {
@@ -201,6 +202,38 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(decryptedForOwner.agency, '1234');
     assert.equal(decryptedForOwner.pixKey, 'recebimentos@maxai.example');
     assert.equal(decryptedForOwner.encryptedPayload, undefined);
+    assert.equal(ownerReadBack.headers.get('cache-control'), 'private, no-store, max-age=0');
+
+    const publicConfig = await fetch(`${base}/public-config`);
+    const publicConfigText = await publicConfig.text();
+    assert.equal(publicConfigText.includes('12345678000195'), false);
+    assert.equal(publicConfigText.includes('recebimentos@maxai.example'), false);
+
+    const activeEncryptionKey = env.sicoobConfigEncryptionKey;
+    env.sicoobConfigEncryptionKey = '';
+    try {
+      const blockedRead = await fetch(`${base}/owner/receiving-account-config`, { headers: ownerHeaders });
+      assert.equal(blockedRead.status, 503);
+      assert.equal((await blockedRead.json()).error, 'SICOOB_ENCRYPTION_NOT_CONFIGURED');
+
+      const blockedSave = await fetch(`${base}/owner/receiving-account-config`, {
+        method: 'PUT',
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          companyName: 'MAX AI Tecnologia Ltda',
+          cnpj: '12345678000195',
+          agency: '4321',
+          accountNumber: '99999-0',
+          businessAccountEligible: true,
+          pixKey: 'blocked@maxai.example',
+          pixKeyType: 'email',
+        }),
+      });
+      assert.equal(blockedSave.status, 503);
+      assert.equal((await getRecord('ownerIntegrations', 'sicoob'))?.agency, undefined);
+    } finally {
+      env.sicoobConfigEncryptionKey = activeEncryptionKey;
+    }
   } finally {
     if (videoAttemptId) await deleteRecord('videoLocalAttempts', videoAttemptId).catch(() => false);
     if (savedSessionId) await deleteRecord('chatSessions', savedSessionId).catch(() => false);

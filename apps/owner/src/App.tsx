@@ -5,7 +5,7 @@ import {
   CreditCard, Download, Film, KeyRound, LayoutDashboard, LogOut, PlugZap, RefreshCw,
   Save, Search, Shield, Users, X,
 } from 'lucide-react';
-import { auth, googleProvider } from './firebase';
+import { auth, googleProvider, supabase } from './firebase';
 
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
 type IntegrationItem = { id: string; name: string; category: string; configured: boolean; mode: string; requiredEnv: string[]; note: string };
@@ -60,6 +60,16 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (supabase) {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, authSession) => {
+        setFirebaseUser(null);
+        const user = authSession?.user;
+        setSession(authSession && user
+          ? { uid: user.id, email: user.email || '', token: authSession.access_token }
+          : null);
+      });
+      return () => subscription.unsubscribe();
+    }
     if (!auth) return;
     return onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
@@ -71,7 +81,17 @@ export default function App() {
   async function login(e: FormEvent) {
     e.preventDefault(); setAuthError('');
     try {
-      if (!auth) throw new Error('Configure Firebase Authentication. Para testar as telas, use a demonstração local.');
+      if (supabase) {
+        const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (result.error) throw result.error;
+        setSession({
+          uid: result.data.user.id,
+          email: result.data.user.email || email,
+          token: result.data.session.access_token,
+        });
+        return;
+      }
+      if (!auth) throw new Error('Configure o Supabase Auth no ambiente Preview ou o Firebase no ambiente legado.');
       const result = await signInWithEmailAndPassword(auth, email, password);
       setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
     } catch (e: any) { setAuthError(e.message); }
@@ -158,7 +178,8 @@ export default function App() {
   }
 
   async function logout() {
-    if (firebaseUser && auth) await signOut(auth);
+    if (supabase) await supabase.auth.signOut();
+    else if (firebaseUser && auth) await signOut(auth);
     setSession(null); setData(null); setUsers([]); setError(''); setNotice('');
   }
 
@@ -182,7 +203,10 @@ export default function App() {
             {authError && <div className="error">{authError}</div>}
             <button className="primary">Entrar no painel</button>
           </form>
-          {auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
+          {(supabase || auth) && <button className="secondary" onClick={() => {
+            if (supabase) void supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }).then(({ error }) => { if (error) setAuthError(error.message); }).catch((e) => setAuthError(e.message));
+            else if (auth) void signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message));
+          }}>Continuar com Google</button>}
           {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Abrir demonstração do proprietário</button>}
           <small>O modo demo só funciona em desenvolvimento e não concede acesso em produção.</small>
         </div>

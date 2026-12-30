@@ -105,7 +105,7 @@ export async function ensureUserAccount(user: AuthUser) {
 
 export async function getSubscription(user: AuthUser) {
   const account = await ensureUserAccount(user);
-  let subscription = account.subscription || {};
+  let subscription = account?.subscription || {};
   const now = Date.now();
 
   if (subscription.planId === 'VIDEO_PRO' && subscription.expiresAt && now >= subscription.expiresAt) {
@@ -120,7 +120,7 @@ export async function getSubscription(user: AuthUser) {
   } else if (subscription.planId === 'TRIAL' && subscription.trialEndsAt && now >= subscription.trialEndsAt) {
     subscription = { ...subscription, planId: 'FREE_EXPIRED', status: 'expired', expiredAt: now };
     await setRecord('users', user.uid, {
-      trialGrantedAt: account.trialGrantedAt || subscription.trialGrantedAt || subscription.startedAt || now,
+      trialGrantedAt: account?.trialGrantedAt || subscription.trialGrantedAt || subscription.startedAt || now,
       subscription,
     }, true);
   }

@@ -48,8 +48,9 @@ export function decryptSicoobConfig(payload: EncryptedSicoobPayload): Record<str
   if (!payload || payload.version !== 1 || payload.algorithm !== 'aes-256-gcm') {
     throw new Error('SICOOB_ENCRYPTED_PAYLOAD_INVALID');
   }
+  const key = encryptionKey();
   try {
-    const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(payload.iv, 'base64'));
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(payload.iv, 'base64'));
     decipher.setAAD(AAD);
     decipher.setAuthTag(Buffer.from(payload.authTag, 'base64'));
     const plaintext = Buffer.concat([

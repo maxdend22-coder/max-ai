@@ -118,7 +118,7 @@ export async function importLocalSoftwareProject(user: AuthUser, rawInput: {
   const stack = cleanText(rawInput.stack, 100) || 'HTML, CSS e JavaScript';
   const features = Array.isArray(rawInput.features)
     ? rawInput.features.slice(0, 12).map((item) => cleanText(item, 140)).filter(Boolean)
-    : cleanText(rawInput.features, 1800).split(/[\\n,;]/).map((item) => item.trim()).filter(Boolean).slice(0, 12);
+    : cleanText(rawInput.features, 1800).split(/[\n,;]/).map((item) => item.trim()).filter(Boolean).slice(0, 12);
 
   if (!title || !objective) throw Object.assign(new Error('Informe o nome e o objetivo do projeto.'), { status: 400, code: 'INVALID_SOFTWARE_INPUT' });
   if (!['website', 'saas', 'app'].includes(projectType)) throw Object.assign(new Error('Escolha site, SaaS ou aplicativo.'), { status: 400, code: 'INVALID_SOFTWARE_TYPE' });

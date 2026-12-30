@@ -3,7 +3,7 @@
 A MAX AI possui duas áreas com níveis de acesso diferentes:
 
 - **Aplicativo Cliente (apps/client):** produto público, distribuído como PWA instalável por HTTPS.
-- **Console do Proprietário (apps/owner):** ferramenta administrativa interna e privada. Não é um produto, não deve ser publicado em Pages público, não deve ser incluído em ZIP/Release nem entregue a clientes. O acesso administrativo é decidido exclusivamente pelo backend, pela allowlist OWNER_EMAILS.
+- **Console do Proprietário (apps/owner):** ferramenta administrativa interna, protegida pelo Cloudflare Access (conta do proprietário) e pelo backend. Não é um produto, não deve ser incluído em ZIP/Release nem entregue a clientes. O acesso administrativo é decidido exclusivamente pelo backend, pela allowlist OWNER_EMAILS.
 
 O repositório também contém server (API), apps/local-agent (companheiro opcional para Qwen/Ollama) e documentação. O repositório precisa permanecer **privado**. A página pública da MAX AI é somente o aplicativo Cliente.
 
@@ -48,7 +48,7 @@ O build pode compilar o console interno para validação técnica, mas **somente
 - Publique somente apps/client/dist em hospedagem HTTPS.
 - Publique a API no Vercel ou serviço equivalente com banco persistente e segredos no backend.
 - Nunca publique apps/owner/dist, seu PWA, seu bundle ou uma URL pública para ele.
-- Mantenha o projeto Pages antigo max-ai-owner desconectado do Git e sem implantações públicas.
+- O hostname Pages do Owner fica atrás de Cloudflare Access e só deve autorizar a identidade Cloudflare do proprietário. Nunca remover essa proteção nem liberar o wildcard *.max-ai-owner.pages.dev para clientes.
 - O repositório GitHub deve estar definido como **Private** antes de qualquer lançamento.
 - Configure o ambiente Production do Cliente e da API separadamente; Preview pronto não significa Production pronto.
 

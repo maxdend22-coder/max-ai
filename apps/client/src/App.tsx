@@ -1075,7 +1075,7 @@ export default function App() {
                   {subscription.planId === 'TRIAL'
                     ? `Teste grátis: aproximadamente ${trialRemaining} min restantes`
                     : subscription.planId === 'VIDEO_PRO'
-                      ? `Assinatura ativa até ${new Date(subscription.expiresAt).toLocaleString('pt-BR')}`
+                      ? `Assinatura ativa até ${new Date(subscription.expiresAt).toLocaleString(locale)}`
                       : 'Período de acesso encerrado'}
                 </span>
               </div>
@@ -1286,7 +1286,7 @@ export default function App() {
                           <button type="button" className="software-history-select" onClick={() => openSoftwareProject(project)}>
                             <span>{project.projectType === 'website' ? <Globe size={15} /> : project.projectType === 'saas' ? <Layers3 size={15} /> : <Smartphone size={15} />}</span>
                             <b>{project.title}</b>
-                            <small>{new Date(project.createdAt).toLocaleDateString('pt-BR')}</small>
+                            <small>{new Date(project.createdAt).toLocaleDateString(locale)}</small>
                           </button>
                           <button type="button" className="icon-danger" title="Excluir projeto" onClick={() => deleteSoftwareProject(project.projectId)}>
                             <Trash2 size={14} />

@@ -417,6 +417,8 @@ export default function LocalVideoStudio({
         <div className="local-engine-note warning">
           <b>{t('This device cannot generate locally with the current browser')}</b>
           <p>{t('Use a current WebGPU browser and a compatible GPU, or open the optional external generator below.')}</p>
+          <p><b>{t('External video privacy notice')}</b> {t('External video privacy explanation')}</p>
+          <p><a href="https://www.imastudio.com/pt/protocol/privacy" target="_blank" rel="noopener noreferrer">{t('IMA privacy policy link')}</a></p>
           <a href="https://www.imastudio.com/ai-video-generator" target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> {t('Open external IMA video generator')}</a>
         </div>
       )}

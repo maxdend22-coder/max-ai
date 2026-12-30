@@ -155,7 +155,10 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     }, false);
     const legacyRead = await fetch(`${base}/owner/receiving-account-config`, { headers: ownerHeaders });
     assert.equal(legacyRead.status, 200);
-    assert.equal((await legacyRead.json()).agency, 'LEGACY-123');
+    const sanitizedLegacy = await legacyRead.json();
+    assert.equal(sanitizedLegacy.agency, 'LEGACY-123');
+    assert.equal(sanitizedLegacy.companyName, undefined);
+    assert.equal(sanitizedLegacy.cnpj, undefined);
     const migratedLegacy = await getRecord('ownerIntegrations', 'sicoob');
     assert.equal(migratedLegacy?.agency, undefined);
     assert.equal(migratedLegacy?.pixKey, undefined);
@@ -165,12 +168,9 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
       method: 'PUT',
       headers: ownerHeaders,
       body: JSON.stringify({
-        companyName: 'MAX AI Tecnologia Ltda',
-        cnpj: '12345678000195',
         agency: '1234',
         accountNumber: '56789-0',
         accountType: 'corrente',
-        businessAccountEligible: true,
         pixKey: 'recebimentos@maxai.example',
         pixKeyType: 'email',
         pixAutomaticContracted: false,
@@ -197,8 +197,9 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     const ownerReadBack = await fetch(`${base}/owner/receiving-account-config`, { headers: ownerHeaders });
     assert.equal(ownerReadBack.status, 200);
     const decryptedForOwner = await ownerReadBack.json();
-    assert.equal(decryptedForOwner.companyName, 'MAX AI Tecnologia Ltda');
-    assert.equal(decryptedForOwner.cnpj, '12345678000195');
+    assert.equal(decryptedForOwner.companyName, undefined);
+    assert.equal(decryptedForOwner.cnpj, undefined);
+    assert.equal(decryptedForOwner.businessAccountEligible, undefined);
     assert.equal(decryptedForOwner.agency, '1234');
     assert.equal(decryptedForOwner.pixKey, 'recebimentos@maxai.example');
     assert.equal(decryptedForOwner.encryptedPayload, undefined);
@@ -220,11 +221,8 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
         method: 'PUT',
         headers: ownerHeaders,
         body: JSON.stringify({
-          companyName: 'MAX AI Tecnologia Ltda',
-          cnpj: '12345678000195',
           agency: '4321',
           accountNumber: '99999-0',
-          businessAccountEligible: true,
           pixKey: 'blocked@maxai.example',
           pixKeyType: 'email',
         }),

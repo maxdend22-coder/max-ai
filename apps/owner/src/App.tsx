@@ -376,7 +376,7 @@ export default function App() {
                   {data.softwareProjects.map((p: any) => (
                     <div className="project-row" key={p.projectId}>
                       <div><b>{p.title}</b><small>{p.email} • {String(p.projectType).toUpperCase()} • {p.fileCount || 0} arq. • {new Date(p.createdAt).toLocaleString('pt-BR')}</small></div>
-                      <span className="state completed">{p.generationMode === 'gemini' ? 'IA Gemini' : 'DEMO'}</span>
+                      <span className="state completed">{p.generationMode === 'local-qwen' ? 'Qwen local' : 'DEMO'}</span>
                       <button className="action-chip pro" onClick={() => downloadFile(`/software/projects/${encodeURIComponent(p.projectId)}/export`, `max-ia-${p.projectId}.zip`)}><Download size={12} /> ZIP</button>
                     </div>
                   ))}
@@ -448,7 +448,7 @@ export default function App() {
               <div className="owner-panel settings-info">
                 <div className="stat-icon violet"><KeyRound size={20} /></div>
                 <h3>Chaves e integrações</h3>
-                <p>As chaves de Gemini, Firebase, Pix e do provedor de vídeo ficam protegidas nas variáveis de ambiente/Secrets do backend (Replit Secrets ou cofre da nuvem).</p>
+                <p>A MAX AI não usa chave de API de IA: conversa, programação e vídeo são executados localmente com Qwen/Ollama e Wan 2.2/ComfyUI. As credenciais oficiais do Sicoob, quando liberadas, ficam somente nos Secrets do backend.</p>
                 <p>Nunca salve chaves privadas no frontend ou no GitHub. Acesse a aba <b>Integrações</b> para conferir exatamente quais variáveis ainda faltam.</p>
                 <div className="secure-note"><BadgeCheck size={16} /> Segredos mantidos no backend</div>
               </div>

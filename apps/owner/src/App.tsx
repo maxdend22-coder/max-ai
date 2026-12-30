@@ -238,7 +238,7 @@ export default function App() {
       '',
       'Por favor, informem os critérios de elegibilidade, processo de aprovação do aplicativo, ambiente de homologação, documentação técnica vigente, escopos e credenciais que serão fornecidos, requisitos de segurança/certificado e procedimento para liberação em produção.',
       'Obrigado.',
-    ].join('\\n');
+    ].join('\n');
     try {
       await navigator.clipboard.writeText(requestText);
       setNotice('Solicitação copiada. Envie o texto à sua cooperativa ou gerente Sicoob.');
@@ -253,7 +253,10 @@ export default function App() {
     setSession(null); setData(null); setUsers([]); setError(''); setNotice('');
   }
 
-  const cnpjDigits = receivingAccount.cnpj.replace(/\\D/g, '');\n  const sicoobAccountComplete = Boolean(receivingAccount.companyName.trim() && cnpjDigits.length === 14 && receivingAccount.agency.trim() && receivingAccount.accountNumber.trim() && receivingAccount.pixKey.trim() && receivingAccount.businessAccountEligible);\n\n  const filteredUsers = useMemo(() => {
+  const cnpjDigits = receivingAccount.cnpj.replace(/\D/g, '');
+  const sicoobAccountComplete = Boolean(receivingAccount.companyName.trim() && cnpjDigits.length === 14 && receivingAccount.agency.trim() && receivingAccount.accountNumber.trim() && receivingAccount.pixKey.trim() && receivingAccount.businessAccountEligible);
+
+  const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     if (!q) return users;
     return users.filter((u) => u.email.toLowerCase().includes(q) || u.uid.toLowerCase().includes(q) || u.role.includes(q));
@@ -494,7 +497,7 @@ export default function App() {
                     <input required maxLength={120} value={receivingAccount.companyName} onChange={(e) => setReceivingAccount((old) => ({ ...old, companyName: e.target.value }))} placeholder="Nome cadastrado no Sicoob" />
                   </label>
                   <label>CNPJ da empresa
-                    <input required inputMode="numeric" maxLength={18} value={receivingAccount.cnpj} onChange={(e) => setReceivingAccount((old) => ({ ...old, cnpj: e.target.value.replace(/\\D/g, '').slice(0, 14) }))} placeholder="Somente números" />
+                    <input required inputMode="numeric" maxLength={18} value={receivingAccount.cnpj} onChange={(e) => setReceivingAccount((old) => ({ ...old, cnpj: e.target.value.replace(/\D/g, '').slice(0, 14) }))} placeholder="Somente números" />
                   </label>
                   <label>Cooperativa / agência Sicoob
                     <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => setReceivingAccount((old) => ({ ...old, agency: e.target.value }))} placeholder="Código da cooperativa ou agência" />

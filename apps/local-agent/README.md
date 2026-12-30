@@ -1,6 +1,6 @@
 # MAX AI Local — agente complementar (prévia técnica)
 
-Este pacote é o agente complementar que permitirá à interface MAX AI conversar com motores instalados no computador do cliente. Ele não substitui a PWA nem a API existente.
+Este pacote é o agente complementar que permite à interface MAX AI conversar com motores instalados no computador do cliente. Ele não substitui a PWA nem a API existente. Na branch de desenvolvimento, o agente já está pareado à área “IA deste computador” e oferece Qwen local também dentro da Fábrica de Projetos.
 
 ## Estado atual
 
@@ -13,8 +13,9 @@ Este pacote é o agente complementar que permitirá à interface MAX AI conversa
 - Instalação consentida dos três arquivos do Wan 2.2, depois que o cliente seleciona a pasta do ComfyUI e o agente confirma pelo menos 20 GiB livres.
 - Download do Qwen 7B sob ação explícita do cliente.
 - Consulta de estado e download do vídeo gerado através do agente local.
-- Inclui um painel desktop inicial em Electron para Windows, com código de pareamento e diagnóstico; o instalador NSIS será produzido pelo pipeline de CI.
-- Ainda não instala automaticamente os runtimes/modelos, não está integrado à PWA e não foi validado com geração real em GPUs de clientes.
+- Inclui um painel desktop Electron para Windows, com código de pareamento e diagnóstico. O pipeline GitHub Actions já compilou com sucesso o instalador NSIS x64 e o publicou como artefato de CI; isso comprova a compilação, não a instalação em uma máquina Windows limpa.
+- A PWA já integra o pareamento e a área “IA deste computador”. Na Fábrica de Projetos, quando o computador está pareado e o Qwen está pronto, o cliente pode escolher gerar um site, SaaS ou PWA localmente. A resposta JSON é validada e salva na conta pela API autenticada, ficando disponível no editor, na prévia e na exportação ZIP.
+- Ainda não instala automaticamente Ollama, ComfyUI ou drivers. O cliente instala os runtimes, baixa os modelos após consentimento e fornece o hardware local. Inferência real de Qwen, geração real Wan em GPU e permissões de rede do navegador ainda precisam de teste em computador físico.
 
 ## Motores locais
 
@@ -59,7 +60,7 @@ Para gerar o instalador Windows NSIS x64:
 npm run desktop:build:win --workspace @max-ia/local-agent
 ```
 
-O instalador é gerado em `apps/local-agent/release/`. A compilação é automatizada no GitHub Actions. O painel mostra o código de pareamento, estado dos motores e hardware detectado.
+O instalador é gerado em `apps/local-agent/release/`. A compilação é automatizada no GitHub Actions e o `.exe` fica no artefato `max-ai-local-windows-installer` da execução de CI (não é incluído no repositório). O pipeline compilou o NSIS x64 com sucesso; antes de distribuir aos clientes, instale-o em uma máquina Windows limpa e valide o pareamento e o acesso aos runtimes.
 
 ## Executar o agente sem painel
 
@@ -92,13 +93,13 @@ npm run check:local-agent
 npm run test:local-agent
 ```
 
-Os testes automatizados validam inicialização, endpoint de saúde, autenticação por pareamento e rejeição de mensagens inválidas. Eles não substituem teste de inferência com GPU.
+Os testes automatizados validam inicialização, endpoint de saúde, autenticação por pareamento, rejeição de mensagens inválidas, restrição de modelos e consentimento para baixar Wan. O CI também compila o instalador Windows. Esses testes não substituem a instalação manual, a inferência real do Qwen ou a geração de vídeo com GPU.
 
-## Próximas etapas
+## Validação restante antes de liberar aos clientes
 
-1. Instalador Windows assinado, diagnóstico detalhado e consentimento explícito para downloads.
-2. Gerenciador de Ollama e seleção de modelo por hardware.
-3. Gerenciador ComfyUI e instalação assistida do workflow/modelos Wan 2.2.
-4. Pareamento e integração da interface MAX AI com o agente.
-5. Testes reais em máquinas com diferentes GPUs, incluindo geração texto-para-vídeo e imagem-para-vídeo.
-6. Publicação somente depois de revisão de segurança e testes Preview.
+1. Instalar o artefato NSIS em uma máquina Windows limpa e validar inicialização, encerramento e remoção.
+2. Instalar Ollama e Qwen 2.5 Coder 7B no computador de teste; executar uma conversa real e gerar um site pela Fábrica de Projetos local.
+3. Testar o fluxo completo de importação do projeto: persistência na conta, editor, prévia e ZIP.
+4. Instalar/atualizar ComfyUI e testar geração real Wan 2.2 em GPU compatível, medindo VRAM, tempo e falhas.
+5. Testar permissões Private Network Access/CORS nos navegadores suportados.
+6. Validar login, plano, autorização e os fluxos completos no Preview; só então considerar lançamento.

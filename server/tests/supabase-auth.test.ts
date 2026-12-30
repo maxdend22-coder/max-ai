@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { env } from '../src/config/env.js';
 import { requireAuth, verifySupabaseAccessToken } from '../src/middleware/auth.js';
 import { firebaseAdminRequired } from '../src/config/firebaseAdmin.js';
-import { deleteRecord, getRecord, storeMode } from '../src/store.js';
+import { deleteRecord, getRecord, setRecord, storeMode } from '../src/store.js';
 
 test('produção não exige Firebase Admin quando Supabase Auth é o provedor selecionado', () => {
   assert.equal(firebaseAdminRequired('supabase', 'production', false), false);
@@ -127,6 +127,44 @@ test('only the server OWNER_EMAILS allowlist can bootstrap the owner profile', a
     assert.equal(nextCalled, true);
     assert.equal(req.user?.role, 'owner');
     assert.equal((await getRecord('users', uid))?.role, 'owner');
+  } finally {
+    await deleteRecord('users', uid);
+    globalThis.fetch = previousFetch;
+    restoreEnv();
+  }
+});
+
+test('a persisted owner role cannot override OWNER_EMAILS or bypass suspension', async () => {
+  const previousFetch = globalThis.fetch;
+  const uid = `supabase-auth-stale-owner-${Date.now()}`;
+  const email = 'former-owner@example.com';
+  env.authProvider = 'supabase';
+  env.supabaseUrl = 'https://example-project.supabase.co';
+  env.supabasePublishableKey = 'sb_publishable_test_key';
+  env.nodeEnv = 'development';
+  env.devAuthEnabled = false;
+  env.ownerEmails = [];
+  await setRecord('users', uid, {
+    uid,
+    email,
+    role: 'owner',
+    disabled: true,
+    createdAt: Date.now(),
+  }, false);
+  globalThis.fetch = async () => new Response(JSON.stringify({ id: uid, email }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+
+  try {
+    const req = makeRequest('valid-former-owner-jwt');
+    const res = makeResponse();
+    let nextCalled = false;
+    await requireAuth(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.error, 'ACCOUNT_SUSPENDED');
+    assert.equal((await getRecord('users', uid))?.role, 'client');
   } finally {
     await deleteRecord('users', uid);
     globalThis.fetch = previousFetch;

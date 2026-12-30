@@ -290,7 +290,6 @@ export function getIntegrationsStatus() {
     environment: {
       nodeEnv: env.nodeEnv,
       serveStatic: env.serveStatic,
-      embeddedWorker: env.embeddedWorker,
       demoAuthEnabled: env.devAuthEnabled,
       demoMockAi: env.devMockAi,
       storageMode: storeMode(),

@@ -310,7 +310,7 @@ export default function App() {
                  view === 'projects' ? 'Projetos de vídeo e software' :
                  view === 'integrations' ? 'Status das integrações' : 'Configurações da plataforma'}
               </h2>
-              <p>Controle central da plataforma e das operações.</p>
+              <p>Console interno privado do proprietário. Não distribuir nem publicar para clientes.</p>
             </div>
             <div className="owner-status"><Activity size={15} /> {data ? 'API conectada' : 'Conectando API'}</div>
           </div>
@@ -361,9 +361,13 @@ export default function App() {
                       <div className="user-actions">
                         <button disabled={saving} className="action-chip pro" onClick={() => updateUser(u.uid, { planId: 'VIDEO_PRO', durationHours: 720 }, `MAX AI Completo (30 dias) ativado para ${u.email}.`)}>Ativar MAX AI 30d</button>
                         <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { planId: 'TRIAL', durationHours: 5 }, `Novo teste grátis de 5h concedido para ${u.email}.`)}>Teste 5h</button>
-                        <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { role: u.role === 'owner' ? 'client' : 'owner' }, `Permissão atualizada para ${u.email}.`)}>
-                          <Shield size={13} /> {u.role === 'owner' ? 'Tornar cliente' : 'Tornar dono'}
-                        </button>
+                        {u.role === 'owner' ? (
+                          <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { role: 'client' }, `Permissão atualizada para ${u.email}.`)}>
+                            <Shield size={13} /> Tornar cliente
+                          </button>
+                        ) : (
+                          <small className="tiny muted">Proprietário definido somente por OWNER_EMAILS no servidor.</small>
+                        )}
                         <button disabled={saving} className={`action-chip ${u.disabled ? 'pro' : 'danger'}`} onClick={() => updateUser(u.uid, { disabled: !u.disabled }, u.disabled ? `Conta ${u.email} reativada.` : `Conta ${u.email} suspensa.`)}>
                           <Ban size={13} /> {u.disabled ? 'Reativar' : 'Suspender'}
                         </button>
@@ -463,15 +467,18 @@ export default function App() {
                 <p className="tiny muted"><a href="https://www.sicoob.com.br/web/sicoob/pix-empresa/-/asset_publisher/WK8NR0J8ZKeS/content/id/303835498" target="_blank" rel="noreferrer">Condições e contratação do Pix Automático no Sicoob</a> · <a href="https://developers.sicoob.com.br/portal/" target="_blank" rel="noreferrer">Portal Developers Sicoob</a> · {receivingAccount.pixAutomaticContracted ? 'Você marcou que o produto foi contratado; a habilitação ainda precisa ser comprovada na integração.' : 'Ative o produto no Sicoob antes de marcar a contratação.'}</p>
               </form>
               <div className="integration-grid">
-                {integrations.map((item) => (
+                {integrations.map((item) => {
+                  const perDevice = item.mode === 'per-device' || item.mode === 'browser-local-webgpu';
+                  return (
                   <article className={`owner-panel integration-card ${item.configured ? 'ok' : 'pending'}`} key={item.id}>
                     <div className="integration-head">
                       <div>
                         <small>{item.category}</small>
                         <h3>{item.name}</h3>
                       </div>
-                      <span className={`state ${item.configured ? 'completed' : 'rejected'}`}>
-                        {item.configured ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />} {item.configured ? 'Conectado' : 'Pendente'}
+                      <span className={`state ${perDevice ? 'proof_sent' : item.configured ? 'completed' : 'rejected'}`}>
+                        {perDevice ? <Activity size={12} /> : item.configured ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                        {perDevice ? 'No dispositivo' : item.configured ? 'Configurado' : 'Pendente'}
                       </span>
                     </div>
                     <p>{item.note}</p>
@@ -482,7 +489,8 @@ export default function App() {
                       </div>
                     )}
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -501,14 +509,14 @@ export default function App() {
               <div className="owner-panel settings-info">
                 <div className="stat-icon violet"><KeyRound size={20} /></div>
                 <h3>Chaves e integrações</h3>
-                <p>A MAX AI não usa chave de API de IA: conversa, programação e vídeo são executados localmente com Qwen/Ollama e Wan 2.2/ComfyUI. As credenciais oficiais do Sicoob, quando liberadas, ficam somente nos Secrets do backend.</p>
+                <p>A MAX AI não usa chave de API de IA: conversa e programação podem usar Qwen/Ollama no MAX AI Local; o Estúdio de Vídeos usa Wan 2.1 + WebGPU diretamente no navegador. As credenciais oficiais do Sicoob, quando liberadas, ficam somente nos Secrets do backend.</p>
                 <p>Nunca salve chaves privadas no frontend ou no GitHub. Acesse a aba <b>Integrações</b> para conferir exatamente quais variáveis ainda faltam.</p>
                 <div className="secure-note"><BadgeCheck size={16} /> Segredos mantidos no backend</div>
               </div>
             </div>
           )}
 
-          <footer className="owner-footer"><span>max IA OWNER • v1.1.0</span><span>Somente administrador autorizado</span></footer>
+          <footer className="owner-footer"><span>MAX AI OWNER • CONSOLE PRIVADO</span><span>Uso exclusivo do proprietário • Não distribuir</span></footer>
         </section>
       </main>
     </div>

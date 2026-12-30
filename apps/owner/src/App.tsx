@@ -10,6 +10,7 @@ import { auth, googleProvider, supabase } from './firebase';
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
 type IntegrationItem = { id: string; name: string; category: string; configured: boolean; mode: string; requiredEnv: string[]; note: string };
 type AdminUser = { uid: string; email: string; role: 'owner' | 'client'; disabled: boolean; createdAt: number | null; subscription: { planId: string; status: string; expiresAt?: number | null; trialEndsAt?: number | null } };
+type ReceivingAccount = { agency: string; accountNumber: string; accountType: 'corrente' | 'poupanca'; pixKey: string; pixKeyType: 'cpf' | 'cnpj' | 'email' | 'telefone' | 'aleatoria'; pixAutomaticContracted: boolean; updatedAt?: number; connected?: boolean };
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 const DEFAULT_API = import.meta.env.DEV
@@ -49,6 +50,7 @@ export default function App() {
   const [view, setView] = useState<'overview' | 'users' | 'payments' | 'projects' | 'integrations' | 'settings'>('overview');
   const [saving, setSaving] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [receivingAccount, setReceivingAccount] = useState<ReceivingAccount>({ agency: '', accountNumber: '', accountType: 'corrente', pixKey: '', pixKeyType: 'aleatoria', pixAutomaticContracted: false });
 
   useEffect(() => {
     const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
@@ -131,12 +133,22 @@ export default function App() {
     if (!session) return;
     setError('');
     try {
-      const [overview, userList] = await Promise.all([
+      const [overview, userList, receiving] = await Promise.all([
         request<any>('/owner/overview', session),
         request<AdminUser[]>('/owner/users', session),
+        request<ReceivingAccount>('/owner/receiving-account-config', session),
       ]);
       setData(overview);
       setUsers(userList);
+      setReceivingAccount({
+        agency: receiving.agency || '',
+        accountNumber: receiving.accountNumber || '',
+        accountType: receiving.accountType || 'corrente',
+        pixKey: receiving.pixKey || '',
+        pixKeyType: receiving.pixKeyType || 'aleatoria',
+        pixAutomaticContracted: receiving.pixAutomaticContracted === true,
+        updatedAt: receiving.updatedAt,
+      });
       setName(overview.config.brand.name);
       setTagline(overview.config.brand.tagline);
       setPrimaryColor(overview.config.brand.primaryColor || '#06b6d4');
@@ -190,6 +202,22 @@ export default function App() {
     try {
       await request('/owner/brand', session, { method: 'PUT', body: JSON.stringify({ name, tagline, primaryColor, voiceLang, personality }) });
       setNotice('Identidade da plataforma atualizada.');
+      await load();
+    } catch (e: any) { setError(e.message); }
+    finally { setSaving(false); }
+  }
+
+  async function saveReceivingAccount(e: FormEvent) {
+    e.preventDefault();
+    if (!session) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const result = await request<{ ok: boolean; connected: boolean; config: ReceivingAccount }>('/owner/receiving-account-config', session, {
+        method: 'PUT',
+        body: JSON.stringify(receivingAccount),
+      });
+      setReceivingAccount(result.config);
+      setNotice('Dados da conta Sicoob salvos. A API ainda não está conectada nem homologada.');
       await load();
     } catch (e: any) { setError(e.message); }
     finally { setSaving(false); }
@@ -398,17 +426,43 @@ export default function App() {
                   <span><b>Modo demo auth:</b> {data.integrations?.environment?.demoAuthEnabled ? 'Ligado (somente dev)' : 'Desligado'}</span>
                 </div>
               </div>
-              <div className="owner-panel merchant-connection">
+              <form className="owner-panel merchant-connection settings-form" onSubmit={saveReceivingAccount}>
                 <div className="panel-title">
                   <div>
-                    <b>RECEBIMENTOS DA SUA AGÊNCIA</b>
-                    <small>Os pagamentos dos clientes serão recebidos diretamente na sua conta Sicoob.</small>
+                    <b>MINHA CONTA DE RECEBIMENTO · SICOOB</b>
+                    <small>Informe a conta da sua empresa que receberá as mensalidades da MAX AI.</small>
                   </div>
-                  <span className="state rejected">Integração em preparação</span>
+                  <span className={receivingAccount.agency && receivingAccount.accountNumber && receivingAccount.pixKey ? 'state completed' : 'state rejected'}>
+                    {receivingAccount.agency && receivingAccount.accountNumber && receivingAccount.pixKey ? 'Dados cadastrados' : 'Configuração pendente'}
+                  </span>
                 </div>
-                <p className="warning">A MAX AI usará a API Pix Recebimentos do Sicoob. O cliente poderá pagar pelo aplicativo de qualquer banco, usando o QR Code ou Pix Copia e Cola. A cobrança automática ficará bloqueada até a API, o certificado mTLS e a homologação do Sicoob estarem concluídos.</p>
-                <p className="tiny muted">Não cadastre credenciais de outro provedor nem envie certificado ou chave privada pelo chat. Os dados oficiais do Sicoob serão cadastrados somente nos Secrets do backend depois da implementação técnica.</p>
-              </div>
+                <div className="env-summary"><span><b>Banco recebedor:</b> Sicoob</span><span><b>Plano:</b> R$ 180 / 30 dias</span><span><b>Tipo de cobrança:</b> Pix Automático (mensal)</span></div>
+                <label>Agência / cooperativa
+                  <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => setReceivingAccount((old) => ({ ...old, agency: e.target.value }))} placeholder="Número da agência" />
+                </label>
+                <label>Número da conta
+                  <input required maxLength={30} value={receivingAccount.accountNumber} onChange={(e) => setReceivingAccount((old) => ({ ...old, accountNumber: e.target.value }))} placeholder="Conta que receberá os pagamentos" />
+                </label>
+                <label>Tipo de conta
+                  <select value={receivingAccount.accountType} onChange={(e) => setReceivingAccount((old) => ({ ...old, accountType: e.target.value as ReceivingAccount['accountType'] }))}>
+                    <option value="corrente">Conta corrente</option>
+                    <option value="poupanca">Poupança</option>
+                  </select>
+                </label>
+                <label>Chave Pix da conta recebedora
+                  <input required maxLength={140} value={receivingAccount.pixKey} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKey: e.target.value }))} placeholder="CPF/CNPJ, e-mail, telefone ou chave aleatória" />
+                </label>
+                <label>Tipo da chave Pix
+                  <select value={receivingAccount.pixKeyType} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKeyType: e.target.value as ReceivingAccount['pixKeyType'] }))}>
+                    <option value="aleatoria">Chave aleatória</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="telefone">Telefone</option>
+                  </select>
+                </label>
+                <label className="check"><input type="checkbox" checked={receivingAccount.pixAutomaticContracted} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixAutomaticContracted: e.target.checked }))} /> Já contratei/ativei o Pix Automático para recebimentos nesta conta PJ no Sicoob.</label>
+                <button className="primary" disabled={saving || !receivingAccount.agency.trim() || !receivingAccount.accountNumber.trim() || !receivingAccount.pixKey.trim()}><Banknote size={16} /> Salvar conta de recebimento</button>
+                <p className="warning">Salvar esses dados ainda não conecta o banco nem ativa a cobrança. O Pix Automático precisa estar habilitado pelo Sicoob para uma conta PJ elegível; cada cliente também precisa autorizar a recorrência no banco dele.</p>
+                <p className="tiny muted">Não informe senha do Internet Banking, Client Secret, certificado A1/PFX, chave privada ou senha do certificado aqui. Esses itens, quando fornecidos pelo Sicoob, devem ser guardados exclusivamente nos Secrets do backend. A conexão técnica e a homologação ainda estão pendentes.</p>
+                <p className="tiny muted"><a href="https://developers.sicoob.com.br/portal/" target="_blank" rel="noreferrer">Abrir Portal Developers Sicoob</a> · {receivingAccount.pixAutomaticContracted ? 'Você marcou que o Pix Automático foi contratado; a equipe ainda precisa validar a configuração bancária.' : 'Marque a contratação somente depois de ativar o produto no Sicoobnet Empresarial.'}</p>
+              </form>
               <div className="integration-grid">
                 {integrations.map((item) => (
                   <article className={`owner-panel integration-card ${item.configured ? 'ok' : 'pending'}`} key={item.id}>

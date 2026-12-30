@@ -36,9 +36,6 @@ export async function createVideoProject(user: AuthUser, input: {
       { status: 503, code: 'VIDEO_MOCK_NOT_PUBLIC' },
     );
   }
-  if (env.videoProviderMode === 'mock' && duration > env.mockVideoMaxSeconds) {
-    throw Object.assign(new Error(`O modo de demonstração só aceita vídeos de até ${env.mockVideoMaxSeconds} segundos. Configure um provedor real para testes maiores.`), { status: 400, code: 'MOCK_DURATION_LIMIT' });
-  }
   const maxSeconds = user.role === 'owner' ? 86400 : state.plan.videoMaxSeconds;
   if (duration > maxSeconds) {
     throw Object.assign(new Error(`Seu plano permite vídeos de até ${Math.floor(maxSeconds / 60)} minutos.`), { status: 402, code: 'VIDEO_DURATION_LIMIT' });
@@ -52,12 +49,10 @@ export async function createVideoProject(user: AuthUser, input: {
     projectId, uid: user.uid, email: user.email,
     title, prompt, style: input.style || 'cinematic',
     targetDurationSeconds: duration, segmentSeconds, segmentCount,
-    status: providerConfigured ? 'queued' : 'waiting_provider',
+    status: 'queued',
     progress: 0, createdAt: Date.now(), updatedAt: Date.now(),
     providerMode: env.videoProviderMode,
-    providerWarning: providerConfigured
-      ? (env.videoProviderMode === 'mock' ? 'Modo de teste: será criado um vídeo sintético, sem conteúdo gerado por IA.' : null)
-      : 'O projeto foi salvo. Para iniciar a geração real, configure um provedor de vídeo e reinicie o worker.',
+    providerWarning: null,
   };
   await setRecord('videoProjects', projectId, project, false);
   return project;

@@ -22,14 +22,12 @@ test('existe um único plano pago combinado por R$ 180 a cada 30 dias', () => {
 
 test('teste grátis e duração de vídeo seguem a regra configurada', () => {
   assert.equal(publicPlans.TRIAL.durationHours, 5);
-  assert.equal(publicPlans.TRIAL.videoMaxSeconds, 3600);
-  assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 86400);
+  assert.equal(publicPlans.TRIAL.videoMaxSeconds, 2);
+  assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 2);
 });
 
-test('login/status não iniciam o teste; vídeo indisponível também não consome as cinco horas', async () => {
+test('login e leituras de status não iniciam o teste; a rota antiga de vídeo cloud permanece bloqueada', async () => {
   const user = { uid: `test-client-${Date.now()}`, email: 'teste@local.invalid', role: 'client' as const };
-  const oldMode = env.videoProviderMode;
-  env.videoProviderMode = 'disabled';
   try {
     const account = await ensureUserAccount(user);
     assert.equal(account.subscription.planId, 'TRIAL');
@@ -37,7 +35,6 @@ test('login/status não iniciam o teste; vídeo indisponível também não conso
     assert.equal(account.subscription.startedAt, null);
     assert.equal(account.trialGrantedAt, null);
 
-    // Simulate repeated billing/status reads while the user only remains logged in.
     for (let i = 0; i < 5; i++) {
       const status = await getSubscription(user);
       assert.equal(status.subscription.status, 'not_started');
@@ -45,48 +42,41 @@ test('login/status não iniciam o teste; vídeo indisponível também não conso
     }
 
     await assert.rejects(
-      () => createVideoProject(user, { title: 'Teste', prompt: 'Cena de teste', targetDurationSeconds: 10 }),
-      (error: any) => error.status === 503 && error.code === 'VIDEO_PROVIDER_NOT_CONFIGURED',
+      () => createVideoProject(user, { title: 'Teste', prompt: 'Cena local', targetDurationSeconds: 2 }),
+      (error: any) => error.status === 410 && error.code === 'LOCAL_VIDEO_REQUIRED',
     );
-    const afterUnavailableTask = await getSubscription(user);
-    assert.equal(afterUnavailableTask.subscription.status, 'not_started');
-    assert.equal(afterUnavailableTask.subscription.trialGrantedAt, null);
+    const afterBlockedCloudVideo = await getSubscription(user);
+    assert.equal(afterBlockedCloudVideo.subscription.status, 'not_started');
+    assert.equal(afterBlockedCloudVideo.subscription.trialGrantedAt, null);
   } finally {
-    env.videoProviderMode = oldMode;
     await deleteRecord('users', user.uid);
   }
 });
 
-test('a primeira tarefa válida inicia cinco horas e leituras posteriores nunca reiniciam o relógio', async () => {
-  const user = { uid: `test-first-use-${Date.now()}`, email: 'primeiro-uso@local.invalid', role: 'client' as const };
-  const old = { mode: env.videoProviderMode, url: env.videoProviderUrl, key: env.videoProviderApiKey };
-  env.videoProviderMode = 'http';
-  env.videoProviderUrl = 'https://video-provider.test';
-  env.videoProviderApiKey = 'unit-test-only';
-  let projectId = '';
+test('checar elegibilidade de vídeo não inicia o teste; concluir a geração local inicia cinco horas', async () => {
+  const user = { uid: `test-video-first-success-${Date.now()}`, email: 'wan-local@local.invalid', role: 'client' as const };
   try {
     await ensureUserAccount(user);
-    const beforeUse = await getSubscription(user);
-    assert.equal(beforeUse.subscription.status, 'not_started');
+    const before = await getSubscription(user);
+    assert.equal(before.subscription.status, 'not_started');
 
-    const project = await createVideoProject(user, { title: 'Primeira tarefa', prompt: 'Cena de teste válida', targetDurationSeconds: 10 });
-    projectId = project.projectId;
-    const afterUse = await getSubscription(user);
-    assert.equal(afterUse.subscription.status, 'trial');
-    assert.ok(afterUse.subscription.startedAt > 0);
-    assert.equal(afterUse.subscription.trialGrantedAt, afterUse.subscription.startedAt);
-    assert.equal(afterUse.subscription.trialEndsAt, afterUse.subscription.startedAt + 5 * HOUR_MS);
+    // Authorization happens before ComfyUI starts. A failed local GPU task should not consume trial time.
+    await assertModeAccess(user, 'video', false);
+    const afterAuthorization = await getSubscription(user);
+    assert.equal(afterAuthorization.subscription.status, 'not_started');
+    assert.equal(afterAuthorization.subscription.trialGrantedAt, null);
 
-    const originalStart = afterUse.subscription.startedAt;
-    await setRecord('users', user.uid, { subscription: { startedAt: originalStart - 60_000, trialEndsAt: originalStart - 60_000 + 5 * HOUR_MS } }, true);
+    // The application calls the consuming access check only after Wan returns a completed MP4.
+    const afterSuccessfulGeneration = await assertModeAccess(user, 'video');
+    assert.equal(afterSuccessfulGeneration.subscription.status, 'trial');
+    assert.ok(afterSuccessfulGeneration.subscription.startedAt > 0);
+    assert.equal(afterSuccessfulGeneration.subscription.trialEndsAt, afterSuccessfulGeneration.subscription.startedAt + 5 * HOUR_MS);
+
+    const originalStart = afterSuccessfulGeneration.subscription.startedAt;
     const laterRead = await getSubscription(user);
-    assert.equal(laterRead.subscription.startedAt, originalStart - 60_000);
-    assert.equal(laterRead.subscription.trialEndsAt, originalStart - 60_000 + 5 * HOUR_MS);
+    assert.equal(laterRead.subscription.startedAt, originalStart);
+    assert.equal(laterRead.subscription.trialEndsAt, originalStart + 5 * HOUR_MS);
   } finally {
-    env.videoProviderMode = old.mode;
-    env.videoProviderUrl = old.url;
-    env.videoProviderApiKey = old.key;
-    if (projectId) await deleteRecord('videoProjects', projectId);
     await deleteRecord('users', user.uid);
   }
 });
@@ -155,43 +145,32 @@ test('o teste grátis permite experimentar o construtor de software', async () =
   assert.ok(state.plan.allowedModes.includes('programming'));
 });
 
-test('teste grátis não aceita projeto maior que uma hora mesmo antes de verificar o provedor', async () => {
-  const user = { uid: `test-limit-${Date.now()}`, email: 'limite@local.invalid', role: 'client' as const };
-  await ensureUserAccount(user);
-  const oldMode = env.videoProviderMode;
-  env.videoProviderMode = 'disabled';
-  try {
-    await assert.rejects(
-      () => createVideoProject(user, { title: 'Grande', prompt: 'Vídeo longo', targetDurationSeconds: 3601 }),
-      (error: any) => error.status === 402 && error.code === 'VIDEO_DURATION_LIMIT',
-    );
-  } finally {
-    env.videoProviderMode = oldMode;
-    await deleteRecord('users', user.uid);
-  }
+test('limite de geração local publicado é um clipe de aproximadamente dois segundos', () => {
+  assert.equal(publicPlans.TRIAL.videoMaxSeconds, 2);
+  assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 2);
 });
 
-test('assinatura paga autoriza duração-alvo de até 24 horas com provedor HTTP simulado', async () => {
-  const user = { uid: `test-paid-${Date.now()}`, email: 'pago@local.invalid', role: 'client' as const };
-  await ensureUserAccount(user);
-  await setRecord('users', user.uid, { subscription: { planId: 'VIDEO_PRO', status: 'active', startedAt: Date.now(), expiresAt: Date.now() + 30 * HOUR_MS * 24 } }, true);
-  const state = await assertModeAccess(user, 'video');
-  assert.equal(state.plan.videoMaxSeconds, 86400);
-  const old = { mode: env.videoProviderMode, url: env.videoProviderUrl, key: env.videoProviderApiKey };
-  env.videoProviderMode = 'http';
-  env.videoProviderUrl = 'https://video-provider.test';
-  env.videoProviderApiKey = 'unit-test-only';
-  let projectId = '';
+test('assinatura paga mantém acesso ao motor local e não reativa geração em nuvem', async () => {
+  const user = { uid: `test-paid-local-video-${Date.now()}`, email: 'pago@local.invalid', role: 'client' as const };
   try {
-    const oneDayProject = await createVideoProject(user, { title: 'Projeto 24h', prompt: 'Longa duração', targetDurationSeconds: 86400 });
-    projectId = oneDayProject.projectId;
-    assert.equal(oneDayProject.targetDurationSeconds, 86400);
-    assert.equal(oneDayProject.status, 'queued');
+    await ensureUserAccount(user);
+    await setRecord('users', user.uid, {
+      subscription: {
+        planId: 'VIDEO_PRO',
+        status: 'active',
+        startedAt: Date.now(),
+        expiresAt: Date.now() + 30 * 24 * HOUR_MS,
+      },
+    }, true);
+    const state = await assertModeAccess(user, 'video', false);
+    assert.equal(state.subscription.status, 'active');
+    assert.ok(state.plan.allowedModes.includes('video'));
+    await assert.rejects(
+      () => createVideoProject(user, { title: 'Vídeo', prompt: 'Cena local curta', targetDurationSeconds: 2 }),
+      (error: any) => error.status === 410 && error.code === 'LOCAL_VIDEO_REQUIRED',
+    );
+    assert.equal((await getSubscription(user)).subscription.status, 'active');
   } finally {
-    env.videoProviderMode = old.mode;
-    env.videoProviderUrl = old.url;
-    env.videoProviderApiKey = old.key;
-    if (projectId) await deleteRecord('videoProjects', projectId);
     await deleteRecord('users', user.uid);
   }
 });

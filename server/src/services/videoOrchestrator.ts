@@ -14,7 +14,7 @@ export async function createVideoProject(user: AuthUser, input: {
   if (!Number.isInteger(duration) || duration < 5 || duration > 86400) {
     throw Object.assign(new Error('A duração deve ser um número inteiro entre 5 segundos e 24 horas.'), { status: 400, code: 'INVALID_VIDEO_DURATION' });
   }
-  const state = await assertModeAccess(user, 'video');
+  const state = await assertModeAccess(user, 'video', false);
 
   const maxSeconds = user.role === 'owner' ? 86400 : state.plan.videoMaxSeconds;
   if (duration > maxSeconds) {
@@ -41,6 +41,9 @@ export async function createVideoProject(user: AuthUser, input: {
       { status: 503, code: 'VIDEO_MOCK_NOT_PUBLIC' },
     );
   }
+
+  // Start the clock only after the provider and the requested video are ready to be queued.
+  await assertModeAccess(user, 'video');
 
   const projectId = randomUUID();
   const segmentSeconds = env.videoSegmentSeconds;

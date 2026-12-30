@@ -13,6 +13,7 @@ type DeviceReport = {
   memoryGb?: number;
   freeStorageGb?: number;
   gpuFeatures: string[];
+  gpuName: string;
   dtype: 'float16' | 'float32';
   storageWarning?: string;
 };
@@ -140,12 +141,15 @@ export default function LocalVideoStudio({
       const memoryGb = Number((navigator as any).deviceMemory) || undefined;
       const cores = Number(navigator.hardwareConcurrency) || 8;
       const shaderF16 = adapter.features?.has?.('shader-f16') === true;
+      const gpuInfo = adapter.info || {};
+      const gpuName = String(gpuInfo.description || [gpuInfo.vendor, gpuInfo.architecture].filter(Boolean).join(' ') || '').trim();
       const report: DeviceReport = {
         platform: navigator.platform || t('Current device'),
         cores,
         memoryGb,
         freeStorageGb,
         gpuFeatures: Array.from(adapter.features || []).map(String),
+        gpuName: gpuName || t('GPU detected through WebGPU'),
         dtype: shaderF16 ? 'float16' : 'float32',
         storageWarning: freeStorageGb !== undefined && freeStorageGb < 7.5
           ? t('Browser storage may be insufficient for the 6.7 GB model')
@@ -362,7 +366,7 @@ export default function LocalVideoStudio({
         <div><Cpu size={16} /><span>{deviceReport ? deviceReport.platform : t('Device not checked')}</span></div>
         {deviceReport && <div><Gauge size={16} /><span>{deviceReport.cores} {t('CPU threads')}{deviceReport.memoryGb ? ` · ${deviceReport.memoryGb} GB RAM (approx.)` : ''}</span></div>}
         {deviceReport && <div><HardDrive size={16} /><span>{t('Estimated browser space')}: {formatGb(deviceReport.freeStorageGb)}</span></div>}
-        {deviceReport && <div><Zap size={16} /><span>WebGPU · {deviceReport.dtype}</span></div>}
+        {deviceReport && <div><Zap size={16} /><span>{deviceReport.gpuName} · WebGPU · {deviceReport.dtype}</span></div>}
       </div>
 
       {deviceReport?.storageWarning && <p className="tiny warning">{deviceReport.storageWarning}</p>}

@@ -35,6 +35,7 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [register, setRegister] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [data, setData] = useState<any>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [userSearch, setUserSearch] = useState('');
@@ -80,7 +81,7 @@ export default function App() {
   }, []);
 
   async function login(e: FormEvent) {
-    e.preventDefault(); setAuthError('');
+    e.preventDefault(); setAuthError(''); setAuthNotice('');
     try {
       if (supabase) {
         const result = register
@@ -92,7 +93,7 @@ export default function App() {
           : await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
         if (!result.data.session) {
-          setAuthError('Conta criada. Confira seu e-mail para confirmar o cadastro. Depois volte ao painel e entre com a mesma senha. O acesso OWNER só é concedido pelo servidor ao e-mail autorizado.');
+          setAuthNotice('Conta criada. Confira seu e-mail para confirmar o cadastro. Depois volte ao painel e entre com a mesma senha. O acesso OWNER só é concedido pelo servidor ao e-mail autorizado.');
           return;
         }
         setSession({
@@ -214,7 +215,8 @@ export default function App() {
           <form onSubmit={login}>
             <input type="email" required autoComplete="email" placeholder="E-mail do proprietário" value={email} onChange={(e) => setEmail(e.target.value)} />
             <input type="password" required autoComplete={register ? 'new-password' : 'current-password'} placeholder="Senha" value={password} onChange={(e) => setPassword(e.target.value)} />
-            {authError && <div className="error">{authError}</div>}
+            {authError && <div className="alert">{authError}</div>}
+            {authNotice && <div className="notice">{authNotice}</div>}
             <button className="primary">{register ? 'Criar conta do proprietário' : 'Entrar no painel'}</button>
           </form>
           {supabase && <button className="secondary" onClick={() => { setRegister(!register); setAuthError(''); }}>

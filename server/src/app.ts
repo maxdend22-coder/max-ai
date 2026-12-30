@@ -60,7 +60,7 @@ app.get('/health', async (_req, res) => {
     authConfigured: env.authProvider === 'supabase'
       ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
       : firebaseAdminReady,
-    videoProviderMode: env.videoProviderMode,
+    videoMode: 'wan22-local',
     aiMode: 'local-only',
     ffmpegAvailable: checkFfmpegAvailable(),
     time: new Date().toISOString(),

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider, supabase } from './firebase';
-import { detectBrowserLocale, getLocalePreference, LOCALE_OPTIONS, translate, type LocalePreference } from './i18n';
+import { detectBrowserLocale, detectBrowserRegion, getLocalePreference, getRegionLocale, getRegionPreference, LOCALE_OPTIONS, REGION_OPTIONS, translate, type LocalePreference, type RegionPreference } from './i18n';
 import {
   Bot, Brain, Check, Clock3, Code2, Copy, Cpu, CreditCard, Download, Eye, Film, FileCode2,
   Globe, Layers3, LogOut, MessageSquare, Mic, MicOff, Plus, Rocket, Save, Search,
@@ -73,7 +73,12 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [localePreference, setLocalePreference] = useState<LocalePreference>(() => getLocalePreference());
-  const locale = localePreference === 'auto' ? detectBrowserLocale() : localePreference;
+  const [regionPreference, setRegionPreference] = useState<RegionPreference>(() => getRegionPreference());
+  const regionCode = regionPreference === 'auto' ? detectBrowserRegion() : regionPreference;
+  const region = REGION_OPTIONS.find((option) => option.value === regionCode) || REGION_OPTIONS[0];
+  const locale = localePreference === 'auto' ? getRegionLocale(regionCode) || detectBrowserLocale() : localePreference;
+  const deviceTimeZone = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' : 'UTC';
+  const localTime = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: deviceTimeZone }).format(nowTick);
   const t = (key: string) => translate(locale, key);
   const [brand, setBrand] = useState<BrandConfig>({ name: 'max IA', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
   const [email, setEmail] = useState('');
@@ -153,8 +158,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'ar-SA' ? 'rtl' : 'ltr';
-    try { window.localStorage.setItem('max-ai-language', localePreference); } catch { /* armazenamento opcional */ }
-  }, [locale, localePreference]);
+    try {
+      window.localStorage.setItem('max-ai-language', localePreference);
+      window.localStorage.setItem('max-ai-region', regionPreference);
+    } catch { /* armazenamento opcional */ }
+  }, [locale, localePreference, regionPreference]);
 
   useEffect(() => {
     fetch(`${API}/api/public-config`)
@@ -981,7 +989,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark small"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
-          <div><b>{brand.name}</b></div>
+          <div><b>{brand.name}</b><small className="brand-caption">{t('Seu espaço inteligente')}</small></div>
         </div>
         <button type="button" className="new-chat-primary" onClick={startNewChat}><Plus size={16} /> {t('Nova conversa')}</button>
         <label className="sidebar-search">
@@ -1043,6 +1051,23 @@ export default function App() {
           </button>
           <div className="top-actions">
             <button className="install-button" onClick={installApp}><UploadCloud size={15} /> {t('Instalar aplicativo')}</button>
+            <label className="region-picker" title={t('Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.')}>
+              <Globe size={15} />
+              <select
+                className="region-select"
+                aria-label={t('Região')}
+                value={regionPreference}
+                onChange={(e) => {
+                  const nextRegion = e.target.value as RegionPreference;
+                  setRegionPreference(nextRegion);
+                  setLocalePreference(nextRegion === 'auto' ? 'auto' : getRegionLocale(nextRegion));
+                }}
+              >
+                <option value="auto">{t('Região automática')} · {region.flag} {region.label}</option>
+                {REGION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.flag} {option.label}</option>)}
+              </select>
+              <span className="region-clock" title={`${t('Hora local')} · ${deviceTimeZone}`}>{localTime}</span>
+            </label>
             <label className="language-picker" title={t('Idioma')}>
               <Languages size={15} />
               <select className="language-select" aria-label={t('Idioma')} value={localePreference} onChange={(e) => setLocalePreference(e.target.value as LocalePreference)}>

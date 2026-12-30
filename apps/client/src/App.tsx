@@ -127,7 +127,6 @@ export default function App() {
   const [softwareAudience, setSoftwareAudience] = useState('');
   const [softwareFeatures, setSoftwareFeatures] = useState('');
   const [softwareStack, setSoftwareStack] = useState('HTML, CSS e JavaScript');
-  const [softwareUseLocalQwen, setSoftwareUseLocalQwen] = useState(true);
   const [activeSoftware, setActiveSoftware] = useState<SoftwareProject | null>(null);
   const [selectedSoftwareFile, setSelectedSoftwareFile] = useState('');
   const [fileDraft, setFileDraft] = useState('');
@@ -488,7 +487,7 @@ export default function App() {
     if (!session || !prompt.trim()) return;
     if (!localToken) { setError('Conecte o MAX AI Local e prepare o Wan 2.2 em “IA local” para gerar vídeos sem chave de API.'); setView('local'); return; }
     if (!localStatus?.videoReady) { setError('Wan 2.2 ainda não está pronto. Verifique ComfyUI e instale os três arquivos do modelo em “IA local”.'); setView('local'); return; }
-    const clipPrompt = `${prompt.trim()}\nEstilo visual: ${videoStyle}. Nome do projeto: ${title.trim() || 'Vídeo MAX AI'}. Gere uma cena coerente e visualmente refinada.`;
+    const clipPrompt = `${prompt.trim().slice(0, 2500)}\nEstilo visual: ${videoStyle}. Nome do projeto: ${title.trim() || 'Vídeo MAX AI'}. Gere uma cena coerente e visualmente refinada.`.slice(0, 3000);
     await createLocalVideo(undefined, clipPrompt);
   }
 
@@ -739,7 +738,6 @@ export default function App() {
       if (!response.ok) throw new Error(data.error === 'INVALID_PAIR_CODE' ? 'Código incorreto. Confira o código no aplicativo local.' : data.message || 'Não foi possível parear o agente local.');
       setLocalToken(data.token);
       setUseLocalChat(true);
-      setSoftwareUseLocalQwen(true);
       sessionStorage.setItem('max-ai-local-token', data.token);
       setLocalPairCode('');
       setUseLocalChat(true);
@@ -1191,7 +1189,7 @@ export default function App() {
               <form className="panel create-panel" onSubmit={createProject}>
                 <div className="panel-heading">
                   <div className="icon-tile"><Film size={20} /></div>
-                  <div><b>{t('Novo projeto').toUpperCase()}</b><small>{t('Defina a ideia, estilo e duração desejada.')}</small></div>
+                  <div><b>{t('Novo projeto').toUpperCase()}</b><small>{t('Descreva a cena e gere um clipe local com Wan 2.2.')}</small></div>
                 </div>
                 <label>{t('Título do projeto')}<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Ex.: Documentário sobre o oceano')} /></label>
                 <label>{t('Estilo visual')}
@@ -1203,7 +1201,7 @@ export default function App() {
                     <option value="minimal">{t('Minimalista')}</option>
                   </select>
                 </label>
-                <label>{t('Descreva o vídeo')}<textarea required maxLength={12000} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
+                <label>{t('Descreva o vídeo')}<textarea required maxLength={2600} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
                 <div className="local-engine-note"><b>Motor de vídeo:</b> Wan 2.2 TI2V-5B + ComfyUI no seu computador. Perfil atual: 832×480, 49 quadros a 24 fps (aprox. 2 segundos por clipe). Vídeos mais longos exigem montagem de várias cenas, que ainda não está implementada.</div>
                 <button className="primary" disabled={localBusy || !prompt.trim() || !localToken || !localStatus?.videoReady}><Sparkles size={17} />{localBusy ? t('Gerando com Wan 2.2...') : t('Gerar clipe com Wan 2.2')}</button>
                 <p className="tiny muted">Sem chave de API ou serviço externo. O vídeo é processado no computador pareado; você precisa ter ComfyUI, os modelos Wan 2.2 e hardware compatível instalados.</p>
@@ -1270,12 +1268,9 @@ export default function App() {
                   </select>
                 </label>
                 {localToken ? (
-                  <label className="check">
-                    <input type="checkbox" checked={softwareUseLocalQwen} disabled={!localStatus?.chatReady || busy} onChange={(e) => setSoftwareUseLocalQwen(e.target.checked)} />
-                    {t('Gerar este projeto com Qwen local neste computador (sem API de nuvem)')}
-                  </label>
+                  <p className="tiny success">{t('Motor de programação: Qwen local (Ollama), sem chave de API.')}</p>
                 ) : (
-                  <p className="tiny muted">{t('Para gerar sites e projetos com Qwen sem API em nuvem, pareie seu computador em “IA deste computador” e instale o modelo local.')}</p>
+                  <p className="tiny muted">{t('Para gerar sites e projetos com Qwen sem API de nuvem, pareie seu computador em “IA deste computador” e instale o modelo local.')}</p>
                 )}
                 {localToken && !localStatus?.chatReady && <p className="tiny warning">Qwen local ainda não está pronto. Abra “IA deste computador” e instale qwen2.5-coder:7b.</p>}
                 <div className="software-guidance">
@@ -1465,7 +1460,7 @@ export default function App() {
               <div className="panel plan-card">
                 <div className="eyebrow">{t('Plano atual').toUpperCase()}</div>
                 <h3>{planName}</h3>
-                <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? 'Acesso por 30 dias, com vídeos de até 24 horas por projeto.' : 'Assine o MAX AI Completo para continuar com todos os recursos.'}</p>
+                <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? 'Acesso por 30 dias, com clipes curtos gerados localmente pelo Wan 2.2.' : 'Assine o MAX AI Completo para continuar com todos os recursos.'}</p>
                 <div className="plan-price">{subscription?.planId === 'VIDEO_PRO' ? `R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}` : 'Grátis'}<small>{subscription?.planId === 'VIDEO_PRO' ? '/ 30 dias' : ''}</small></div>
                 <ul>
                   <li><Check size={16} /> Chat com IA + comandos por voz</li>

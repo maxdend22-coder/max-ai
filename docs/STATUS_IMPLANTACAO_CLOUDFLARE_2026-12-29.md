@@ -33,3 +33,13 @@ Não colocar chaves Firebase, Gemini, tokens ou outras credenciais no repositór
 ## Próxima validação
 
 O próximo commit nesta branch deve iniciar a compilação automática do Pages. Depois, verificar o resultado do build e abrir a URL publicada antes de declarar o frontend operacional.
+
+## Atualização de Preview — 2026-12-30
+
+- A branch `feature/local-ai-engines` compilou e publicou o PWA de cliente no Cloudflare Pages.
+- Alias de Preview da branch: `https://feature-local-ai-engines.max-ai-cliente.pages.dev`.
+- Backend da mesma branch implantado no Vercel como Preview: `https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app`.
+- O `VITE_API_BASE_URL` do Pages está configurado para esse backend somente na configuração de Preview.
+- O Vercel Preview recebe `PAID_PLAN_PRICE_BRL=180` e `CORS_ORIGINS` com origens exatas de Preview; as variáveis Production não foram modificadas.
+- O frontend Preview ainda precisa de teste real no navegador com login e criação de projeto. O backend ainda precisa de `FIREBASE_PROJECT_ID` para autenticação real e a chave Gemini/provedor cloud de vídeo continuam ausentes/desativados.
+- O Preview não é uma liberação comercial. A branch continua Draft e a produção continua na branch `cloudflare-deploy`.

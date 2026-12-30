@@ -182,18 +182,30 @@ export function getIntegrationsStatus() {
       demoAuthEnabled: env.devAuthEnabled,
       demoMockAi: env.devMockAi,
       storageMode: storeMode(),
+      authProvider: env.authProvider,
+      persistentStorageConfigured: !storeMode().startsWith('arquivo local'),
     },
     items: [
       {
-        id: 'firebase',
-        name: 'Firebase Authentication',
+        id: 'auth',
+        name: env.authProvider === 'supabase' ? 'Supabase Auth' : 'Firebase Authentication',
         category: 'Banco e Autenticação',
-        configured: firebaseAdminReady,
-        mode: firebaseAdminReady ? 'production' : 'local-fallback',
-        requiredEnv: ['FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY', 'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID'],
-        note: firebaseAdminReady
-          ? 'Firebase Admin disponível para validar as sessões e tokens de login.'
-          : 'Firebase Admin não configurado. Configure as credenciais do Firebase para validar login no backend.',
+        configured: env.authProvider === 'supabase'
+          ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
+          : firebaseAdminReady,
+        mode: env.authProvider === 'supabase'
+          ? (env.supabaseUrl && env.supabasePublishableKey ? 'supabase-auth' : 'missing')
+          : (firebaseAdminReady ? 'firebase-admin' : 'missing'),
+        requiredEnv: env.authProvider === 'supabase'
+          ? ['AUTH_PROVIDER=supabase', 'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
+          : ['FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY', 'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID'],
+        note: env.authProvider === 'supabase'
+          ? (env.supabaseUrl && env.supabasePublishableKey
+            ? 'Supabase Auth configurado. O backend verifica cada access token diretamente no serviço Auth e aplica o OWNER_EMAILS do servidor.'
+            : 'Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no backend e VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY nos dois frontends.')
+          : (firebaseAdminReady
+            ? 'Firebase Admin disponível para validar as sessões e tokens de login.'
+            : 'Firebase Admin não configurado. Configure Firebase ou selecione Supabase Auth no ambiente Preview.'),
       },
       {
         id: 'supabase',

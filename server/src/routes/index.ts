@@ -17,7 +17,7 @@ import {
 } from '../services/subscription.js';
 import { generateText } from '../providers/gemini.js';
 import { createVideoProject, getProjectsForUser } from '../services/videoOrchestrator.js';
-import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, validateSoftwareProjectRequest, type SoftwareProject } from '../services/softwareBuilder.js';
+import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, validateSoftwareProjectRequest, validateLocalSoftwareProjectRequest, type SoftwareProject } from '../services/softwareBuilder.js';
 
 export const apiRouter = Router();
 
@@ -216,7 +216,7 @@ apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, re
 apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    validateSoftwareProjectRequest(req.body || {});
+    validateLocalSoftwareProjectRequest(req.body || {});
     await assertModeAccess(user, 'programming');
     const project = await importLocalSoftwareProject(user, req.body || {});
     res.status(201).json(project);

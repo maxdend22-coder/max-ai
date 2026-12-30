@@ -44,7 +44,6 @@ export async function createVideoProject(user: AuthUser, input: {
   const projectId = randomUUID();
   const segmentSeconds = env.videoSegmentSeconds;
   const segmentCount = Math.ceil(duration / segmentSeconds);
-  const providerConfigured = env.videoProviderMode !== 'disabled';
   const project = {
     projectId, uid: user.uid, email: user.email,
     title, prompt, style: input.style || 'cinematic',

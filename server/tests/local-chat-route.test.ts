@@ -123,6 +123,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
         agency: '1234',
         accountNumber: '56789-0',
         accountType: 'corrente',
+        businessAccountEligible: true,
         pixKey: 'recebimentos@maxai.example',
         pixKeyType: 'email',
         pixAutomaticContracted: false,
@@ -136,6 +137,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     const storedAccount = await getRecord('ownerIntegrations', 'sicoob');
     assert.equal(storedAccount?.agency, '1234');
     assert.equal(storedAccount?.accountNumber, '56789-0');
+    assert.equal(storedAccount?.businessAccountEligible, true);
     assert.equal(storedAccount?.apiConnectionStatus, 'pending_credentials_and_homologation');
   } finally {
     if (videoAttemptId) await deleteRecord('videoLocalAttempts', videoAttemptId).catch(() => false);

@@ -37,6 +37,8 @@ export const env = {
   ownerDistDir: process.env.OWNER_DIST_DIR || '../apps/owner/dist',
   supabaseUrl: process.env.SUPABASE_URL || '',
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+  authProvider: (process.env.AUTH_PROVIDER || 'firebase').toLowerCase(),
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
   firebasePrivateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),

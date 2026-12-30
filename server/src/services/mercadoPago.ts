@@ -118,6 +118,24 @@ export async function getMercadoPagoConnectionStatus() {
   };
 }
 
+export function buildMercadoPagoAuthorizationUrl(input: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  codeChallenge: string;
+}): string {
+  const authorization = new URL('https://auth.mercadopago.com/authorization');
+  authorization.searchParams.set('client_id', input.clientId);
+  authorization.searchParams.set('response_type', 'code');
+  authorization.searchParams.set('platform_id', 'mp');
+  authorization.searchParams.set('redirect_uri', input.redirectUri);
+  authorization.searchParams.set('state', input.state);
+  authorization.searchParams.set('scope', 'offline_access');
+  authorization.searchParams.set('code_challenge', input.codeChallenge);
+  authorization.searchParams.set('code_challenge_method', 'S256');
+  return authorization.toString();
+}
+
 export async function createMercadoPagoConnectUrl(ownerUid: string): Promise<string> {
   if (!credentialsConfigured()) {
     throw Object.assign(new Error('Faltam as credenciais seguras do aplicativo Mercado Pago no backend.'), {
@@ -137,16 +155,12 @@ export async function createMercadoPagoConnectUrl(ownerUid: string): Promise<str
     expiresAt: createdAt + 10 * 60 * 1000,
   }, false);
 
-  const authorization = new URL('https://auth.mercadopago.com/authorization');
-  authorization.searchParams.set('client_id', env.mercadoPagoClientId);
-  authorization.searchParams.set('response_type', 'code');
-  authorization.searchParams.set('platform_id', 'mp');
-  authorization.searchParams.set('redirect_uri', env.mercadoPagoRedirectUri);
-  authorization.searchParams.set('state', state);
-  authorization.searchParams.set('scope', 'offline_access');
-  authorization.searchParams.set('code_challenge', codeChallenge);
-  authorization.searchParams.set('code_challenge_method', 'S256');
-  return authorization.toString();
+  return buildMercadoPagoAuthorizationUrl({
+    clientId: env.mercadoPagoClientId,
+    redirectUri: env.mercadoPagoRedirectUri,
+    state,
+    codeChallenge,
+  });
 }
 
 async function requestOAuthToken(payload: Record<string, string>): Promise<MercadoPagoTokenBundle> {

@@ -63,12 +63,14 @@ export async function ensureUserAccount(user: AuthUser) {
     };
   }
 
+  // Creating/logging into an account does not start the free-trial clock.
+  // The five-hour trial begins only when assertModeAccess is called for a valid user task.
   const initialSubscription = {
     planId: 'TRIAL',
-    status: 'trial',
-    startedAt: now,
-    trialGrantedAt: now,
-    trialEndsAt: now + env.freeTrialHours * HOUR_MS,
+    status: 'not_started',
+    startedAt: null,
+    trialGrantedAt: null,
+    trialEndsAt: null,
     expiresAt: null,
     cycle: 0,
   };
@@ -77,7 +79,7 @@ export async function ensureUserAccount(user: AuthUser) {
     email: existing?.email || user.email,
     role: existing?.role || user.role,
     disabled: Boolean(existing?.disabled),
-    trialGrantedAt: now,
+    trialGrantedAt: null,
     subscription: initialSubscription,
   };
 
@@ -129,7 +131,31 @@ export async function getSubscription(user: AuthUser) {
 
 export async function assertModeAccess(user: AuthUser, mode: FeatureMode) {
   if (user.role === 'owner') return { plan: publicPlans.VIDEO_PRO, subscription: { planId: 'VIDEO_PRO', status: 'owner' } };
-  const state = await getSubscription(user);
+
+  let state = await getSubscription(user);
+  const subscription = state.subscription || {};
+
+  // Start the five-hour clock on the first valid paid-feature request, never on login/status reads.
+  if (subscription.planId === 'TRIAL' && subscription.status === 'not_started') {
+    const now = Date.now();
+    const latest = await getRecord('users', user.uid);
+    const current = latest?.subscription || subscription;
+    if (current.planId === 'TRIAL' && current.status === 'not_started') {
+      await setRecord('users', user.uid, {
+        trialGrantedAt: now,
+        subscription: {
+          ...current,
+          planId: 'TRIAL',
+          status: 'trial',
+          startedAt: now,
+          trialGrantedAt: now,
+          trialEndsAt: now + env.freeTrialHours * HOUR_MS,
+        },
+      }, true);
+    }
+    state = await getSubscription(user);
+  }
+
   if (!['trial', 'active'].includes(String(state.subscription.status)) || state.plan.allowedModes.length === 0) {
     const error = Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
     throw error;

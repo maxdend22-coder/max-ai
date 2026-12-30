@@ -97,6 +97,7 @@ export default function App() {
   const [softwareAudience, setSoftwareAudience] = useState('');
   const [softwareFeatures, setSoftwareFeatures] = useState('');
   const [softwareStack, setSoftwareStack] = useState('HTML, CSS e JavaScript');
+  const [softwareUseLocalQwen, setSoftwareUseLocalQwen] = useState(false);
   const [activeSoftware, setActiveSoftware] = useState<SoftwareProject | null>(null);
   const [selectedSoftwareFile, setSelectedSoftwareFile] = useState('');
   const [fileDraft, setFileDraft] = useState('');
@@ -141,7 +142,7 @@ export default function App() {
 
 
   useEffect(() => {
-    if (view !== 'local') return;
+    if (view !== 'local' && view !== 'software') return;
     let active = true;
     const refreshLocal = async () => {
       try {
@@ -355,21 +356,82 @@ export default function App() {
     } catch (e: any) { setError(e.message); }
   }
 
+  async function generateSoftwareWithLocalQwen(input: {
+    title: string; projectType: 'website' | 'saas' | 'app'; objective: string;
+    audience: string; features: string; stack: string;
+  }): Promise<SoftwareProject> {
+    if (!localToken) throw new Error('Pareie primeiro este computador na seção IA deste computador.');
+    const healthResponse = await fetch('http://127.0.0.1:4317/health', { signal: AbortSignal.timeout(5000) });
+    const health = await healthResponse.json().catch(() => ({}));
+    if (!healthResponse.ok) throw new Error('Não foi possível verificar o agente local.');
+    setLocalStatus(health);
+    if (!health.chatReady) throw new Error('O Qwen ainda não está instalado ou pronto. Abra IA deste computador e instale qwen2.5-coder:7b.');
+
+    const systemPrompt = [
+      'Você é um engenheiro de software sênior que trabalha dentro da fábrica MAX AI.',
+      'Crie um starter de software funcional, coerente, responsivo e fácil de editar.',
+      'Retorne SOMENTE um objeto JSON válido, sem markdown, sem cercas de código e sem texto antes ou depois.',
+      'Formato obrigatório: {"summary":"...","architecture":["..."],"steps":[{"title":"...","description":"..."}],"files":[{"path":"index.html","content":"..."}],"runInstructions":["..."],"deployInstructions":["..."],"limitations":["..."]}.',
+      'Entregue de 4 a 8 arquivos completos, incluindo README.md e os arquivos de configuração necessários para a stack.',
+      'Para projeto website use frontend navegável e responsivo. Para SaaS mostre as telas e os fluxos reais de interface, mas explique backend, banco, autenticação e pagamentos que ainda precisem ser conectados; nunca invente credenciais ou declare integrações inexistentes.',
+      'Para app, gere uma PWA instalável por HTTPS, incluindo manifest.webmanifest e service-worker.js quando adequado; não diga que é APK nativo.',
+      'Não use caminhos absolutos, .., arquivos binários, segredos, tokens ou chaves. Mantenha cada arquivo abaixo de 40 KB e o total abaixo de 250 KB.',
+      'Não alegue que testes, deploys, autenticação, pagamentos ou serviços externos foram executados se não foram.',
+      'Garanta que o JSON seja parseável e que as aspas, quebras de linha e barras dentro do conteúdo dos arquivos estejam corretamente escapadas.'
+    ].join(' ');
+    const userPrompt = [
+      `Nome: ${input.title}`,
+      `Tipo: ${input.projectType}`,
+      `Objetivo: ${input.objective}`,
+      `Público: ${input.audience || 'não informado'}`,
+      `Funcionalidades: ${input.features || 'proponha o conjunto mínimo adequado'}`,
+      `Stack: ${input.stack}`,
+      'Gere o projeto completo no formato JSON obrigatório.'
+    ].join('\\n');
+
+    const response = await fetch('http://127.0.0.1:4317/v1/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${localToken}` },
+      body: JSON.stringify({ messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ] }),
+      signal: AbortSignal.timeout(10 * 60 * 1000)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) disconnectLocalAgent();
+    if (!response.ok) throw new Error(result.message || result.error || `Qwen local falhou (HTTP ${response.status}).`);
+    if (typeof result.text !== 'string' || !result.text.trim()) throw new Error('Qwen local não retornou o código do projeto.');
+
+    return request<SoftwareProject>('/software/projects/import-local', session!, {
+      method: 'POST',
+      body: JSON.stringify({ ...input, generated: result.text })
+    });
+  }
+
   async function createSoftware(e: FormEvent) {
     e.preventDefault(); if (!session || busy) return;
     setBusy(true); setError(''); setNotice(''); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
     try {
-      const project = await request<SoftwareProject>('/software/projects', session, {
-        method: 'POST',
-        body: JSON.stringify({ title: softwareTitle, projectType: softwareType, objective: softwareObjective, audience: softwareAudience, features: softwareFeatures, stack: softwareStack }),
-      });
+      const projectInput = {
+        title: softwareTitle, projectType: softwareType, objective: softwareObjective,
+        audience: softwareAudience, features: softwareFeatures, stack: softwareStack,
+      };
+      const project = softwareUseLocalQwen
+        ? await generateSoftwareWithLocalQwen(projectInput)
+        : await request<SoftwareProject>('/software/projects', session, {
+            method: 'POST',
+            body: JSON.stringify(projectInput),
+          });
       setSoftwareProjects((old) => [project, ...old.filter((item) => item.projectId !== project.projectId)]);
       setActiveSoftware(project);
       const firstFile = project.files?.[0];
       setSelectedSoftwareFile(firstFile?.path || '');
       setFileDraft(firstFile?.content || '');
       setSoftwareTab('code');
-      setNotice('Projeto de software gerado e pronto para edição e exportação em ZIP.');
+      setNotice(softwareUseLocalQwen
+        ? 'Projeto gerado pelo Qwen no seu computador, salvo na conta e pronto para edição e exportação em ZIP.'
+        : 'Projeto de software gerado e pronto para edição e exportação em ZIP.');
     } catch (e: any) { setError(e.message); if (e.message.toLowerCase().includes('teste') || e.message.toLowerCase().includes('plano')) setView('plans'); }
     finally { setBusy(false); }
   }
@@ -927,6 +989,15 @@ export default function App() {
                     <option>Vue e TypeScript</option>
                   </select>
                 </label>
+                {localToken ? (
+                  <label className="check">
+                    <input type="checkbox" checked={softwareUseLocalQwen} disabled={!localStatus?.chatReady || busy} onChange={(e) => setSoftwareUseLocalQwen(e.target.checked)} />
+                    Gerar este projeto com Qwen local neste computador (sem Gemini)
+                  </label>
+                ) : (
+                  <p className="tiny muted">Para gerar sites e projetos com Qwen sem API em nuvem, pareie seu computador em “IA deste computador” e instale o modelo local.</p>
+                )}
+                {localToken && !localStatus?.chatReady && <p className="tiny warning">Qwen local ainda não está pronto. Abra “IA deste computador” e instale qwen2.5-coder:7b.</p>}
                 <div className="software-guidance">
                   <b><Rocket size={16} /> Fluxo da Fábrica</b>
                   <ol>
@@ -976,7 +1047,8 @@ export default function App() {
                       </div>
                       <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> Baixar ZIP</button>
                     </div>
-                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial criada sem chamar o Gemini. Configure GEMINI_API_KEY no servidor para geração assistida por IA.</p>}
+                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial criada sem chamar uma IA externa. Configure o provedor de IA no servidor para geração em nuvem.</p>}
+                    {activeSoftware.generationMode === 'local-qwen' && <p className="tiny muted">Gerado localmente pelo Qwen · não utilizou a API Gemini. Os arquivos foram salvos na sua conta MAX AI.</p>}
 
                     <div className="software-tabs">
                       <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> Arquivos & Editor</button>

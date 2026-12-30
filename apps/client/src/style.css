@@ -675,3 +675,41 @@ body{
   .language-select{max-width:84px}
   .top-actions{gap:4px}
 }
+
+
+/* MAX AI — identidade imperial azul: safira, cobalto e azul profundo */
+:root{color-scheme:dark;color:#e8f1ff;background:#030a1d}
+body{background:radial-gradient(ellipse at 72% -18%,rgba(17,72,180,.38),transparent 39%),radial-gradient(ellipse at 100% 100%,rgba(7,48,135,.28),transparent 44%),#030a1d}
+.sidebar{background:linear-gradient(180deg,#030b20 0%,#04132f 100%);border-right-color:#17366d}
+.topbar{background:rgba(3,11,29,.86);border-bottom-color:#18396f}
+.panel{border-color:#1b4387;background:linear-gradient(145deg,#091b3d,#06142e);box-shadow:0 20px 58px rgba(0,0,0,.28)}
+.new-chat-primary,.primary{background:linear-gradient(110deg,#1245bb 0%,#096bdc 58%,#1687f4 100%);color:#f6faff;box-shadow:0 9px 28px rgba(10,81,207,.32)}
+.new-chat-primary:hover,.primary:hover{filter:brightness(1.12);box-shadow:0 12px 34px rgba(12,93,223,.4)}
+.secondary{border-color:#28529a;background:linear-gradient(145deg,#0c2450,#081a3b);color:#d9e8ff}
+.ghost{color:#91baff}
+.sidebar nav.primary-navigation button.active{border-color:#225db6;background:linear-gradient(90deg,rgba(12,58,144,.7),rgba(6,26,63,.92));color:#d9ebff;box-shadow:inset 3px 0 0 #2e8bff}
+.sidebar nav.primary-navigation button:hover{background:#0b2550;color:#edf6ff}
+.nav-section-label{color:#5f83bc}
+.sidebar-search{border-color:#1d4380;background:#061633;color:#91b9ee}
+.sidebar-search input{color:#edf5ff}
+.chat-panel .icon-tile,.icon-tile{border-color:#2459a5;background:linear-gradient(145deg,#0d367d,#071a40);color:#7bc5ff}
+.orb{border-color:#377fe0;background:radial-gradient(circle at 38% 30%,#1559b9,#071632 74%);box-shadow:0 0 0 9px rgba(28,105,224,.06),0 0 52px rgba(25,110,235,.22)}
+.suggestion-grid button{border-color:rgba(47,111,204,.5);background:linear-gradient(145deg,rgba(12,39,91,.94),rgba(5,20,48,.98));color:#d6e7ff}
+.suggestion-grid button svg{color:#5bb6ff}
+.suggestion-grid button:hover{border-color:#4697f5;background:linear-gradient(145deg,#12428f,#082552)}
+.composer{border-color:rgba(44,111,206,.62);background:linear-gradient(145deg,#081a3b,#040f28);box-shadow:0 18px 48px rgba(0,0,0,.32),0 0 0 5px rgba(31,105,210,.06)}
+.composer:focus-within{border-color:#3b91f4;box-shadow:0 18px 48px rgba(0,0,0,.32),0 0 0 4px rgba(38,126,238,.12)}
+.composer-add,.composer .round-action{border-color:#285494;background:#0b2450;color:#a8d5ff}
+.send-button{background:linear-gradient(135deg,#1b67df,#0788ef);color:white}
+.live-pill,.plan-chip,.count-pill{border-color:#24518e;background:#0a2148;color:#a8d4ff}
+.status-dot{background:#3d9bff;box-shadow:0 0 12px #2678ef}
+.brand-mark{border-color:#1e5cb0;background:#04112d;box-shadow:0 0 34px rgba(16,83,190,.3)}
+.brand-mark.small{border-radius:12px}
+.top-user-avatar,.avatar{border-color:#2761ac;background:linear-gradient(145deg,#0d3678,#071a40);color:#c2e1ff}
+.plan-card,.plan-info{border-color:#1d478e;background:linear-gradient(145deg,#091c40,#06132e)}
+.plan-price{color:#73baff}
+.region-picker,.language-picker{border-color:rgba(50,112,196,.38);background:rgba(6,25,57,.88);color:#a9d2ff}
+.region-picker>svg,.language-picker svg{color:#68baff}
+.region-select,.language-select{color:#d5e8ff}
+.status-dot{margin-right:8px}
+@media(max-width:650px){.sidebar{background:linear-gradient(180deg,#030b20,#061633)}.topbar{background:#030b20}}

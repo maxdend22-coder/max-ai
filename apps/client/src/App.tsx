@@ -963,7 +963,7 @@ export default function App() {
     return (
       <div className="auth-shell">
         <div className="auth-card">
-          <div className="brand-mark"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
+          <div className="brand-mark"><img className="brand-image" src={`${BASE_URL}logo-max-ia.svg`} alt={`Logo ${brand.name}`} /></div>
           <div className="eyebrow">INTELIGÊNCIA ARTIFICIAL MULTIFUNCIONAL</div>
           <h1>{brand.name}</h1>
           <p className="muted">{t('Sua central de criação')}</p>
@@ -1001,7 +1001,7 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark small"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
+          <div className="brand-mark small"><img className="brand-image" src={`${BASE_URL}logo-max-ia.svg`} alt={`Logo ${brand.name}`} /></div>
           <div><b>{brand.name}</b><small className="brand-caption">{t('Seu espaço inteligente')}</small></div>
         </div>
         <button type="button" className="new-chat-primary" onClick={startNewChat}><Plus size={16} /> {t('Nova conversa')}</button>
@@ -1058,7 +1058,7 @@ export default function App() {
       <main className="main">
         <header className="topbar">
           <button type="button" className="model-switcher" onClick={() => { if (localToken) setUseLocalChat(!useLocalChat); else setView('local'); }} aria-label={t('Assistente inteligente')}>
-            <span className="model-switcher-mark"><img src={`${BASE_URL}logo-max-ia.webp`} alt="" /></span>
+            <span className="model-switcher-mark"><img src={`${BASE_URL}logo-max-ia.svg`} alt="" /></span>
             <span className="model-switcher-copy"><b>{brand.name}</b><small>{useLocalChat ? t('Qwen local') : t('Assistente inteligente')}</small></span>
             <ChevronDown size={14} />
           </button>

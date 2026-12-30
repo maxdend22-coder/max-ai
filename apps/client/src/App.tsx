@@ -139,10 +139,7 @@ export default function App() {
   const [useLocalChat, setUseLocalChat] = useState(true);
   const [localChatPrompt, setLocalChatPrompt] = useState('');
   const [localChatAnswer, setLocalChatAnswer] = useState('');
-  const [localVideoPrompt, setLocalVideoPrompt] = useState('');
-  const [localVideoJob, setLocalVideoJob] = useState<any>(null);
   const [localPullJob, setLocalPullJob] = useState<any>(null);
-  const [localWanInstallJob, setLocalWanInstallJob] = useState<any>(null);
 
 
   useEffect(() => {
@@ -202,7 +199,7 @@ export default function App() {
 
 
   useEffect(() => {
-    if (view !== 'local' && view !== 'software' && view !== 'video' && view !== 'chat') return;
+    if (view !== 'local' && view !== 'software' && view !== 'chat') return;
     let active = true;
     const refreshLocal = async () => {
       try {
@@ -1195,12 +1192,15 @@ export default function App() {
 
           {view === 'video' && (
             <div className="video-layout">
-              <form className="panel create-panel" onSubmit={createProject}>
+              <section className="panel create-panel">
                 <div className="panel-heading">
                   <div className="icon-tile"><Film size={20} /></div>
-                  <div><b>{t('Novo projeto').toUpperCase()}</b><small>{t('Descreva a cena e gere um clipe local com Wan 2.2.')}</small></div>
+                  <div>
+                    <b>GERADOR DE VÍDEO NO NAVEGADOR</b>
+                    <small>Sem instalar ComfyUI, modelos locais ou chave de API na MAX AI.</small>
+                  </div>
                 </div>
-                <label>{t('Título do projeto')}<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Ex.: Documentário sobre o oceano')} /></label>
+                <label>{t('Título do projeto')}<input maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('Ex.: Documentário sobre o oceano')} /></label>
                 <label>{t('Estilo visual')}
                   <select value={videoStyle} onChange={(e) => setVideoStyle(e.target.value)}>
                     <option value="cinematic">{t('Cinematográfico')}</option>
@@ -1210,21 +1210,38 @@ export default function App() {
                     <option value="minimal">{t('Minimalista')}</option>
                   </select>
                 </label>
-                <label>{t('Descreva o vídeo')}<textarea required maxLength={2600} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
-                <div className="local-engine-note"><b>Motor de vídeo:</b> Wan 2.2 TI2V-5B + ComfyUI no seu computador. Perfil atual: 832×480, 49 quadros a 24 fps (aprox. 2 segundos por clipe). Vídeos mais longos exigem montagem de várias cenas, que ainda não está implementada.</div>
-                <button className="primary" disabled={localBusy || !prompt.trim() || !localToken || !localStatus?.videoReady}><Sparkles size={17} />{localBusy ? t('Gerando com Wan 2.2...') : t('Gerar clipe com Wan 2.2')}</button>
-                <p className="tiny muted">Sem chave de API ou serviço externo. O vídeo é processado no computador pareado; você precisa ter ComfyUI, os modelos Wan 2.2 e hardware compatível instalados.</p>
-                {!localToken && <button type="button" className="secondary" onClick={() => setView('local')}>Conectar MAX AI Local</button>}
-                {localToken && !localStatus?.videoReady && <button type="button" className="secondary" onClick={() => setView('local')}>Preparar Wan 2.2</button>}
-                {localVideoJob?.state && <p className="tiny muted">Estado do vídeo: {localVideoJob.state}</p>}
-                {localVideoJob?.state === 'completed' && <button type="button" className="download-video" onClick={downloadLocalVideo}><Download size={14} /> Baixar MP4 gerado</button>}
-                {localError && <p className="tiny error">{localError}</p>}
-              </form>
+                <label>{t('Descreva o vídeo')}<textarea required maxLength={2600} rows={7} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
+                <div className="local-engine-note">
+                  <b>Como funciona:</b> a MAX AI prepara seu texto e abre o gerador IMA Video em outra aba. A IMA declara que esse gerador é gratuito, sem cota diária e sem exigir conta; trabalhos podem entrar em fila em horários movimentados. É um serviço externo, sujeito às regras e à disponibilidade da IMA.
+                </div>
+                <div className="video-external-actions">
+                  <button type="button" className="secondary" disabled={!prompt.trim()} onClick={() => {
+                    const prepared = `Título: ${title.trim() || 'Vídeo sem título'}\nEstilo visual: ${videoStyle}\n\nPrompt: ${prompt.trim()}`;
+                    navigator.clipboard.writeText(prepared)
+                      .then(() => setNotice('Prompt copiado. Cole-o no gerador IMA Video que será aberto.'))
+                      .catch(() => setError('Não foi possível copiar automaticamente. Selecione e copie o texto do campo.'));
+                  }}><Copy size={16} /> Copiar prompt</button>
+                  <a className="primary" href="https://www.imastudio.com/ai-video-generator" target="_blank" rel="noopener noreferrer">
+                    <Film size={17} /> Abrir IMA Video <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+                {notice && <p className="tiny success">{notice}</p>}
+                {error && <p className="tiny error">{error}</p>}
+                <div className="local-engine-note warning">
+                  <b>Privacidade — leia antes de enviar:</b> ao colar o prompt ou carregar imagens/vídeos no IMA, esses dados saem da MAX AI e passam a ser tratados pela IMA e por fornecedores de processamento de IA listados na política dela. A IMA declara restrições de uso e retenção para esses fornecedores, mas a MAX AI não controla nem audita os sistemas deles e não pode garantir segurança absoluta. Não envie senhas, documentos, dados pessoais de clientes, arquivos confidenciais ou conteúdo que você não tenha autorização para compartilhar. Confira também as opções de privacidade/publicação do resultado no site externo.
+                </div>
+                <p className="tiny muted">
+                  A MAX AI não transmite seu prompt ou seus arquivos para a IMA automaticamente. Você decide o que copiar, colar e carregar. A geração e o download acontecem no site da IMA; o resultado não é importado automaticamente para a MAX AI.
+                </p>
+                <p className="tiny muted">
+                  <a href="https://www.imastudio.com/pt/protocol/privacy" target="_blank" rel="noopener noreferrer">Política de privacidade da IMA</a> · <a href="https://imastudio.com/terms-and-conditions" target="_blank" rel="noopener noreferrer">Termos de uso da IMA</a>
+                </p>
+              </section>
 
               <div className="panel projects-panel">
-                <div className="panel-heading"><div><b>{t('Meus projetos').toUpperCase()}</b><small>{t('Histórico e progresso')}</small></div><span className="count-pill">{projects.length}</span></div>
+                <div className="panel-heading"><div><b>VÍDEOS ANTERIORES</b><small>Projetos já salvos nesta conta</small></div><span className="count-pill">{projects.length}</span></div>
                 {projects.length === 0 ? (
-                  <div className="empty-small"><Film size={26} /><p>{t('Seus projetos aparecerão aqui.')}</p></div>
+                  <div className="empty-small"><Film size={26} /><p>Os novos vídeos gerados na IMA ficam na conta/canvas da IMA. Baixe-os lá; a MAX AI não recebe esses arquivos automaticamente.</p></div>
                 ) : (
                   projects.map((p) => (
                     <article className="project-card" key={p.projectId}>
@@ -1405,7 +1422,7 @@ export default function App() {
 
           {view === 'local' && (
             <div className="panel memory-panel">
-              <div className="panel-heading"><div className="icon-tile"><Cpu size={20} /></div><div><b>{t('Motores locais').toUpperCase()}</b><small>{t('Qwen para conversa e programação. Wan 2.2 para geração de vídeos.')}</small></div></div>
+              <div className="panel-heading"><div className="icon-tile"><Cpu size={20} /></div><div><b>{t('Motores locais').toUpperCase()}</b><small>Qwen local opcional para conversa e programação. A geração de vídeo não depende desta instalação.</small></div></div>
               <div className="usage-strip">
                 <div><span className={localStatus ? 'status-dot' : 'status-dot warning'} /> {localStatus ? t('Agente local detectado') : t('Aguardando aplicativo local')}</div>
                 <button className="secondary" type="button" onClick={() => fetch('http://127.0.0.1:4317/health').then(r => r.json()).then(setLocalStatus).catch(() => setLocalError('Agente local não encontrado.'))}>{t('Atualizar')}</button>
@@ -1431,15 +1448,6 @@ export default function App() {
                   {localToken && !localStatus?.chatReady && <button type="button" className="secondary" disabled={localBusy} onClick={downloadLocalQwen}>{t('Baixar Qwen 7B (aprox. 4–5 GB)')}</button>}
                   {localPullJob && <small>{localPullJob.status || localPullJob.state}{localPullJob.total ? ` · ${Math.round((localPullJob.completed / localPullJob.total) * 100)}%` : ''}</small>}
                 </article>
-                <article className="memory-item">
-                  <b>Wan 2.2 TI2V-5B · ComfyUI</b>
-                  <p className="muted">{localStatus?.videoReady ? 'Os três arquivos do modelo foram detectados.' : 'ComfyUI ou arquivos do Wan 2.2 ainda não estão prontos.'}</p>
-                  <small>Modelo de vídeo local; requer GPU compatível e cerca de 17 GB para os arquivos de modelo.</small>
-                  {localToken && !localStatus?.videoReady && (localStatus?.comfyui?.directoryConfigured
-                    ? <button type="button" className="secondary" disabled={localBusy} onClick={installLocalWanModels}>{t('Baixar modelos Wan 2.2 (aprox. 17 GB)')}</button>
-                    : <small>Abra o MAX AI Local e selecione a pasta principal do ComfyUI para habilitar a instalação.</small>)}
-                  {localWanInstallJob && <small>{localWanInstallJob.currentFile || localWanInstallJob.status || localWanInstallJob.state} {localWanInstallJob.completedBytes && localWanInstallJob.totalBytes ? `· ${Math.round((localWanInstallJob.completedBytes / localWanInstallJob.totalBytes) * 100)}%` : ''}</small>}
-                </article>
               </div>
               {localToken && (
                 <>
@@ -1449,18 +1457,9 @@ export default function App() {
                     <button className="primary" disabled={localBusy || !localChatPrompt.trim()}>Enviar para Qwen neste computador</button>
                     {localChatAnswer && <pre className="code-preview">{localChatAnswer}</pre>}
                   </form>
-                  <form className="memory-form" onSubmit={createLocalVideo}>
-                    <h3>{t('Gerar vídeo com Wan 2.2')}</h3>
-                    <textarea rows={3} value={localVideoPrompt} onChange={(e) => setLocalVideoPrompt(e.target.value)} placeholder="Descreva a cena que deseja gerar..." />
-                    <button type="button" className="secondary" disabled={localBusy || !localVideoPrompt.trim()} onClick={refineLocalVideoPrompt}>{t('Refinar roteiro com Qwen')}</button>
-                    <p className="tiny muted">Perfil inicial: 832×480, 49 quadros, 24 fps. A geração pode demorar bastante e usa os recursos deste computador.</p>
-                    <button className="primary" disabled={localBusy || !localVideoPrompt.trim() || !localStatus?.videoReady}>{t('Gerar vídeo localmente')}</button>
-                    {localVideoJob?.state && <p className="muted">Estado da geração: {localVideoJob.state}</p>}
-                    {localVideoJob?.state === 'completed' && <button type="button" className="secondary" onClick={downloadLocalVideo}><Download size={15} /> {t('Baixar vídeo gerado')}</button>}
-                  </form>
                 </>
               )}
-              <p className="tiny muted">Os modelos são executados localmente e não precisam de chave de API. O computador, a eletricidade, a memória e o espaço em disco são fornecidos pelo cliente. Esta integração está em fase de testes.</p>
+              <p className="tiny muted">O Qwen é executado no computador pareado e requer Ollama e modelo local. Isso é opcional para conversar/programar; não é necessário para abrir o gerador web de vídeos.</p>
             </div>
           )}
 

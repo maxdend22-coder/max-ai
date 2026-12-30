@@ -1206,7 +1206,7 @@ export default function App() {
                 <label>{t('Descreva o vídeo')}<textarea required maxLength={12000} rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('Conte a história, o estilo visual, o público e os detalhes que deseja...')} /></label>
                 <div className="local-engine-note"><b>Motor de vídeo:</b> Wan 2.2 TI2V-5B + ComfyUI no seu computador. Perfil atual: 832×480, 49 quadros a 24 fps (aprox. 2 segundos por clipe). Vídeos mais longos exigem montagem de várias cenas, que ainda não está implementada.</div>
                 <button className="primary" disabled={localBusy || !prompt.trim() || !localToken || !localStatus?.videoReady}><Sparkles size={17} />{localBusy ? t('Gerando com Wan 2.2...') : t('Gerar clipe com Wan 2.2')}</button>
-                <p className="tiny muted">Sem Gemini e sem chave de API. O vídeo é processado no computador pareado; você precisa ter ComfyUI, os modelos Wan 2.2 e hardware compatível instalados.</p>
+                <p className="tiny muted">Sem chave de API ou serviço externo. O vídeo é processado no computador pareado; você precisa ter ComfyUI, os modelos Wan 2.2 e hardware compatível instalados.</p>
                 {!localToken && <button type="button" className="secondary" onClick={() => setView('local')}>Conectar MAX AI Local</button>}
                 {localToken && !localStatus?.videoReady && <button type="button" className="secondary" onClick={() => setView('local')}>Preparar Wan 2.2</button>}
                 {localVideoJob?.state && <p className="tiny muted">Estado do vídeo: {localVideoJob.state}</p>}
@@ -1272,7 +1272,7 @@ export default function App() {
                 {localToken ? (
                   <label className="check">
                     <input type="checkbox" checked={softwareUseLocalQwen} disabled={!localStatus?.chatReady || busy} onChange={(e) => setSoftwareUseLocalQwen(e.target.checked)} />
-                    {t('Gerar este projeto com Qwen local neste computador (sem Gemini)')}
+                    {t('Gerar este projeto com Qwen local neste computador (sem API de nuvem)')}
                   </label>
                 ) : (
                   <p className="tiny muted">{t('Para gerar sites e projetos com Qwen sem API em nuvem, pareie seu computador em “IA deste computador” e instale o modelo local.')}</p>

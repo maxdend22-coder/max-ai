@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { env } from '../src/config/env.js';
 import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, activatePaidPlan, markPaidSubscriptionForReview, getSubscription } from '../src/services/subscription.js';
 import { createVideoProject } from '../src/services/videoOrchestrator.js';
-import { getRecord, setRecord } from '../src/store.js';
+import { deleteRecord, getRecord, setRecord } from '../src/store.js';
 
 test('um ciclo comercial padrão equivale a 30 dias exatos', () => {
   assert.equal(720 * HOUR_MS, 30 * 24 * HOUR_MS);
@@ -33,6 +33,35 @@ test('cliente novo recebe período de teste e pode iniciar projeto curto', async
   assert.equal(project.uid, user.uid);
   assert.equal(project.targetDurationSeconds, 10);
   assert.ok(['waiting_provider', 'queued'].includes(project.status));
+});
+
+test('perfil criado pela autenticação sem assinatura recebe as cinco horas de teste grátis', async () => {
+  const uid = `test-profile-backfill-${Date.now()}`;
+  const user = { uid, email: 'perfil@local.invalid', role: 'client' as const };
+  const createdAt = Date.now() - 60_000;
+
+  try {
+    // Simulates the basic profile created by requireAuth before billing is initialized.
+    await setRecord('users', uid, {
+      uid,
+      email: user.email,
+      role: 'client',
+      disabled: false,
+      createdAt,
+    }, false);
+
+    const account = await ensureUserAccount(user);
+    assert.equal(account.subscription.planId, 'TRIAL');
+    assert.equal(account.subscription.status, 'trial');
+    assert.equal(account.createdAt, createdAt);
+    assert.ok(account.subscription.trialEndsAt > Date.now());
+    assert.ok(account.subscription.trialEndsAt <= Date.now() + 5 * HOUR_MS + 1000);
+
+    const access = await assertModeAccess(user, 'general');
+    assert.equal(access.plan.id, 'TRIAL');
+  } finally {
+    await deleteRecord('users', uid);
+  }
 });
 
 test('o teste grátis permite experimentar o construtor de software', async () => {

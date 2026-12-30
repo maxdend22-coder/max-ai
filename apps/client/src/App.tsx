@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider, supabase } from './firebase';
+import { detectBrowserLocale, getLocalePreference, LOCALE_OPTIONS, translate, type LocalePreference } from './i18n';
 import {
   Bot, Brain, Check, Clock3, Code2, Copy, Cpu, CreditCard, Download, Eye, Film, FileCode2,
   Globe, Layers3, LogOut, MessageSquare, Mic, MicOff, Plus, Rocket, Save, Search,
-  Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, Wallet, X,
+  Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, Wallet, X, ChevronDown, Languages,
 } from 'lucide-react';
 
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
@@ -71,6 +72,9 @@ function buildPreviewHtml(files: SoftwareFile[]): string | null {
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [localePreference, setLocalePreference] = useState<LocalePreference>(() => getLocalePreference());
+  const locale = localePreference === 'auto' ? detectBrowserLocale() : localePreference;
+  const t = (key: string) => translate(locale, key);
   const [brand, setBrand] = useState<BrandConfig>({ name: 'max IA', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -83,6 +87,8 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatSessions, setChatSessions] = useState<ChatSessionMeta[]>([]);
   const [activeChatId, setActiveChatId] = useState<string>('');
+  const [chatSearch, setChatSearch] = useState('');
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [listening, setListening] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
@@ -130,6 +136,12 @@ export default function App() {
   const [localPullJob, setLocalPullJob] = useState<any>(null);
   const [localWanInstallJob, setLocalWanInstallJob] = useState<any>(null);
 
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dir = locale === 'ar-SA' ? 'rtl' : 'ltr';
+    try { window.localStorage.setItem('max-ai-language', localePreference); } catch { /* armazenamento opcional */ }
+  }, [locale, localePreference]);
 
   useEffect(() => {
     fetch(`${API}/api/public-config`)
@@ -283,7 +295,7 @@ export default function App() {
     }
     setError('');
     const recognition = new SpeechRecognition();
-    recognition.lang = brand.voiceLang || 'pt-BR';
+    recognition.lang = locale;
     recognition.interimResults = true;
     recognition.continuous = false;
     const baseText = message.trim() ? `${message.trim()} ` : '';
@@ -317,7 +329,7 @@ export default function App() {
     }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text.replace(/\[Modo demonstração\]/g, '').slice(0, 3000));
-    utterance.lang = brand.voiceLang || 'pt-BR';
+    utterance.lang = locale;
     utterance.onend = () => setSpeakingIndex(null);
     utterance.onerror = () => setSpeakingIndex(null);
     setSpeakingIndex(index);
@@ -910,6 +922,11 @@ export default function App() {
     () => (subscription?.planId === 'TRIAL' ? Math.max(0, Math.ceil((subscription.trialEndsAt - nowTick) / 60000)) : 0),
     [subscription, nowTick],
   );
+  const filteredChatSessions = useMemo(() => {
+    const query = chatSearch.trim().toLocaleLowerCase(locale);
+    if (!query) return chatSessions;
+    return chatSessions.filter((item) => item.title.toLocaleLowerCase(locale).includes(query));
+  }, [chatSessions, chatSearch, locale]);
   const filteredSoftware = useMemo(() => {
     const q = softwareSearch.trim().toLowerCase();
     if (!q) return softwareProjects;
@@ -924,26 +941,27 @@ export default function App() {
           <div className="brand-mark"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
           <div className="eyebrow">INTELIGÊNCIA ARTIFICIAL MULTIFUNCIONAL</div>
           <h1>{brand.name}</h1>
-          <p className="muted">{brand.tagline}</p>
+          <p className="muted">{t('Sua central de criação')}</p>
+          <label className="language-picker auth-language-picker"><Languages size={15} /><select aria-label={t('Idioma')} value={localePreference} onChange={(e) => setLocalePreference(e.target.value as LocalePreference)}><option value="auto">{t('Automático (dispositivo)')}</option>{LOCALE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           <form onSubmit={login} className="stack">
-            <input type="email" placeholder="Seu e-mail" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input type="password" placeholder="Senha (mínimo 6 caracteres)" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
-            {register && <label className="check"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> Li e aceito a política de privacidade e o tratamento de dados.</label>}
+            <input type="email" placeholder={t('Seu e-mail')} required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="password" placeholder={t('Senha (mínimo 6 caracteres)')} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
+            {register && <label className="check"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> {t('Aceito a política de privacidade')}</label>}
             {authError && <p className="error">{authError}</p>}
             {authNotice && <p className="notice">{authNotice}</p>}
-            <button className="primary" type="submit">{register ? 'Criar minha conta' : 'Entrar'}</button>
+            <button className="primary" type="submit">{register ? t('Criar minha conta') : t('Entrar')}</button>
           </form>
-          {supabase && <button className="secondary" type="button" onClick={resendConfirmation}>Reenviar confirmação por e-mail</button>}
-          {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
-          {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Entrar em modo de demonstração</button>}
-          <button className="link" onClick={() => setRegister(!register)}>{register ? 'Já tenho conta? Entrar' : 'Criar conta gratuita'}</button>
+          {supabase && <button className="secondary" type="button" onClick={resendConfirmation}>{t('Reenviar confirmação por e-mail')}</button>}
+          {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>{t('Continuar com Google')}</button>}
+          {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>{t('Entrar em modo de demonstração')}</button>}
+          <button className="link" onClick={() => setRegister(!register)}>{register ? t('Já tenho conta? Entrar') : t('Criar conta gratuita')}</button>
           <p className="tiny muted">Sua central de criação: inteligência, voz, vídeos, sites, SaaS e aplicativos.</p>
         </div>
       </div>
     );
   }
 
-  const planName = subscription?.planId === 'VIDEO_PRO' ? 'MAX AI Completo' : subscription?.planId === 'TRIAL' ? 'Teste grátis' : 'Plano expirado';
+  const planName = subscription?.planId === 'VIDEO_PRO' ? 'MAX AI Completo' : subscription?.planId === 'TRIAL' ? t('Teste grátis') : 'Plano expirado';
 
   return (
     <div className="app-shell">
@@ -952,33 +970,38 @@ export default function App() {
           <div className="brand-mark small"><img className="brand-image" src={`${BASE_URL}logo-max-ia.webp`} alt={`Logo ${brand.name}`} /></div>
           <div><b>{brand.name}</b></div>
         </div>
-        <div className="workspace-label"><span className="status-dot" /> WORKSPACE MAX AI</div>
-        <nav className="primary-navigation" aria-label="Navegação principal">
-          <div className="nav-section-label">CONVERSAR E CRIAR</div>
-          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><MessageSquare size={17} /> Assistente IA</button>
-          <button className={view === 'video' ? 'active' : ''} onClick={() => setView('video')}><Film size={17} /> Estúdio de vídeos</button>
-          <button className={view === 'software' ? 'active' : ''} onClick={() => setView('software')}><Code2 size={17} /> Fábrica de projetos</button>
-          <div className="nav-section-label nav-section-spaced">BIBLIOTECA</div>
-          <button className={view === 'memory' ? 'active' : ''} onClick={() => setView('memory')}><Brain size={17} /> Memória</button>
-          <div className="nav-section-label nav-section-spaced">SUA CONTA</div>
-          <button className={view === 'plans' ? 'active' : ''} onClick={() => setView('plans')}><CreditCard size={17} /> Planos e assinatura</button>
-          <button className={view === 'local' ? 'active' : ''} onClick={() => setView('local')}><Cpu size={17} /> IA deste computador</button>
+        <button type="button" className="new-chat-primary" onClick={startNewChat}><Plus size={16} /> {t('Nova conversa')}</button>
+        <label className="sidebar-search">
+          <Search size={15} />
+          <input value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder={t('Buscar conversas')} aria-label={t('Buscar conversas')} />
+          <kbd>⌘ K</kbd>
+        </label>
+        <nav className="primary-navigation" aria-label={t('Conversar e criar')}>
+          <div className="nav-section-label">{t('Conversar e criar')}</div>
+          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><MessageSquare size={17} /> {t('Assistente IA')}</button>
+          <button className={view === 'video' ? 'active' : ''} onClick={() => setView('video')}><Film size={17} /> {t('Estúdio de vídeos')}</button>
+          <button className={view === 'software' ? 'active' : ''} onClick={() => setView('software')}><Code2 size={17} /> {t('Fábrica de projetos')}</button>
+          <div className="nav-section-label nav-section-spaced">{t('Biblioteca')}</div>
+          <button className={view === 'memory' ? 'active' : ''} onClick={() => setView('memory')}><Brain size={17} /> {t('Memória')}</button>
+          <div className="nav-section-label nav-section-spaced">{t('Sua conta')}</div>
+          <button className={view === 'plans' ? 'active' : ''} onClick={() => setView('plans')}><CreditCard size={17} /> {t('Planos e assinatura')}</button>
+          <button className={view === 'local' ? 'active' : ''} onClick={() => setView('local')}><Cpu size={17} /> {t('IA local')}</button>
         </nav>
         {view === 'chat' && (
-          <section className="sidebar-conversations" aria-label="Histórico de conversas">
+          <section className="sidebar-conversations" aria-label={t('Conversas recentes')}>
             <div className="sidebar-section-head">
-              <span>RECENTES</span>
-              <button type="button" className="sidebar-new-chat" onClick={startNewChat} title="Nova conversa"><Plus size={15} /></button>
+              <span>{t('Conversas recentes')}</span>
+              <button type="button" className="sidebar-new-chat" onClick={startNewChat} title={t('Nova conversa')}><Plus size={15} /></button>
             </div>
             <div className="sidebar-conversation-list">
-              {chatSessions.length === 0 ? (
-                <p className="sidebar-empty">Suas conversas aparecerão aqui.</p>
+              {filteredChatSessions.length === 0 ? (
+                <p className="sidebar-empty">{t('Suas conversas aparecerão aqui.')}</p>
               ) : (
-                chatSessions.map((s) => (
+                filteredChatSessions.map((s) => (
                   <div key={s.id} className={`chat-session-item ${activeChatId === s.id ? 'active' : ''}`}>
                     <button type="button" onClick={() => openChatSession(s.id)}>
                       <b>{s.title}</b>
-                      <small>{s.messageCount} mensagens</small>
+                      <small>{s.messageCount} {locale === 'pt-BR' ? 'mensagens' : 'messages'}</small>
                     </button>
                     <button type="button" className="icon-danger" title="Excluir conversa" onClick={() => deleteChatSession(s.id)}>
                       <Trash2 size={13} />
@@ -1000,11 +1023,22 @@ export default function App() {
 
       <main className="main">
         <header className="topbar">
-          <div><span className="status-dot" /> SISTEMA ONLINE <span className="top-sep">/</span> AMBIENTE DO CLIENTE</div>
+          <button type="button" className="model-switcher" onClick={() => { if (localToken) setUseLocalChat(!useLocalChat); else setView('local'); }} aria-label={t('Assistente inteligente')}>
+            <span className="model-switcher-mark"><img src={`${BASE_URL}logo-max-ia.webp`} alt="" /></span>
+            <span className="model-switcher-copy"><b>{brand.name}</b><small>{useLocalChat ? t('Qwen local') : t('Assistente inteligente')}</small></span>
+            <ChevronDown size={14} />
+          </button>
           <div className="top-actions">
-            <button className="install-button" onClick={installApp}><UploadCloud size={15} /> Instalar app</button>
-            <span className="top-user">{session.email}</span>
-            <button className="mobile-logout" onClick={logout} title="Sair"><LogOut size={15} /></button>
+            <button className="install-button" onClick={installApp}><UploadCloud size={15} /> {t('Instalar aplicativo')}</button>
+            <label className="language-picker" title={t('Idioma')}>
+              <Languages size={15} />
+              <select className="language-select" aria-label={t('Idioma')} value={localePreference} onChange={(e) => setLocalePreference(e.target.value as LocalePreference)}>
+                <option value="auto">{t('Automático (dispositivo)')} · {LOCALE_OPTIONS.find((option) => option.value === locale)?.label}</option>
+                {LOCALE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <div className="top-user-avatar" title={session.email}>{(session.email[0] || 'M').toUpperCase()}</div>
+            <button className="mobile-logout" onClick={logout} title={t('Sair')}><LogOut size={15} /></button>
           </div>
         </header>
 
@@ -1044,35 +1078,36 @@ export default function App() {
               <div className="chat-panel panel">
                 <div className="panel-heading">
                   <div className="icon-tile"><Bot size={20} /></div>
-                  <div><b>GERAL 1.0</b><small>Texto e voz ({brand.voiceLang || 'pt-BR'}) • Histórico persistente</small></div>
-                  <label className="memory-toggle"><input type="checkbox" checked={useMemory} onChange={(e) => setUseMemory(e.target.checked)} /> Usar memória</label>
+                  <div><b>{brand.name.toUpperCase()}</b><small>{t('Assistente inteligente')} · {locale}</small></div>
+                  <label className="memory-toggle"><input type="checkbox" checked={useMemory} onChange={(e) => setUseMemory(e.target.checked)} /> {t('Usar memória')}</label>
                   {localToken ? (
                     <label className="memory-toggle local-chat-toggle" title="Quando ativado, a conversa será processada neste computador e não será enviada à IA de nuvem.">
                       <input type="checkbox" checked={useLocalChat} onChange={(e) => setUseLocalChat(e.target.checked)} />
-                      Qwen local
+                      {t('Qwen local')}
                     </label>
                   ) : (
-                    <button type="button" className="memory-toggle local-chat-link" onClick={() => setView('local')}>Ativar Qwen local</button>
+                    <button type="button" className="memory-toggle local-chat-link" onClick={() => setView('local')}>{t('Ativar Qwen local')}</button>
                   )}
-                  <span className="live-pill">{useLocalChat ? 'LOCAL' : 'ATIVO'}</span>
+                  <span className="live-pill">{useLocalChat ? t('Local') : t('Ativo')}</span>
                 </div>
                 <div className="chat-messages">
                   {messages.length === 0 && (
                     <div className="empty-state">
                       <div className="orb"><Sparkles size={28} /></div>
-                      <h3>O que vamos construir hoje?</h3>
-                      <p>Digite ou use o microfone para conversar, planejar vídeos ou estruturar projetos.</p>
-                      <div className="suggestions">
-                        <button onClick={() => setMessage('Ajude-me a planejar um vídeo profissional.')}>Planejar um vídeo</button>
-                        <button onClick={() => setMessage('Organize minhas ideias em um projeto passo a passo.')}>Organizar ideias</button>
-                        <button onClick={() => setView('software')}>Criar site ou app</button>
+                      <h3>{t('Como posso ajudar você hoje?')}</h3>
+                      <p>{t('Converse, crie e transforme suas ideias em realidade.')}</p>
+                      <div className="suggestions suggestion-grid">
+                        <button onClick={() => setMessage('Ajude-me a planejar um vídeo profissional.')}><Film size={16} /><span>{t('Planejar um vídeo')}</span></button>
+                        <button onClick={() => setView('software')}><Code2 size={16} /><span>{t('Criar um site ou aplicativo')}</span></button>
+                        <button onClick={() => setMessage('Organize minhas ideias em um projeto passo a passo.')}><Brain size={16} /><span>{t('Organizar minhas ideias')}</span></button>
+                        <button onClick={() => setView('local')}><Cpu size={16} /><span>{t('Explorar a IA local')}</span></button>
                       </div>
                     </div>
                   )}
                   {messages.map((m, i) => (
                     <div key={i} className={`bubble ${m.role}`}>
                       <div className="bubble-head">
-                        <small>{m.role === 'user' ? 'VOCÊ' : brand.name.toUpperCase()}</small>
+                        <small>{m.role === 'user' ? t('Você').toUpperCase() : brand.name.toUpperCase()}</small>
                         {m.role === 'assistant' && (
                           <button type="button" className="speak-btn" onClick={() => speakText(m.content, i)} title={speakingIndex === i ? 'Parar leitura' : 'Ouvir resposta'}>
                             {speakingIndex === i ? <Square size={12} /> : <Volume2 size={13} />}
@@ -1082,23 +1117,38 @@ export default function App() {
                       <p>{m.content}</p>
                     </div>
                   ))}
-                  {busy && <div className="typing">{brand.name} está pensando...</div>}
+                  {busy && <div className="typing">{brand.name} {t('está pensando...')}</div>}
                 </div>
                 <form className="composer" onSubmit={sendMessage}>
+                  <div className="composer-tool-wrap">
+                    <button type="button" className="composer-add" aria-label={t('Ferramentas')} aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>
+                      <Plus size={19} />
+                    </button>
+                    {toolsOpen && (
+                      <div className="composer-tools-menu">
+                        <button type="button" onClick={() => { setView('video'); setToolsOpen(false); }}><Film size={16} /> {t('Criar vídeo')}</button>
+                        <button type="button" onClick={() => { setView('software'); setToolsOpen(false); }}><Code2 size={16} /> {t('Criar site ou app')}</button>
+                        <button type="button" onClick={() => { setUseMemory(true); setToolsOpen(false); }}><Brain size={16} /> {t('Ativar memória nesta conversa')}</button>
+                        <button type="button" onClick={() => { setView('local'); setToolsOpen(false); }}><Cpu size={16} /> {t('Abrir IA local')}</button>
+                      </div>
+                    )}
+                  </div>
+                  <input
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder={listening ? t('Ouvindo... fale agora em português') : t('Escreva uma mensagem para a MAX AI...')}
+                    aria-label={t('Enviar mensagem')}
+                  />
                   <button
                     type="button"
                     className={`round-action ${listening ? 'listening' : ''}`}
-                    title={listening ? 'Parar gravação' : 'Falar comando por voz'}
+                    title={listening ? t('Parar gravação') : t('Falar por voz')}
+                    aria-label={listening ? t('Parar gravação') : t('Falar por voz')}
                     onClick={toggleVoiceInput}
                   >
                     {listening ? <MicOff size={18} /> : <Mic size={18} />}
                   </button>
-                  <input
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder={listening ? 'Ouvindo... fale agora em português' : `Escreva ou fale sua mensagem para ${brand.name}...`}
-                  />
-                  <button className="send-button" disabled={busy || !message.trim()}><Send size={17} /></button>
+                  <button className="send-button" aria-label={t('Enviar mensagem')} title={t('Enviar mensagem')} disabled={busy || !message.trim()}><Send size={17} /></button>
                 </form>
               </div>
             </div>

@@ -1,24 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MAX AI">
-<defs>
-<linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#07347f"/><stop offset=".24" stop-color="#176fe9"/><stop offset=".52" stop-color="#031b55"/><stop offset=".78" stop-color="#0c4fca"/><stop offset="1" stop-color="#020d30"/></linearGradient>
-<linearGradient id="bevel" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#70d9ff"/><stop offset=".2" stop-color="#2e8fff"/><stop offset=".58" stop-color="#0b3b9f"/><stop offset="1" stop-color="#020a27"/></linearGradient>
-<linearGradient id="face" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#031747"/><stop offset=".48" stop-color="#0c56c8"/><stop offset=".72" stop-color="#062c83"/><stop offset="1" stop-color="#00102f"/></linearGradient>
-<linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1263e8"/><stop offset=".5" stop-color="#64dfff"/><stop offset="1" stop-color="#0c54da"/></linearGradient>
-<filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="13" result="blur"/><feOffset dy="12" result="offset"/><feColorMatrix in="offset" type="matrix" values="0 0 0 0 0.01 0 0 0 0 0.12 0 0 0 0 0.42 0 0 0 .72 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-<clipPath id="mark"><path d="M58 424V88h146l52 70 52-70h146v336H334V279l-78 89-78-89v145H58z"/></clipPath>
-</defs>
-<g filter="url(#shadow)">
-<path d="M58 424V88h146l52 70 52-70h146v336H334V279l-78 89-78-89v145H58z" fill="url(#body)" stroke="#071d58" stroke-width="12" stroke-linejoin="bevel"/>
-<g clip-path="url(#mark)">
-<path d="M58 88h146l52 70-64 18-30-39H91v287H58z" fill="url(#bevel)" opacity=".92"/>
-<path d="M454 88H308l-52 70 64 18 30-39h54v287h50z" fill="url(#bevel)" opacity=".92"/>
-<path d="M180 279l76 89 76-89v145H180z" fill="url(#face)" opacity=".96"/>
-<path d="M70 103h126l60 70M316 173l60-70h66" fill="none" stroke="#77dcff" stroke-width="7" stroke-linecap="square" opacity=".95"/>
-<path d="M177 271l79 90 79-90" fill="none" stroke="url(#edge)" stroke-width="8" stroke-linejoin="bevel"/>
-<path d="M73 420V105M439 105v315" fill="none" stroke="#238eff" stroke-width="5" opacity=".75"/>
-<path d="M94 119h89l73 88 73-88h89" fill="none" stroke="#c4f2ff" stroke-width="3" opacity=".45"/>
-</g>
-<path d="M58 88h146l52 70 52-70h146" fill="none" stroke="url(#edge)" stroke-width="8" stroke-linejoin="bevel"/>
-<path d="M58 424h116M338 424h116" fill="none" stroke="#0b55cb" stroke-width="8" opacity=".85"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 82 412 340" role="img" aria-label="MAX AI">
+  <defs>
+    <linearGradient id="corporateBlue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#315B91"/>
+      <stop offset="0.52" stop-color="#7297C3"/>
+      <stop offset="1" stop-color="#315B91"/>
+    </linearGradient>
+  </defs>
+  <path d="M84 396V116h76l96 132 96-132h76v280h-76V235L256 354 160 235v161H84Z" fill="url(#corporateBlue)"/>
 </svg>

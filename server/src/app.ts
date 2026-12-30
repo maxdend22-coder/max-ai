@@ -61,7 +61,7 @@ app.get('/health', async (_req, res) => {
       ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
       : firebaseAdminReady,
     videoProviderMode: env.videoProviderMode,
-    aiConfigured: Boolean(env.geminiApiKey),
+    aiMode: 'local-only',
     ffmpegAvailable: checkFfmpegAvailable(),
     time: new Date().toISOString(),
   });

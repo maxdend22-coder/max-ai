@@ -148,7 +148,7 @@ apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (re
 apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (_req, res) => {
   return res.status(410).json({
     error: 'CLOUD_AI_REMOVED',
-    message: 'A MAX AI não usa mais Gemini nem outro provedor de IA em nuvem. Conecte o MAX AI Local e use Qwen (Ollama) neste computador.',
+    message: 'A MAX AI não usa provedores de IA em nuvem. Conecte o MAX AI Local e use Qwen (Ollama) neste computador.',
   });
 });
 

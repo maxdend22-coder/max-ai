@@ -129,14 +129,15 @@ export async function getSubscription(user: AuthUser) {
   return { account, subscription, plan };
 }
 
-export async function assertModeAccess(user: AuthUser, mode: FeatureMode) {
+export async function assertModeAccess(user: AuthUser, mode: FeatureMode, startTrial = true) {
   if (user.role === 'owner') return { plan: publicPlans.VIDEO_PRO, subscription: { planId: 'VIDEO_PRO', status: 'owner' } };
 
   let state = await getSubscription(user);
-  const subscription = state.subscription || {};
+  let subscription = state.subscription || {};
 
-  // Start the five-hour clock on the first valid paid-feature request, never on login/status reads.
-  if (subscription.planId === 'TRIAL' && subscription.status === 'not_started') {
+  // Callers may check eligibility first (e.g. a video provider that is currently offline)
+  // without starting the clock. Valid task endpoints use the default startTrial=true.
+  if (subscription.planId === 'TRIAL' && subscription.status === 'not_started' && startTrial) {
     const now = Date.now();
     const latest = await getRecord('users', user.uid);
     const current = latest?.subscription || subscription;
@@ -154,9 +155,18 @@ export async function assertModeAccess(user: AuthUser, mode: FeatureMode) {
       }, true);
     }
     state = await getSubscription(user);
+    subscription = state.subscription || {};
   }
 
-  if (!['trial', 'active'].includes(String(state.subscription.status)) || state.plan.allowedModes.length === 0) {
+  if (subscription.status === 'not_started' && !startTrial) {
+    if (!state.plan.allowedModes.includes(mode)) {
+      const error = Object.assign(new Error(`O modo ${mode} não está disponível no seu plano atual.`), { status: 402, code: 'PLAN_UPGRADE_REQUIRED' });
+      throw error;
+    }
+    return state;
+  }
+
+  if (!['trial', 'active'].includes(String(subscription.status)) || state.plan.allowedModes.length === 0) {
     const error = Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
     throw error;
   }

@@ -36,6 +36,18 @@ function cleanText(value: unknown, max: number): string {
   return String(value ?? '').trim().slice(0, max);
 }
 
+export function validateSoftwareProjectRequest(rawInput: { title?: unknown; projectType?: unknown; objective?: unknown }) {
+  const title = cleanText(rawInput.title, 90);
+  const objective = cleanText(rawInput.objective, 5000);
+  const projectType = cleanText(rawInput.projectType, 20) as SoftwareType;
+
+  if (!title || !objective) throw Object.assign(new Error('Informe o nome e o objetivo do projeto.'), { status: 400, code: 'INVALID_SOFTWARE_INPUT' });
+  if (!['website', 'saas', 'app'].includes(projectType)) throw Object.assign(new Error('Escolha site, SaaS ou aplicativo.'), { status: 400, code: 'INVALID_SOFTWARE_TYPE' });
+  if (objective.length < 20) throw Object.assign(new Error('Descreva melhor o que o projeto precisa fazer (mínimo de 20 caracteres).'), { status: 400, code: 'SOFTWARE_OBJECTIVE_TOO_SHORT' });
+
+  return { title, objective, projectType };
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
 }

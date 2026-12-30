@@ -507,12 +507,9 @@ apiRouter.get('/owner/integrations', requireAuth, requireOwner, async (_req, res
 // O banco recebe apenas um envelope AES-256-GCM; a descriptografia ocorre após requireOwner.
 const defaultSicoobConfig = {
   institution: 'Sicoob',
-  companyName: '',
-  cnpj: '',
   agency: '',
   accountNumber: '',
   accountType: 'corrente' as const,
-  businessAccountEligible: false,
   pixKey: '',
   pixKeyType: 'aleatoria' as const,
   pixAutomaticContracted: false,
@@ -538,10 +535,39 @@ apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, asyn
     if (!stored) return res.json(defaultSicoobConfig);
 
     if (stored.encryptedPayload) {
-      return res.json({
+      const decryptedConfig = decryptSicoobConfig(stored.encryptedPayload);
+      const removedLegacyIdentity = ['companyName', 'cnpj', 'businessAccountEligible']
+        .some((key) => Object.prototype.hasOwnProperty.call(decryptedConfig, key));
+      const accountConfig = Object.fromEntries(
+        Object.entries(decryptedConfig).filter(([key]) => !['companyName', 'cnpj', 'businessAccountEligible'].includes(key)),
+      );
+      const pixKeyType = ['cpf', 'email', 'telefone', 'aleatoria'].includes(String(accountConfig.pixKeyType))
+        ? String(accountConfig.pixKeyType) as 'cpf' | 'email' | 'telefone' | 'aleatoria'
+        : 'aleatoria';
+      const normalizedConfig = {
         ...defaultSicoobConfig,
-        ...decryptSicoobConfig(stored.encryptedPayload),
-        updatedAt: stored.updatedAt,
+        ...accountConfig,
+        pixKeyType,
+      };
+      const updatedAt = Number(stored.updatedAt || accountConfig.updatedAt || Date.now());
+
+      // Remove previously collected company identity from the encrypted payload too,
+      // replacing the record instead of merely hiding those fields in the Owner UI.
+      if (removedLegacyIdentity) {
+        const encryptedPayload = encryptSicoobConfig(normalizedConfig);
+        await setRecord('ownerIntegrations', 'sicoob', {
+          institution: 'Sicoob',
+          encryptedPayload,
+          updatedAt,
+          configuredForReceiving: true,
+          connected: stored.connected === true,
+          apiConnectionStatus: 'pending_sicoob_approval_and_backend_validation',
+        }, false);
+      }
+
+      return res.json({
+        ...normalizedConfig,
+        updatedAt,
         connected: stored.connected === true,
       });
     }
@@ -570,28 +596,27 @@ apiRouter.get('/owner/receiving-account-config', requireAuth, requireOwner, asyn
 apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Pragma', 'no-cache');
-  const companyName = String(req.body?.companyName || '').trim().slice(0, 120);
-  const cnpj = String(req.body?.cnpj || '').replace(/\D/g, '').slice(0, 14);
   const agency = String(req.body?.agency || '').trim().slice(0, 20);
   const accountNumber = String(req.body?.accountNumber || '').trim().slice(0, 30);
   const accountType = 'corrente';
-  const businessAccountEligible = req.body?.businessAccountEligible === true;
   const pixKey = String(req.body?.pixKey || '').trim().slice(0, 140);
-  const pixKeyType = ['cpf', 'cnpj', 'email', 'telefone', 'aleatoria'].includes(String(req.body?.pixKeyType))
+  const pixKeyType = ['cpf', 'email', 'telefone', 'aleatoria'].includes(String(req.body?.pixKeyType))
     ? String(req.body.pixKeyType) : 'aleatoria';
   const pixAutomaticContracted = req.body?.pixAutomaticContracted === true;
   const pixApiRequested = req.body?.pixApiRequested === true;
-  if (!companyName || cnpj.length !== 14 || !agency || !accountNumber || !pixKey || !businessAccountEligible) {
-    return res.status(400).json({ error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED', message: 'Informe razão social, CNPJ válido com 14 dígitos, cooperativa/agência, conta, chave Pix e confirme que a conta PJ pertence a essa empresa.' });
+
+  if (!agency || !accountNumber) {
+    return res.status(400).json({
+      error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED',
+      message: 'Informe a agência/cooperativa e o número da conta. A chave Pix é opcional.',
+    });
   }
+
   const config = {
     institution: 'Sicoob',
-    companyName,
-    cnpj,
     agency,
     accountNumber,
     accountType,
-    businessAccountEligible,
     pixKey,
     pixKeyType,
     pixAutomaticContracted,
@@ -599,6 +624,7 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
     updatedAt: Date.now(),
     connected: false,
   };
+
   try {
     const encryptedPayload = encryptSicoobConfig(config);
     await setRecord('ownerIntegrations', 'sicoob', {

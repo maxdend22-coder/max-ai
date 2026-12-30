@@ -153,7 +153,7 @@ apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
     if (!prompt || prompt.length > 30000) {
       return res.status(400).json({ error: 'INVALID_MESSAGE', message: 'Envie uma mensagem de até 30.000 caracteres.' });
     }
-    await assertModeAccess(user, 'general');
+    await assertModeAccess(user, 'general', false);
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
       role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
       content: String(entry.content || '').slice(0, 10000),
@@ -163,6 +163,7 @@ apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
     const memoryContext = savedMemories.map((entry) => String(entry.content || '')).join('\n');
     const language = String(req.body?.language || 'pt-BR').slice(0, 16);
     const result = await generateText(prompt, history, memoryContext, undefined, false, language);
+    await assertModeAccess(user, 'general');
 
     // Optional backend chat history persistence.
     let sessionId = typeof req.body?.sessionId === 'string' && req.body.sessionId.trim() ? req.body.sessionId.trim().slice(0, 80) : '';
@@ -205,8 +206,9 @@ apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, re
   try {
     const user = (req as AuthedRequest).user!;
     validateSoftwareProjectRequest(req.body || {});
-    await assertModeAccess(user, 'programming');
+    await assertModeAccess(user, 'programming', false);
     const project = await createSoftwareProject(user, req.body || {});
+    await assertModeAccess(user, 'programming');
     res.status(201).json(project);
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'SOFTWARE_PROJECT_ERROR', message: error.message || 'Falha ao criar projeto de software.' });
@@ -217,8 +219,9 @@ apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, a
   try {
     const user = (req as AuthedRequest).user!;
     validateLocalSoftwareProjectRequest(req.body || {});
-    await assertModeAccess(user, 'programming');
+    await assertModeAccess(user, 'programming', false);
     const project = await importLocalSoftwareProject(user, req.body || {});
+    await assertModeAccess(user, 'programming');
     res.status(201).json(project);
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'LOCAL_SOFTWARE_IMPORT_ERROR', message: error.message || 'Falha ao importar o projeto gerado localmente.' });

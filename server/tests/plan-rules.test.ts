@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { env } from '../src/config/env.js';
-import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, activatePaidPlan, markPaidSubscriptionForReview, getSubscription } from '../src/services/subscription.js';
+import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, activatePaidPlan, markPaidSubscriptionForReview, getSubscription, createPayment, getIntegrationsStatus } from '../src/services/subscription.js';
 import { createVideoProject } from '../src/services/videoOrchestrator.js';
 import { deleteRecord, getRecord, setRecord } from '../src/store.js';
 
@@ -231,4 +231,21 @@ test('reembolso de pagamento antigo não suspende uma renovação mais recente',
   const state = await assertModeAccess(user, 'general');
   assert.equal(state.subscription.lastPaymentId, 'new-payment');
   assert.equal(state.subscription.status, 'active');
+});
+
+test('Pix Sicoob fica identificado como recebedor e novas cobranças seguem bloqueadas até homologação', async () => {
+  const integrations = getIntegrationsStatus();
+  assert.equal(integrations.paymentProvider.provider, 'sicoob');
+  assert.equal(integrations.paymentProvider.ready, false);
+  assert.equal(integrations.paymentProvider.connected, false);
+
+  const pix = integrations.items.find((item) => item.id === 'sicoob');
+  assert.ok(pix);
+  assert.equal(pix.configured, false);
+  assert.equal(pix.mode, 'implementation-pending');
+
+  await assert.rejects(
+    () => createPayment('test-sicoob-client', 'cliente@local.invalid'),
+    (error: any) => error.status === 503 && error.code === 'SICOOB_PIX_NOT_READY',
+  );
 });

@@ -135,17 +135,6 @@ export default function App() {
     return () => window.clearInterval(t);
   }, [session]);
 
-  async function verifyPayment(paymentId: string, approved: boolean) {
-    if (!session) return;
-    setSaving(true); setNotice(''); setError('');
-    try {
-      await request(`/owner/payments/${encodeURIComponent(paymentId)}/verify`, session, { method: 'POST', body: JSON.stringify({ approved }) });
-      setNotice(approved ? 'Pagamento aprovado e plano ativado.' : 'Pagamento recusado.');
-      await load();
-    } catch (e: any) { setError(e.message); }
-    finally { setSaving(false); }
-  }
-
   async function updateUser(uid: string, payload: Record<string, any>, successMessage: string) {
     if (!session) return;
     setSaving(true); setNotice(''); setError('');
@@ -293,8 +282,8 @@ export default function App() {
                 <div className="stat-card"><div className="stat-icon amber"><Banknote size={19} /></div><small>PAGAMENTOS PENDENTES</small><strong>{data.stats.pendingPayments}</strong><span>{data.stats.configuredIntegrations}/{data.stats.totalIntegrations} integrações ativas</span></div>
               </div>
               <div className="owner-panel">
-                <div className="panel-title"><div><b>ÚLTIMOS PAGAMENTOS</b><small>Confira os comprovantes enviados pelos clientes.</small></div><button onClick={() => setView('payments')}>Ver todos</button></div>
-                <PaymentsTable payments={data.payments.slice(0, 5)} verifyPayment={verifyPayment} saving={saving} />
+                <div className="panel-title"><div><b>ÚLTIMOS PAGAMENTOS</b><small>Acompanhamento do status das cobranças Pix.</small></div><button onClick={() => setView('payments')}>Ver todos</button></div>
+                <PaymentsTable payments={data.payments.slice(0, 5)} />
               </div>
             </>
           )}
@@ -342,8 +331,8 @@ export default function App() {
 
           {data && view === 'payments' && (
             <div className="owner-panel">
-              <div className="panel-title"><div><b>ANÁLISE DE PAGAMENTOS</b><small>Somente aprove após conferir o recebimento no banco.</small></div><span className="count">{data.payments.length} registros</span></div>
-              <PaymentsTable payments={data.payments} verifyPayment={verifyPayment} saving={saving} />
+              <div className="panel-title"><div><b>HISTÓRICO DE PAGAMENTOS</b><small>O plano será ativado automaticamente após a confirmação bancária.</small></div><span className="count">{data.payments.length} registros</span></div>
+              <PaymentsTable payments={data.payments} />
             </div>
           )}
 
@@ -456,7 +445,7 @@ export default function App() {
   );
 }
 
-function PaymentsTable({ payments, verifyPayment, saving }: { payments: any[]; verifyPayment: (id: string, approved: boolean) => void; saving: boolean }) {
+function PaymentsTable({ payments }: { payments: any[] }) {
   if (!payments.length) return <div className="empty">Nenhum pagamento encontrado.</div>;
   return (
     <div className="payments-list">

@@ -203,10 +203,7 @@ export default function App() {
             {authError && <div className="error">{authError}</div>}
             <button className="primary">Entrar no painel</button>
           </form>
-          {(supabase || auth) && <button className="secondary" onClick={() => {
-            if (supabase) void supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }).then(({ error }) => { if (error) setAuthError(error.message); }).catch((e) => setAuthError(e.message));
-            else if (auth) void signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message));
-          }}>Continuar com Google</button>}
+          {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>Continuar com Google</button>}
           {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>Abrir demonstração do proprietário</button>}
           <small>O modo demo só funciona em desenvolvimento e não concede acesso em produção.</small>
         </div>

@@ -18,6 +18,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
   await once(server, 'listening');
   const address = server.address() as AddressInfo;
   const base = `http://127.0.0.1:${address.port}/api`;
+  let savedSessionId = '';
 
   const headers = (userId: string) => ({
     'content-type': 'application/json',
@@ -46,6 +47,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(saved.status, 200);
     const result = await saved.json() as { sessionId: string; provider: string; model: string; text: string };
     assert.ok(result.sessionId);
+    savedSessionId = result.sessionId;
     assert.equal(result.provider, 'ollama-local');
     assert.equal(result.model, 'qwen2.5-coder:7b');
     assert.equal(result.text, 'Este componente renderiza a interface local.');
@@ -61,7 +63,7 @@ test('local Qwen chat history requires auth, persists per-user and blocks cross-
     assert.equal(crossAccount.status, 404);
     assert.equal((await crossAccount.json()).error, 'CHAT_SESSION_NOT_FOUND');
   } finally {
-    await deleteRecord('chatSessions', `local-chat-test-session-${uid}`).catch(() => false);
+    if (savedSessionId) await deleteRecord('chatSessions', savedSessionId).catch(() => false);
     await deleteRecord('users', uid).catch(() => false);
     await deleteRecord('users', otherUid).catch(() => false);
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

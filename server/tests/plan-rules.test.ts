@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { env } from '../src/config/env.js';
-import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, activatePaidPlan, markPaidSubscriptionForReview, getSubscription, createPayment, getIntegrationsStatus } from '../src/services/subscription.js';
+import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, assertPlanUsageAvailable, consumePlanUsage, activatePaidPlan, markPaidSubscriptionForReview, getSubscription, createPayment, getIntegrationsStatus } from '../src/services/subscription.js';
 import { createVideoProject } from '../src/services/videoOrchestrator.js';
 import { validateSoftwareProjectRequest } from '../src/services/softwareBuilder.js';
 import { deleteRecord, getRecord, setRecord } from '../src/store.js';
@@ -11,19 +11,97 @@ test('um ciclo comercial padrão equivale a 30 dias exatos', () => {
   assert.equal(env.paidPlanDurationHours, 720);
 });
 
-test('existe um único plano pago combinado por R$ 180 a cada 30 dias', () => {
+test('catálogo de assinaturas tem Bronze, Prata, Ouro e Diamante por 30 dias', () => {
   assert.equal(env.paidPriceBrl, 180);
-  assert.equal(publicPlans.VIDEO_PRO.name, 'MAX AI Completo');
-  assert.equal(publicPlans.VIDEO_PRO.priceBRL, 180);
-  assert.ok(publicPlans.VIDEO_PRO.allowedModes.includes('programming'));
-  assert.ok(publicPlans.VIDEO_PRO.allowedModes.includes('video'));
-  assert.deepEqual(Object.keys(publicPlans).filter((id) => !['TRIAL', 'FREE_EXPIRED'].includes(id)), ['VIDEO_PRO']);
+  assert.deepEqual(
+    Object.keys(publicPlans).filter((id) => ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'].includes(id)),
+    ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'],
+  );
+  assert.equal(publicPlans.BRONZE.priceBRL, 39.90);
+  assert.equal(publicPlans.SILVER.priceBRL, 69.90);
+  assert.equal(publicPlans.GOLD.priceBRL, 119.90);
+  assert.equal(publicPlans.DIAMOND.priceBRL, 180);
+  for (const id of ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'] as const) {
+    assert.equal(publicPlans[id].durationHours, 720);
+    assert.ok(publicPlans[id].allowedModes.includes('general'));
+    assert.ok(publicPlans[id].allowedModes.includes('programming'));
+    assert.ok(publicPlans[id].allowedModes.includes('video'));
+  }
 });
 
-test('teste grátis e duração de vídeo seguem a regra configurada', () => {
+test('oferta de lançamento é grátis, completa e ilimitada por cinco horas', () => {
+  assert.equal(publicPlans.TRIAL.priceBRL, 0);
   assert.equal(publicPlans.TRIAL.durationHours, 5);
-  assert.equal(publicPlans.TRIAL.videoMaxSeconds, 2);
-  assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 2);
+  assert.equal(publicPlans.TRIAL.interactionLimit, null);
+  assert.equal(publicPlans.TRIAL.videoLimit, null);
+  assert.equal(publicPlans.TRIAL.maxActiveProjects, null);
+  assert.equal(publicPlans.TRIAL.videoMaxSeconds, publicPlans.DIAMOND.videoMaxSeconds);
+  assert.deepEqual(publicPlans.TRIAL.allowedModes, publicPlans.DIAMOND.allowedModes);
+});
+
+test('oferta de lançamento não inicia ao consultar limites e não consome franquia durante o período', async () => {
+  const user = { uid: `test-launch-offer-${Date.now()}`, email: 'lancamento@local.invalid', role: 'client' as const };
+  try {
+    await ensureUserAccount(user);
+    const initial = await assertPlanUsageAvailable(user, 'interactions');
+    assert.equal(initial.allowed, true);
+    assert.equal(initial.limit, null);
+    assert.equal((await getSubscription(user)).subscription.status, 'not_started');
+
+    const started = await assertModeAccess(user, 'general');
+    assert.equal(started.subscription.status, 'trial');
+    const consumed = await consumePlanUsage(user, 'interactions', 'launch-unlimited-test');
+    assert.equal(consumed.consumed, false);
+    assert.equal(consumed.limit, null);
+    const current = await getSubscription(user);
+    assert.equal(current.subscription.usage?.interactions || 0, 0);
+    assert.equal(current.subscription.status, 'trial');
+  } finally {
+    await deleteRecord('users', user.uid);
+  }
+});
+
+test('Bronze respeita franquia de interações e retry idempotente não consome duas vezes', async () => {
+  const user = { uid: `test-bronze-quota-${Date.now()}`, email: 'bronze@local.invalid', role: 'client' as const };
+  try {
+    await ensureUserAccount(user);
+    await setRecord('users', user.uid, {
+      subscription: {
+        planId: 'BRONZE',
+        status: 'active',
+        startedAt: Date.now(),
+        expiresAt: Date.now() + 720 * HOUR_MS,
+        cycle: 1,
+        usage: { interactions: 299, videos: 5 },
+      },
+    }, true);
+
+    const available = await assertPlanUsageAvailable(user, 'interactions');
+    assert.equal(available.allowed, true);
+    assert.equal(available.used, 299);
+    assert.equal(available.limit, 300);
+
+    const first = await consumePlanUsage(user, 'interactions', 'bronze-final-interaction');
+    assert.equal(first.consumed, true);
+    assert.equal(first.used, 300);
+
+    const retry = await consumePlanUsage(user, 'interactions', 'bronze-final-interaction');
+    assert.equal(retry.consumed, false);
+    assert.equal(retry.duplicate, true);
+    assert.equal(retry.used, 300);
+
+    await assert.rejects(
+      () => assertPlanUsageAvailable(user, 'interactions'),
+      (error: any) => error.code === 'PLAN_QUOTA_EXCEEDED' && error.limit === 300,
+    );
+    await assert.rejects(
+      () => assertPlanUsageAvailable(user, 'videos'),
+      (error: any) => error.code === 'PLAN_QUOTA_EXCEEDED' && error.limit === 5,
+    );
+  } finally {
+    await deleteRecord('integrations', 'usage_bronze-final-interaction');
+    await deleteRecord('users', user.uid);
+  }
 });
 
 test('login e leituras de status não iniciam o teste; a rota antiga de vídeo cloud permanece bloqueada', async () => {

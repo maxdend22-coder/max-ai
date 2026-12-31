@@ -222,8 +222,8 @@ test('o teste grátis permite experimentar o construtor de software', async () =
 });
 
 test('limite de geração de vídeo na nuvem é um clipe de até dois segundos', () => {
-  assert.equal(publicPlans.TRIAL.videoMaxSeconds, 2);
-  assert.equal(publicPlans.DIAMOND.videoMaxSeconds, 2);
+  assert.equal(publicPlans.TRIAL.videoMaxSeconds, env.maxAiVideoEnabled ? 2 : 0);
+  assert.equal(publicPlans.DIAMOND.videoMaxSeconds, env.maxAiVideoEnabled ? 2 : 0);
 });
 
 test('assinatura paga não libera vídeo cloud enquanto o proprietário não provisionar créditos', async () => {

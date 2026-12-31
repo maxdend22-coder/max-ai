@@ -205,9 +205,13 @@ export default function App() {
   useEffect(() => {
     if (!session || loadFailed) return;
     void load();
-    const t = window.setInterval(() => void load(), 15000);
+    const t = window.setInterval(() => {
+      // Não faça polling enquanto o proprietário estiver no formulário de Integrações.
+      // Isso evita qualquer concorrência entre atualização de dados e digitação.
+      if (view !== 'integrations' && !receivingAccountDirtyRef.current) void load();
+    }, 15000);
     return () => window.clearInterval(t);
-  }, [session, loadFailed]);
+  }, [session, loadFailed, view]);
 
   async function updateUser(uid: string, payload: Record<string, any>, successMessage: string) {
     if (!session) return;
@@ -253,9 +257,9 @@ export default function App() {
     finally { setSaving(false); }
   }
 
-  async function saveReceivingAccount(e: FormEvent) {
-    e.preventDefault();
+  async function saveReceivingAccount() {
     if (!session) return;
+    if (saving) return;
     if (!receivingAccount.agency.trim() || !receivingAccount.accountNumber.trim()) {
       setError('Preencha a agência/cooperativa e o número da conta corrente antes de salvar.');
       setNotice('');
@@ -532,7 +536,13 @@ export default function App() {
                   <span><b>Modo demo auth:</b> {data.integrations?.environment?.demoAuthEnabled ? 'Ligado (somente dev)' : 'Desligado'}</span>
                 </div>
               </div>
-              <form className="owner-panel merchant-connection settings-form sicoob-setup" onSubmit={saveReceivingAccount}>
+              <form
+                className="owner-panel merchant-connection settings-form sicoob-setup"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveReceivingAccount();
+                }}
+              >
                 <div className="panel-title">
                   <div>
                     <b>CONECTAR MINHA CONTA · SICOOB</b>
@@ -586,7 +596,9 @@ export default function App() {
                   </label>
                 </div>
                 <div className="sicoob-action-row">
-                  <button className="primary" disabled={saving}><Banknote size={16} /> {saving ? 'Salvando cadastro...' : 'Salvar cadastro da minha conta'}</button>
+                  <button type="button" className="primary" disabled={saving} onClick={() => void saveReceivingAccount()}>
+                    <Banknote size={16} /> {saving ? 'Salvando cadastro...' : 'Salvar cadastro da minha conta'}
+                  </button>
                   <button className="secondary" type="button" disabled={saving} onClick={copySicoobRequest}>Copiar solicitação para minha cooperativa</button>
                 </div>
 

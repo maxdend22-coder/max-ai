@@ -480,7 +480,7 @@ export async function getPublicConfig() {
   };
 }
 
-export async function createPayment(_uid: string, _email: string, _payerCpf = '', _planId: PaidPlanId = 'DIAMOND') {
+export async function createPayment(_uid: string, _email: string, _payerCpf = '', _planId: PaidPlanId | 'VIDEO_PRO' = 'DIAMOND') {
   throw Object.assign(
     new Error('A integração Pix do Sicoob ainda não foi implementada e homologada. Nenhuma cobrança pode ser emitida neste momento.'),
     { status: 503, code: 'SICOOB_PIX_NOT_READY' },

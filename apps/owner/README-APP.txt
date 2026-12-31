@@ -1,6 +1,6 @@
-Tavunor — Console privado do Proprietário
+Tavunor AI — Console privado do Proprietário
 
-Este painel é exclusivamente administrativo e não faz parte do produto público Tavunor Cliente.
+Este painel é exclusivamente administrativo e não faz parte do produto público Tavunor AI Cliente.
 
 NUNCA publicar apps/owner/dist em hospedagem pública, GitHub Release ou artefato de distribuição do Cliente. Nunca entregar o bundle a clientes.
 

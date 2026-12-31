@@ -380,8 +380,11 @@ export default function App() {
                         </div>
                       </div>
                       <div className="user-actions">
-                        <button disabled={saving} className="action-chip pro" title="Use somente depois de confirmar a liquidação no extrato/Internet Banking Sicoob." onClick={() => updateUser(u.uid, { planId: 'VIDEO_PRO', durationHours: 720 }, `MAX AI Completo (30 dias) ativado após conferência bancária para ${u.email}.`)}>Ativar após conferir Pix</button>
-                        <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { planId: 'TRIAL', durationHours: 5 }, `Novo teste grátis de 5h concedido para ${u.email}.`)}>Teste 5h</button>
+                        <button disabled={saving} className="action-chip" title="Ative somente depois de confirmar a liquidação do Pix." onClick={() => updateUser(u.uid, { planId: 'BRONZE', durationHours: 720 }, `Bronze (30 dias) ativado após conferência bancária para ${u.email}.`)}>Bronze · R$ 39,90</button>
+                        <button disabled={saving} className="action-chip" title="Ative somente depois de confirmar a liquidação do Pix." onClick={() => updateUser(u.uid, { planId: 'SILVER', durationHours: 720 }, `Prata (30 dias) ativado após conferência bancária para ${u.email}.`)}>Prata · R$ 69,90</button>
+                        <button disabled={saving} className="action-chip" title="Ative somente depois de confirmar a liquidação do Pix." onClick={() => updateUser(u.uid, { planId: 'GOLD', durationHours: 720 }, `Ouro (30 dias) ativado após conferência bancária para ${u.email}.`)}>Ouro · R$ 119,90</button>
+                        <button disabled={saving} className="action-chip pro" title="Ative somente depois de confirmar a liquidação do Pix." onClick={() => updateUser(u.uid, { planId: 'DIAMOND', durationHours: 720 }, `Diamante (30 dias) ativado após conferência bancária para ${u.email}.`)}>Diamante · R$ 180</button>
+                        <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { planId: 'TRIAL', durationHours: 5 }, `Oferta de lançamento de 5h concedida manualmente para ${u.email}.`)}>Teste lançamento · 5h</button>
                         {u.role === 'owner' ? (
                           <button disabled={saving} className="action-chip" onClick={() => updateUser(u.uid, { role: 'client' }, `Permissão atualizada para ${u.email}.`)}>
                             <Shield size={13} /> Tornar cliente

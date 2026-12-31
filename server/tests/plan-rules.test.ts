@@ -159,14 +159,12 @@ test('checar elegibilidade de vídeo não inicia o teste; concluir a geração l
   }
 });
 
-test('perguntas inválidas e recursos fora do plano não iniciam o relógio', async () => {
+test('a oferta de lançamento inclui todos os modos e verificações sem iniciar o relógio', async () => {
   const user = { uid: `test-invalid-first-use-${Date.now()}`, email: 'invalid@local.invalid', role: 'client' as const };
   try {
     await ensureUserAccount(user);
-    await assert.rejects(
-      () => assertModeAccess(user, 'creative'),
-      (error: any) => error.code === 'PLAN_UPGRADE_REQUIRED',
-    );
+    const creativeEligibility = await assertModeAccess(user, 'creative', false);
+    assert.equal(creativeEligibility.subscription.status, 'not_started');
     assert.throws(
       () => validateSoftwareProjectRequest({ title: '', projectType: 'app', objective: 'Descrição válida de pelo menos vinte caracteres.' }),
       (error: any) => error.code === 'INVALID_SOFTWARE_INPUT',

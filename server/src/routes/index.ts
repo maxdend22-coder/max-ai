@@ -10,6 +10,10 @@ import { decryptSicoobConfig, encryptSicoobConfig } from '../services/secureConf
 import { deleteRecord, getRecord, listRecords, listUserChatSessions, listUserSoftwareProjects, setRecord } from '../store.js';
 import {
   assertModeAccess,
+  assertPlanUsageAvailable,
+  consumePlanUsage,
+  isPaidPlanId,
+  publicPlans,
   createPayment,
   getPublicConfig,
   getSubscription,
@@ -26,6 +30,19 @@ const factoryLimiter = createRateLimiter({ windowMs: 60_000, max: 12, keyPrefix:
 const videoLimiter = createRateLimiter({ windowMs: 60_000, max: 10, keyPrefix: 'video' });
 const billingLimiter = createRateLimiter({ windowMs: 60_000, max: 10, keyPrefix: 'billing' });
 
+async function assertActiveProjectSlot(user: { uid: string; role: 'owner' | 'client' }) {
+  if (user.role === 'owner') return;
+  const state = await getSubscription(user as any);
+  const limit = state.plan.maxActiveProjects;
+  if (limit === null) return;
+  const projects = await listUserSoftwareProjects(user.uid);
+  if (projects.length >= limit) {
+    throw Object.assign(new Error(`Seu plano ${state.plan.name} permite até ${limit} projeto(s) ativo(s). Exclua um projeto ou escolha um plano superior para criar outro.`), {
+      status: 402, code: 'PLAN_PROJECT_LIMIT', used: projects.length, limit,
+    });
+  }
+}
+
 function sanitizeFilename(raw: string): string {
   return String(raw || 'projeto')
     .normalize('NFD')
@@ -40,7 +57,21 @@ apiRouter.get('/public-config', async (_req, res) => res.json(await getPublicCon
 apiRouter.get('/billing/status', requireAuth, async (req, res) => {
   const user = (req as AuthedRequest).user!;
   const state = await getSubscription(user);
-  res.json({ role: user.role, email: user.email, subscription: state.subscription, plan: state.plan, paidPriceBRL: env.paidPriceBrl });
+  res.json({ role: user.role, email: user.email, subscription: state.subscription, plan: state.plan, availablePlans: Object.values(publicPlans).filter((plan) => !['TRIAL', 'FREE_EXPIRED'].includes(plan.id)), paidPriceBRL: env.paidPriceBrl });
+});
+
+apiRouter.get('/billing/usage/check', requireAuth, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    const metric = String(req.query.metric || 'interactions');
+    if (metric !== 'interactions' && metric !== 'videos') {
+      return res.status(400).json({ error: 'INVALID_USAGE_METRIC', message: 'Tipo de consumo inválido.' });
+    }
+    const usage = await assertPlanUsageAvailable(user, metric);
+    return res.json(usage);
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ error: error.code || 'USAGE_CHECK_ERROR', message: error.message || 'Não foi possível consultar sua franquia.' });
+  }
 });
 
 /* ---------------- Chat Sessions & AI ---------------- */
@@ -102,6 +133,7 @@ apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (re
       return res.status(400).json({ error: 'INVALID_LOCAL_CHAT_TURN', message: 'A mensagem ou a resposta local está vazia ou excede o limite permitido.' });
     }
     await assertModeAccess(user, 'general');
+    await consumePlanUsage(user, 'interactions', `chat_${randomUUID()}`);
 
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
       role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
@@ -160,8 +192,11 @@ apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, re
     const user = (req as AuthedRequest).user!;
     validateSoftwareProjectRequest(req.body || {});
     await assertModeAccess(user, 'programming', false);
+    await assertPlanUsageAvailable(user, 'interactions');
+    await assertActiveProjectSlot(user);
     const project = await createSoftwareProject(user, req.body || {});
     await assertModeAccess(user, 'programming');
+    await consumePlanUsage(user, 'interactions', `project_${project.projectId}`);
     res.status(201).json(project);
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'SOFTWARE_PROJECT_ERROR', message: error.message || 'Falha ao criar projeto de software.' });
@@ -173,8 +208,11 @@ apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, a
     const user = (req as AuthedRequest).user!;
     validateLocalSoftwareProjectRequest(req.body || {});
     await assertModeAccess(user, 'programming', false);
+    await assertPlanUsageAvailable(user, 'interactions');
+    await assertActiveProjectSlot(user);
     const project = await importLocalSoftwareProject(user, req.body || {});
     await assertModeAccess(user, 'programming');
+    await consumePlanUsage(user, 'interactions', `project_${project.projectId}`);
     res.status(201).json(project);
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'LOCAL_SOFTWARE_IMPORT_ERROR', message: error.message || 'Falha ao importar o projeto gerado localmente.' });
@@ -281,8 +319,9 @@ apiRouter.get('/video/projects', requireAuth, async (req, res) => {
 apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    // Check eligibility without starting the trial: the browser GPU, model load or local generation can still fail.
+    // Check eligibility and remaining video allowance without starting the trial.
     await assertModeAccess(user, 'video', false);
+    await assertPlanUsageAvailable(user, 'videos');
     const attemptId = randomUUID();
     const createdAt = Date.now();
     await setRecord('videoLocalAttempts', attemptId, {
@@ -324,8 +363,9 @@ apiRouter.post('/video/local/complete', requireAuth, videoLimiter, async (req, r
       await deleteRecord('videoLocalAttempts', attemptId);
       return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A autorização de geração expirou. Inicie novamente.' });
     }
-    // Start the five-hour clock only after the local engine returns a completed video.
+    // Start the five-hour clock and consume one video only after the browser returns a completed MP4.
     const state = await assertModeAccess(user, 'video');
+    await consumePlanUsage(user, 'videos', `video_${attemptId}`);
     const completedAt = Date.now();
     await setRecord('videoLocalAttempts', attemptId, {
       uid: user.uid,
@@ -404,9 +444,10 @@ apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
 apiRouter.post('/billing/create-charge', requireAuth, billingLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    if (req.body?.planId !== 'VIDEO_PRO') return res.status(400).json({ error: 'INVALID_PLAN', message: 'Plano não disponível.' });
+    const planId = String(req.body?.planId || '');
+    if (!isPaidPlanId(planId)) return res.status(400).json({ error: 'INVALID_PLAN', message: 'Plano não disponível.' });
     const payerCpf = String(req.body?.payerIdentification?.number || '');
-    res.status(201).json(await createPayment(user.uid, user.email, payerCpf));
+    res.status(201).json(await createPayment(user.uid, user.email, payerCpf, planId));
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'PAYMENT_CREATE_ERROR', message: error.message || 'Não foi possível iniciar o pagamento.' });
   }

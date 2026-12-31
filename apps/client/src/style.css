@@ -833,3 +833,5 @@ body{background:radial-gradient(ellipse at 52% -18%,rgba(35,74,117,.28),transpar
   .launch-offer-heading>strong{font-size:24px}
   .launch-offer-benefits{grid-template-columns:1fr}
 }
+
+.desktop-installer-download{margin-top:10px;text-decoration:none;width:100%;}

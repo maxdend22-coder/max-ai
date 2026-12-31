@@ -718,7 +718,7 @@ export default function App() {
               <button className="link" type="button" onClick={() => { setRegister(!register); setAuthError(''); setAuthNotice(''); }}>{register ? t('Já tenho conta? Entrar') : t('Criar conta gratuita')}</button>
             </>
           )}
-          <p className="tiny muted">Sua central de criação: inteligência, voz, vídeos, sites, SaaS e aplicativos.</p>
+          <p className="tiny muted">Sua central de criação: inteligência, voz, chat, programação, sites, SaaS e aplicativos.</p>
         </div>
       </div>
     );
@@ -837,7 +837,7 @@ export default function App() {
                 <span>
                   {subscription.planId === 'TRIAL'
                     ? subscription.status === 'not_started'
-                      ? t('Seu teste de 5 horas começa na primeira pergunta ou tarefa.')
+                      ? t('A contagem começa quando uma tarefa real termina com sucesso.')
                       : `Teste grátis: aproximadamente ${trialRemaining} min restantes`
                     : ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO'].includes(subscription.planId)
                       ? `Assinatura ativa até ${new Date(subscription.expiresAt).toLocaleString(locale)}`
@@ -1132,7 +1132,7 @@ export default function App() {
                     {subscription?.planId === 'TRIAL'
                       ? subscription.status === 'not_started'
                         ? 'Sua oferta de lançamento está disponível. As cinco horas começam na primeira tarefa real.'
-                        : 'Acesso completo gratuito por cinco horas. Restam aproximadamente ' + trialRemaining + ' minuto(s).'
+                        : 'Chat e programação gratuitos por cinco horas. Restam aproximadamente ' + trialRemaining + ' minuto(s).'
                       : ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO'].includes(subscription?.planId)
                         ? 'Assinatura ativa até ' + (subscription?.expiresAt ? new Date(subscription.expiresAt).toLocaleString(locale) : '—')
                         : 'Seu período de avaliação terminou. Escolha um dos planos para continuar.'}

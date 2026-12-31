@@ -72,9 +72,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $installer = "apps/client/public/downloads/TavunorAI-Windows-Setup.exe"
+          $savedInstaller = Join-Path $env:RUNNER_TEMP "TavunorAI-Windows-Setup.exe"
+          Copy-Item $installer $savedInstaller -Force
+
+          git fetch origin feature/local-ai-engines
+          git checkout -B feature/local-ai-engines origin/feature/local-ai-engines
+          git reset --hard origin/feature/local-ai-engines
+
+          New-Item -ItemType Directory -Force "apps/client/public/downloads" | Out-Null
+          Copy-Item $savedInstaller $installer -Force
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/client/public/downloads/TavunorAI-Windows-Setup.exe
+          git add $installer
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
             "O instalador publicado já corresponde ao artefato atual." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append

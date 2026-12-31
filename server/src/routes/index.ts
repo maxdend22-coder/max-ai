@@ -322,91 +322,35 @@ apiRouter.get('/software/projects/:projectId/export', requireAuth, async (req, r
 apiRouter.post('/video/projects', requireAuth, videoLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
+    // The account must have an available video allowance before contacting the paid provider.
+    await assertModeAccess(user, 'video', false);
+    await assertPlanUsageAvailable(user, 'videos');
     const project = await createVideoProject(user, req.body || {});
-    res.status(202).json(project);
+    // Start the launch trial and debit one video only after the provider returns a completed asset.
+    await assertModeAccess(user, 'video');
+    await consumePlanUsage(user, 'videos', `video_${project.projectId}`);
+    return res.status(201).json(project);
   } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'VIDEO_ERROR', message: error.message || 'Falha ao criar projeto.' });
+    return res.status(error.status || 500).json({
+      error: error.code || 'CLOUD_VIDEO_ERROR',
+      message: error.message || 'Não foi possível gerar o vídeo na nuvem.',
+    });
   }
 });
 
 apiRouter.get('/video/projects', requireAuth, async (req, res) => {
   const user = (req as AuthedRequest).user!;
-  res.json(await getProjectsForUser(user.uid));
+  return res.json(await getProjectsForUser(user.uid));
 });
 
-apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, res) => {
-  try {
-    const user = (req as AuthedRequest).user!;
-    // Check eligibility and remaining video allowance without starting the trial.
-    await assertModeAccess(user, 'video', false);
-    await assertPlanUsageAvailable(user, 'videos');
-    const attemptId = randomUUID();
-    const createdAt = Date.now();
-    await setRecord('videoLocalAttempts', attemptId, {
-      uid: user.uid,
-      status: 'authorized',
-      createdAt,
-      // Browser-local inference can be slow on modest devices; allow a full day for completion/reconnect.
-      expiresAt: createdAt + 24 * 60 * 60 * 1000,
-    }, false);
-    res.json({ ok: true, provider: 'wan21-webgpu-local', attemptId });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_ACCESS_ERROR', message: error.message || 'Não foi possível autorizar a geração local.' });
-  }
+apiRouter.post('/video/local/authorize', requireAuth, async (_req, res) => {
+  return res.status(410).json({ error: 'LOCAL_VIDEO_DISABLED', message: 'A MAX AI gera vídeos pela nuvem; o cliente não baixa modelos nem processa vídeo no aparelho.' });
 });
-
-apiRouter.post('/video/local/complete', requireAuth, videoLimiter, async (req, res) => {
-  try {
-    const user = (req as AuthedRequest).user!;
-    const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
-    if (!attemptId) return res.status(400).json({ error: 'VIDEO_ATTEMPT_REQUIRED', message: 'Identificador de geração ausente.' });
-    const attempt = await getRecord('videoLocalAttempts', attemptId);
-    if (!attempt || attempt.uid !== user.uid) {
-      return res.status(404).json({ error: 'VIDEO_ATTEMPT_NOT_FOUND', message: 'Tentativa de geração não encontrada.' });
-    }
-    const now = Date.now();
-    // A completed attempt is idempotent for seven days. If the response was lost,
-    // the browser can reconnect and retry without consuming a second task or trial.
-    if (attempt.status === 'completed') {
-      if (now > Number(attempt.expiresAt || 0)) {
-        await deleteRecord('videoLocalAttempts', attemptId);
-        return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A confirmação antiga expirou.' });
-      }
-      return res.json({ ok: true, alreadyCompleted: true, subscription: attempt.subscription });
-    }
-    if (attempt.status !== 'authorized') {
-      return res.status(404).json({ error: 'VIDEO_ATTEMPT_NOT_FOUND', message: 'Tentativa de geração não encontrada.' });
-    }
-    if (now > Number(attempt.expiresAt || 0)) {
-      await deleteRecord('videoLocalAttempts', attemptId);
-      return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A autorização de geração expirou. Inicie novamente.' });
-    }
-    // Start the five-hour clock and consume one video only after the browser returns a completed MP4.
-    const state = await assertModeAccess(user, 'video');
-    await consumePlanUsage(user, 'videos', `video_${attemptId}`);
-    const completedAt = Date.now();
-    await setRecord('videoLocalAttempts', attemptId, {
-      uid: user.uid,
-      status: 'completed',
-      createdAt: attempt.createdAt || completedAt,
-      completedAt,
-      expiresAt: completedAt + 7 * 24 * 60 * 60 * 1000,
-      subscription: state.subscription,
-    }, false);
-    res.json({ ok: true, alreadyCompleted: false, subscription: state.subscription });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_COMPLETION_ERROR', message: error.message || 'Não foi possível confirmar a geração local.' });
-  }
+apiRouter.post('/video/local/complete', requireAuth, async (_req, res) => {
+  return res.status(410).json({ error: 'LOCAL_VIDEO_DISABLED', message: 'A geração local de vídeo foi desativada.' });
 });
-
-apiRouter.post('/video/local/cancel', requireAuth, videoLimiter, async (req, res) => {
-  const user = (req as AuthedRequest).user!;
-  const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
-  if (!attemptId) return res.json({ ok: true });
-  const attempt = await getRecord('videoLocalAttempts', attemptId);
-  // Cancellation only removes an unfinished authorization; it must not undo a completed task.
-  if (attempt?.uid === user.uid && attempt.status === 'authorized') await deleteRecord('videoLocalAttempts', attemptId);
-  return res.json({ ok: true });
+apiRouter.post('/video/local/cancel', requireAuth, async (_req, res) => {
+  return res.status(410).json({ error: 'LOCAL_VIDEO_DISABLED', message: 'A geração local de vídeo foi desativada.' });
 });
 
 apiRouter.delete('/video/projects/:projectId', requireAuth, async (req, res) => {
@@ -451,11 +395,11 @@ apiRouter.get('/video/projects/:projectId/download', requireAuth, async (req, re
 
 apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
   res.json({
-    provider: 'sicoob',
+    provider: 'customer-payment-gateways',
     available: false,
     ready: false,
     requiresPayerIdentification: false,
-    message: 'A integração Pix direta com o Sicoob ainda não foi implementada e homologada.',
+    message: 'Os meios de pagamento dos clientes serão disponibilizados conforme país e região. Cada cliente poderá usar o próprio banco ou meio compatível; o Sicoob é exclusivo do painel privado do proprietário.',
   });
 });
 

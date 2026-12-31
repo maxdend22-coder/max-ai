@@ -95,6 +95,7 @@ function buildNextPaidSubscription(
   oldSubscription: Data,
   paymentId: string,
   durationHours: number,
+  planId: string,
   now: number,
 ): Data | null {
   const processedPaymentIds = Array.isArray(oldSubscription.processedPaymentIds)
@@ -102,18 +103,21 @@ function buildNextPaidSubscription(
     : [];
   if (processedPaymentIds.includes(paymentId) || oldSubscription.lastPaymentId === paymentId) return null;
 
-  const priorExpiry = oldSubscription.planId === 'VIDEO_PRO' && oldSubscription.status === 'active'
+  const sameTier = oldSubscription.planId === planId
+    || (planId === 'DIAMOND' && oldSubscription.planId === 'VIDEO_PRO');
+  const priorExpiry = sameTier && oldSubscription.status === 'active'
     ? Number(oldSubscription.expiresAt || 0)
     : 0;
   const baseTime = Math.max(now, Number.isFinite(priorExpiry) ? priorExpiry : 0);
   return {
-    planId: 'VIDEO_PRO',
+    planId,
     status: 'active',
     startedAt: priorExpiry > now ? Number(oldSubscription.startedAt || now) : now,
     expiresAt: baseTime + durationHours * 60 * 60 * 1000,
     lastPaymentId: paymentId,
     processedPaymentIds: [...processedPaymentIds, paymentId],
-    cycle: Number(oldSubscription.cycle || 0),
+    cycle: Number(oldSubscription.cycle || 0) + 1,
+    usage: { interactions: 0, videos: 0 },
   };
 }
 
@@ -126,17 +130,22 @@ export async function activatePaidSubscription(
   uid: string,
   paymentId: string,
   durationHours: number,
+  planId = 'DIAMOND',
 ): Promise<boolean> {
-  if (!uid || !paymentId || !Number.isInteger(durationHours) || durationHours < 1 || durationHours > 8760) {
+  if (!uid || !paymentId || !Number.isInteger(durationHours) || durationHours < 1 || durationHours > 8760
+      || !['BRONZE','SILVER','GOLD','DIAMOND','VIDEO_PRO'].includes(planId)) {
     throw new Error('Dados inválidos para ativar a assinatura paga.');
   }
 
+  const normalizedPlanId = planId === 'VIDEO_PRO' ? 'DIAMOND' : planId;
+
   if (supabaseReady) {
-    return supabaseRequest<boolean>('rpc/max_ai_activate_paid_plan', {
+    return supabaseRequest<boolean>('rpc/max_ai_activate_plan', {
       method: 'POST',
       body: JSON.stringify({
         p_uid: uid,
         p_payment_id: paymentId,
+        p_plan_id: normalizedPlanId,
         p_duration_hours: durationHours,
       }),
       headers: { prefer: 'return=representation' },
@@ -156,8 +165,8 @@ export async function activatePaidSubscription(
       if (activationSnapshot.exists) return false;
       if (!userSnapshot.exists) throw new Error('Conta do usuário não encontrada para ativar a assinatura.');
       const current = (userSnapshot.data() as Data)?.subscription || {};
-      const next = buildNextPaidSubscription(current, paymentId, durationHours, now);
-      transaction.create(activationRef, { uid, paymentId, activatedAt: now });
+      const next = buildNextPaidSubscription(current, paymentId, durationHours, normalizedPlanId, now);
+      transaction.create(activationRef, { uid, paymentId, planId: normalizedPlanId, activatedAt: now });
       if (!next) return false;
       transaction.set(userRef, { subscription: next }, { merge: true });
       return true;
@@ -172,11 +181,84 @@ export async function activatePaidSubscription(
     const user = database.users[uid];
     if (!user) throw new Error('Conta do usuário não encontrada para ativar a assinatura.');
     const current = user.subscription || {};
-    const next = buildNextPaidSubscription(current, paymentId, durationHours, now);
-    database.integrations[activationRecordId] = { uid, paymentId, activatedAt: now };
+    const next = buildNextPaidSubscription(current, paymentId, durationHours, normalizedPlanId, now);
+    database.integrations[activationRecordId] = { uid, paymentId, planId: normalizedPlanId, activatedAt: now };
     if (next) user.subscription = next;
     await writeLocal(database);
     return Boolean(next);
+  });
+}
+
+export async function consumeStoredPlanUsage(
+  uid: string,
+  metric: 'interactions' | 'videos',
+  limit: number,
+  idempotencyKey: string,
+): Promise<{ allowed: boolean; duplicate?: boolean; used?: number; limit?: number; reason?: string }> {
+  if (!uid || !['interactions', 'videos'].includes(metric)
+      || !Number.isInteger(limit) || limit < 1
+      || !idempotencyKey || idempotencyKey.length > 128) {
+    throw new Error('Dados inválidos para consumir a franquia do plano.');
+  }
+
+  if (supabaseReady) {
+    return supabaseRequest<{ allowed: boolean; duplicate?: boolean; used?: number; limit?: number; reason?: string }>(
+      'rpc/max_ai_consume_usage',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          p_uid: uid,
+          p_metric: metric,
+          p_limit: limit,
+          p_idempotency_key: idempotencyKey,
+        }),
+        headers: { prefer: 'return=representation' },
+      },
+    );
+  }
+
+  const ledgerId = 'usage_' + idempotencyKey;
+  if (firestore) {
+    const userRef = firestore.collection('users').doc(uid);
+    const ledgerRef = firestore.collection('integrations').doc(ledgerId);
+    return firestore.runTransaction(async (transaction) => {
+      const [ledgerSnapshot, userSnapshot] = await Promise.all([
+        transaction.get(ledgerRef),
+        transaction.get(userRef),
+      ]);
+      if (!userSnapshot.exists) throw new Error('Conta do usuário não encontrada para consumir a franquia.');
+      const user = userSnapshot.data() as Data;
+      const subscription = user.subscription || {};
+      const usage = subscription.usage || {};
+      const used = Math.max(0, Number(usage[metric] || 0));
+      if (ledgerSnapshot.exists) return { allowed: true, duplicate: true, used, limit };
+      if (used >= limit) return { allowed: false, duplicate: false, used, limit, reason: 'PLAN_QUOTA_EXCEEDED' };
+      transaction.create(ledgerRef, { uid, metric, consumedAt: Date.now() });
+      transaction.set(userRef, {
+        subscription: { ...subscription, usage: { ...usage, [metric]: used + 1 } },
+      }, { merge: true });
+      return { allowed: true, duplicate: false, used: used + 1, limit };
+    });
+  }
+
+  return withLocalLock(async () => {
+    const database = await readLocal();
+    database.users ||= {};
+    database.integrations ||= {};
+    if (database.integrations[ledgerId]) {
+      const used = Math.max(0, Number(database.users[uid]?.subscription?.usage?.[metric] || 0));
+      return { allowed: true, duplicate: true, used, limit };
+    }
+    const user = database.users[uid];
+    if (!user) throw new Error('Conta do usuário não encontrada para consumir a franquia.');
+    const subscription = user.subscription || {};
+    const usage = subscription.usage || {};
+    const used = Math.max(0, Number(usage[metric] || 0));
+    if (used >= limit) return { allowed: false, duplicate: false, used, limit, reason: 'PLAN_QUOTA_EXCEEDED' };
+    database.integrations[ledgerId] = { uid, metric, consumedAt: Date.now() };
+    user.subscription = { ...subscription, usage: { ...usage, [metric]: used + 1 } };
+    await writeLocal(database);
+    return { allowed: true, duplicate: false, used: used + 1, limit };
   });
 }
 

@@ -6,11 +6,11 @@ A MAX AI usará **a conta Sicoob do proprietário como conta recebedora** por me
 
 O cliente poderá autorizar e pagar pelo aplicativo do banco ou instituição participante do Pix que utiliza. O banco do pagador não precisa ser Sicoob. O valor liquidado é destinado à conta recebedora Sicoob cadastrada para a MAX AI.
 
-O objetivo comercial é uma mensalidade recorrente via Pix Automático, com autorização prévia do pagador no banco dele. Caso o Sicoob não habilite Pix Automático para a conta do proprietário, não ativar cobrança recorrente sem alternativa oficialmente aprovada.
+O objetivo comercial é oferecer quatro níveis pagos de 30 dias via Pix Automático, com autorização prévia do pagador no banco dele. A oferta de lançamento gratuita de 5 horas não gera cobrança nem exige cartão. Consulte os limites e as regras em `docs/PLANOS_E_OFERTA_DE_LANCAMENTO.md`. Caso o Sicoob não habilite Pix Automático para a conta do proprietário, não ativar cobrança recorrente sem alternativa oficialmente aprovada.
 
 ## Fluxo esperado do cliente
 
-1. O cliente escolhe MAX AI Completo por R$ 180 a cada 30 dias.
+1. O cliente escolhe um dos quatro planos MAX AI (Bronze R$ 39,90, Prata R$ 69,90, Ouro R$ 119,90 ou Diamante R$ 180) por 30 dias.
 2. A plataforma cria uma solicitação de autorização de recorrência no Pix Automático, vinculada ao recebedor Sicoob.
 3. O cliente autoriza a recorrência no banco ou instituição que usa para pagar; só então as cobranças mensais podem ocorrer conforme o consentimento.
 4. A liquidação é recebida na conta Sicoob do proprietário; o backend recebe os eventos e concilia cada cobrança.

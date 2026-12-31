@@ -24,7 +24,7 @@ export type SoftwareProject = {
   runInstructions: string[];
   deployInstructions: string[];
   limitations: string[];
-  generationMode: 'demo-template' | 'local-qwen';
+  generationMode: 'cloud-ai';
   status: 'generated';
   createdAt: number;
   updatedAt: number;
@@ -101,7 +101,7 @@ export function validateLocalSoftwareProjectRequest(rawInput: { title?: unknown;
   let generated: unknown = rawInput.generated;
   if (typeof generated === 'string') {
     try { generated = parseModelJson(generated); }
-    catch { throw Object.assign(new Error('O Qwen local não retornou um projeto estruturado válido.'), { status: 400, code: 'INVALID_LOCAL_GENERATION' }); }
+    catch { throw Object.assign(new Error('A IA na nuvem não retornou um projeto estruturado válido.'), { status: 400, code: 'INVALID_CLOUD_GENERATION' }); }
   }
   if (!generated || typeof generated !== 'object' || Array.isArray(generated)) {
     throw Object.assign(new Error('O Qwen local não retornou um projeto estruturado válido.'), { status: 400, code: 'INVALID_LOCAL_GENERATION' });
@@ -135,7 +135,7 @@ function normalizeGenerated(data: any): Pick<SoftwareProject, 'summary' | 'archi
   };
 }
 
-export async function importLocalSoftwareProject(user: AuthUser, rawInput: {
+export async function createCloudSoftwareProject(user: AuthUser, rawInput: {
   title?: unknown; projectType?: unknown; objective?: unknown; audience?: unknown; features?: unknown; stack?: unknown; generated?: unknown;
 }): Promise<SoftwareProject> {
   const title = cleanText(rawInput.title, 90);
@@ -161,7 +161,7 @@ export async function importLocalSoftwareProject(user: AuthUser, rawInput: {
   const now = Date.now();
   const project: SoftwareProject = {
     projectId: randomUUID(), uid: user.uid, email: user.email, title, projectType, objective, audience, features, stack,
-    ...normalized, generationMode: 'local-qwen', status: 'generated', createdAt: now, updatedAt: now,
+    ...normalized, generationMode: 'cloud-ai', status: 'generated', createdAt: now, updatedAt: now,
   };
   await setRecord('softwareProjects', project.projectId, project as any, false);
   return project;
@@ -171,7 +171,7 @@ export async function createSoftwareProject(_user: AuthUser, _rawInput: {
   title?: unknown; projectType?: unknown; objective?: unknown; audience?: unknown; features?: unknown; stack?: unknown;
 }): Promise<SoftwareProject> {
   throw Object.assign(
-    new Error('A geração em nuvem foi removida. Conecte o MAX AI Local e use Qwen (Ollama) para criar projetos sem chave de API.'),
+    new Error('A geração local foi removida. Use a Fábrica de Projetos, que gera o código nos servidores da MAX AI.'),
     { status: 410, code: 'LOCAL_AI_REQUIRED' },
   );
 }

@@ -423,22 +423,24 @@ export function getIntegrationsStatus() {
           : 'Cadastre seu e-mail em OWNER_EMAILS para proteger o acesso administrativo em produção.',
       },
       {
-        id: 'local-ai',
-        name: 'Qwen local (Ollama)',
+        id: 'cloud-ai',
+        name: 'MAX AI Cloud Inference (Cloudflare Workers AI)',
         category: 'Inteligência Artificial',
-        configured: false,
-        mode: 'per-device',
-        requiredEnv: [],
-        note: 'A MAX AI não usa chaves de API para inteligência artificial. Cada cliente conecta o MAX AI Local e executa Qwen no próprio computador; o painel não vê modelos instalados nos dispositivos dos clientes.',
+        configured: Boolean(env.aiInferenceUrl && env.aiInferenceToken),
+        mode: env.aiInferenceUrl && env.aiInferenceToken ? 'cloud-server-to-server' : 'missing',
+        requiredEnv: ['MAX_AI_INFERENCE_URL', 'MAX_AI_INFERENCE_TOKEN (somente backend)'],
+        note: env.aiInferenceUrl && env.aiInferenceToken
+          ? 'Chat geral e programação executados em modelos hospedados na nuvem. Segredo entre servidor e servidor; clientes não fornecem chaves nem instalam modelos.'
+          : 'Configure o endpoint privado e o segredo no backend da MAX AI.',
       },
       {
-        id: 'wan21-webgpu-local',
-        name: 'Wan 2.1 (WebGPU no navegador)',
+        id: 'cloud-video',
+        name: 'Vidu Q3 Turbo (Cloudflare AI Gateway)',
         category: 'Geração de vídeo',
-        configured: true,
-        mode: 'browser-local-webgpu',
-        requiredEnv: [],
-        note: 'O Estúdio de Vídeos já inclui o motor Wan 2.1 T2V no navegador e exporta MP4 no aparelho, sem ComfyUI, Ollama, agente desktop ou chave de API. Cada cliente ainda precisa de WebGPU, codificação compatível e espaço/memória para baixar o modelo (~6,7 GB); a validação final em aparelhos físicos permanece obrigatória.',
+        configured: Boolean(env.aiInferenceUrl && env.aiInferenceToken),
+        mode: env.aiInferenceUrl && env.aiInferenceToken ? 'cloud-gateway' : 'missing',
+        requiredEnv: ['MAX_AI_INFERENCE_URL', 'MAX_AI_INFERENCE_TOKEN'],
+        note: 'O Estúdio envia a solicitação ao backend, que usa Vidu Q3 Turbo hospedado na nuvem. A conta Cloudflare AI Gateway precisa de créditos pré-pagos para concluir gerações; clientes não precisam de chaves ou downloads.',
       },
       {
         id: 'sicoob',
@@ -475,8 +477,8 @@ export async function getPublicConfig() {
     trial: { hours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds },
     paid: { priceBRL: env.paidPriceBrl, durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds },
     launchOffer: { enabled: true, hours: env.freeTrialHours, requiresPaymentMethod: false, limits: { interactions: null, videos: null, projects: null } },
-    videoMode: 'wan21-webgpu-local',
-    aiMode: 'local-only',
+    videoMode: 'cloudflare-vidu-q3-turbo',
+    aiMode: env.aiInferenceUrl && env.aiInferenceToken ? 'cloud-hosted' : 'unconfigured',
   };
 }
 

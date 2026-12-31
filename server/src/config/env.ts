@@ -40,6 +40,8 @@ export const env = {
   supabaseStoreBridgeUrl: process.env.SUPABASE_STORE_BRIDGE_URL || '',
   supabaseStoreBridgeToken: process.env.SUPABASE_STORE_BRIDGE_TOKEN || '',
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+  aiInferenceUrl: (process.env.MAX_AI_INFERENCE_URL || '').replace(/\/$/, ''),
+  aiInferenceToken: process.env.MAX_AI_INFERENCE_TOKEN || '',
   // AES-256-GCM key for Owner-only Sicoob account details. Keep as a Vercel Secret; never prefix with VITE_.
   sicoobConfigEncryptionKey: process.env.SICOOB_CONFIG_ENCRYPTION_KEY || '',
   authProvider: (process.env.AUTH_PROVIDER || 'firebase').toLowerCase(),

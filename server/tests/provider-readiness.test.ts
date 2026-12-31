@@ -10,6 +10,6 @@ test('video generation rejects legacy cloud provider and requires browser-local 
       prompt: 'A short cinematic test scene.',
       targetDurationSeconds: 5,
     }),
-    (error: any) => error.status === 410 && error.code === 'LOCAL_VIDEO_REQUIRED',
+    (error: any) => error.status === 503 && error.code === 'CLOUD_AI_NOT_CONFIGURED',
   );
 });

@@ -2,7 +2,7 @@
   "name": "max-ia-platform",
   "version": "1.1.0",
   "private": true,
-  "description": "Plataforma MAX AI: aplicativo cliente, painel do proprietário, API e agente local.",
+  "description": "Plataforma MAX AI: aplicativo Cliente, Painel privado do Proprietário e API de inferência na nuvem.",
   "workspaces": [
     "apps/client",
     "apps/owner",
@@ -18,12 +18,7 @@
     "build:replit": "npm run build --workspace @max-ia/client && VITE_BASE_PATH=/owner/ npm run build --workspace @max-ia/owner && npm run build --workspace @max-ia/server",
     "start:replit": "SERVE_STATIC=true npm run start --workspace @max-ia/server",
     "test": "npm run test --workspace @max-ia/server",
-    "start:api": "npm run start --workspace @max-ia/server",
-    "start:local-agent": "npm run start --workspace @max-ia/local-agent",
-    "check:local-agent": "npm run check --workspace @max-ia/local-agent",
-    "test:local-agent": "npm run test --workspace @max-ia/local-agent",
-    "desktop:local-agent": "npm run desktop:dev --workspace @max-ia/local-agent",
-    "build:local-agent:win": "npm run desktop:build:win --workspace @max-ia/local-agent"
+    "start:api": "npm run start --workspace @max-ia/server"
   },
   "overrides": {
     "@electron/rebuild": {

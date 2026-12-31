@@ -70,10 +70,19 @@ Até essa homologação, não anunciar pagamento automático global como dispon�
 ## Outros bloqueadores de lançamento
 
 - [ ] Tornar o repositório GitHub `max-ai` privado e confirmar as integrações de deploy após a mudança.
-- [ ] Concluir testes físicos do Qwen/Ollama no Windows e do Wan 2.1/WebGPU/MP4 em dispositivos reais compatíveis.
+- [ ] Validar o aplicativo Cliente em navegadores e no empacotamento Windows como cliente online; nenhum modelo, agente local, Ollama, chave de API ou download de IA pode ser exigido do usuário.
+- [ ] Habilitar créditos pré-pagos e forma de pagamento da conta Cloudflare AI Gateway; depois homologar a geração real de Vidu Q3 Turbo (2 s / 540p), latência, armazenamento do vídeo e consumo idempotente.
 - [ ] Concluir revisão de segurança, dependências e artifacts históricos do Owner.
 - [ ] Publicar termos de uso, privacidade, suporte, cancelamento/reembolso e política de uso justo.
 - [ ] Confirmar a identidade visual e a apresentação comercial finais nos builds publicados.
+
+## Arquitetura obrigatória de IA hospedada na nuvem
+
+- Chat geral e programação chamam modelos hospedados via Cloudflare Workers AI a partir de um Worker privado; o backend Vercel autentica a chamada servidor-a-servidor.
+- O Cliente não recebe tokens de provedores, não conecta chaves próprias, não baixa modelos e não instala Ollama, ComfyUI ou agente auxiliar.
+- O aplicativo Windows, quando empacotado, será apenas uma interface de acesso à plataforma online MAX AI. Não executará modelos de IA localmente.
+- A geração de vídeo usa Vidu Q3 Turbo via AI Gateway hospedado; atualmente o saldo do Gateway está zerado e a geração retorna indisponibilidade de cobrança até o Proprietário configurar créditos e forma de pagamento.
+- Sicoob é somente a instituição bancária do Proprietário. Seus dados e ações ficam exclusivamente no Painel do Proprietário; não é método obrigatório nem checkout para clientes.
 
 ## Regra de liberação
 

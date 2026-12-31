@@ -59,9 +59,9 @@ app.get('/health', async (_req, res) => {
     authConfigured: env.authProvider === 'supabase'
       ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
       : firebaseAdminReady,
-    videoMode: 'wan21-webgpu-local',
-    videoExecution: 'browser-local-webgpu',
-    aiMode: 'local-only',
+    videoMode: 'cloudflare-vidu-q3-turbo',
+    videoExecution: 'cloud-server-worker',
+    aiMode: 'cloud-hosted',
     time: new Date().toISOString(),
   });
 });

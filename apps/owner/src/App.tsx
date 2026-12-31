@@ -343,7 +343,7 @@ export default function App() {
           {data && view === 'overview' && (
             <>
               <div className="stat-grid">
-                <div className="stat-card"><div className="stat-icon cyan"><Users size={19} /></div><small>CONTAS CADASTRADAS</small><strong>{data.stats.users}</strong><span>{data.stats.activeProUsers || 0} MAX AI Completo • {data.stats.suspendedUsers || 0} suspenso(s)</span></div>
+                <div className="stat-card"><div className="stat-icon cyan"><Users size={19} /></div><small>CONTAS CADASTRADAS</small><strong>{data.stats.users}</strong><span>{data.stats.activePaidUsers || 0} assinante(s) pago(s) • {data.stats.suspendedUsers || 0} suspenso(s)</span></div>
                 <div className="stat-card"><div className="stat-icon violet"><Film size={19} /></div><small>PROJETOS DE VÍDEO</small><strong>{data.stats.projects}</strong><span>Projetos registrados</span></div>
                 <div className="stat-card"><div className="stat-icon violet"><Code2 size={19} /></div><small>PROJETOS DE SOFTWARE</small><strong>{data.stats.softwareProjects || 0}</strong><span>Sites, SaaS e aplicativos</span></div>
                 <div className="stat-card"><div className="stat-icon amber"><Banknote size={19} /></div><small>PAGAMENTOS PENDENTES</small><strong>{data.stats.pendingPayments}</strong><span>{data.stats.configuredIntegrations}/{data.stats.totalIntegrations} integrações ativas</span></div>

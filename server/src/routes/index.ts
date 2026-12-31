@@ -21,7 +21,8 @@ import {
   getIntegrationsStatus,
 } from '../services/subscription.js';
 import { createVideoProject, getProjectsForUser } from '../services/videoOrchestrator.js';
-import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, validateSoftwareProjectRequest, validateLocalSoftwareProjectRequest, type SoftwareProject } from '../services/softwareBuilder.js';
+import { generateCloudText } from '../services/cloudAi.js';
+import { createCloudSoftwareProject, exportSoftwareProject, validateSoftwareProjectRequest, type SoftwareProject } from '../services/softwareBuilder.js';
 
 export const apiRouter = Router();
 
@@ -124,100 +125,83 @@ apiRouter.delete('/chat/sessions/:sessionId', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (req, res) => {
+apiRouter.post('/chat/sessions/message', requireAuth, aiLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    const prompt = String(req.body?.message || '').trim();
-    const answer = String(req.body?.answer || '').trim();
-    if (!prompt || prompt.length > 30000 || !answer || answer.length > 50000) {
-      return res.status(400).json({ error: 'INVALID_LOCAL_CHAT_TURN', message: 'A mensagem ou a resposta local está vazia ou excede o limite permitido.' });
-    }
-    await assertModeAccess(user, 'general');
-    await consumePlanUsage(user, 'interactions', `chat_${randomUUID()}`);
-
-    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
-      role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
-      content: String(entry.content || '').slice(0, 10000),
+    const prompt = String(req.body?.prompt || req.body?.message || '').trim();
+    if (!prompt || prompt.length > 30000) return res.status(400).json({ error: 'INVALID_PROMPT', message: 'Escreva uma mensagem de até 30.000 caracteres.' });
+    const mode = ['general', 'programming', 'creative', 'master'].includes(req.body?.mode) ? req.body.mode as 'general' | 'programming' | 'creative' | 'master' : 'general';
+    await assertModeAccess(user, mode === 'programming' ? 'programming' : 'general', false);
+    await assertPlanUsageAvailable(user, 'interactions');
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-12).map((entry: any) => ({
+      role: entry?.role === 'assistant' ? 'assistant' as const : 'user' as const,
+      content: String(entry?.content || '').slice(0, 8000),
     })) : [];
-    const now = Date.now();
+    const result = await generateCloudText({ prompt, history, mode });
+    const answer = String(result.text || '').trim();
+    if (!answer) throw Object.assign(new Error('A IA na nuvem não retornou uma resposta válida.'), { status: 502, code: 'EMPTY_AI_RESPONSE' });
     let sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim().slice(0, 80) : '';
     let existing: any = null;
-
     if (sessionId) {
       existing = await getRecord('chatSessions', sessionId);
-      if (!existing || existing.uid !== user.uid) {
-        sessionId = '';
-        existing = null;
-      }
+      if (!existing || existing.uid !== user.uid) { sessionId = ''; existing = null; }
     }
-
+    const now = Date.now();
     const turn = [
       { role: 'user', content: prompt, at: now },
-      { role: 'assistant', content: answer, provider: 'ollama-local', model: 'qwen2.5-coder:7b', at: Date.now() },
+      { role: 'assistant', content: answer, provider: 'cloudflare-workers-ai', mode, at: Date.now() },
     ];
     if (existing && sessionId) {
-      const previousMessages = Array.isArray(existing.messages) ? existing.messages : [];
-      const updatedMessages = [...previousMessages, ...turn].slice(-100);
-      const title = existing.title === 'Nova conversa' || !existing.title ? prompt.slice(0, 60) : existing.title;
-      await setRecord('chatSessions', sessionId, { title, messages: updatedMessages, updatedAt: Date.now() }, true);
+      const prior = Array.isArray(existing.messages) ? existing.messages : [];
+      const title = !existing.title || existing.title === 'Nova conversa' ? prompt.slice(0, 60) : existing.title;
+      await setRecord('chatSessions', sessionId, { title, messages: [...prior, ...turn].slice(-100), updatedAt: Date.now() }, true);
     } else {
       sessionId = randomUUID();
-      const title = prompt.slice(0, 60) || 'Conversa local';
-      const messages = [
-        ...history,
-        ...turn,
-      ].slice(-100);
-      await setRecord('chatSessions', sessionId, {
-        sessionId, uid: user.uid, title, messages, createdAt: now, updatedAt: Date.now(),
-      }, false);
+      await setRecord('chatSessions', sessionId, { sessionId, uid: user.uid, title: prompt.slice(0, 60) || 'Nova conversa', messages: turn, createdAt: now, updatedAt: Date.now() }, false);
     }
-
-    res.json({ sessionId, provider: 'ollama-local', model: 'qwen2.5-coder:7b', text: answer });
+    await consumePlanUsage(user, 'interactions', 'chat_' + randomUUID());
+    return res.json({ sessionId, answer, provider: result.provider, mode });
   } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_CHAT_PERSIST_ERROR', message: error.message || 'Não foi possível salvar a resposta da IA local.' });
+    return res.status(error.status || 500).json({ error: error.code || 'CLOUD_AI_ERROR', message: error.message || 'Não foi possível concluir sua solicitação com a IA na nuvem.' });
   }
 });
 
-apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (_req, res) => {
-  return res.status(410).json({
-    error: 'CLOUD_AI_REMOVED',
-    message: 'A MAX AI não usa provedores de IA em nuvem. Conecte o MAX AI Local e use Qwen (Ollama) neste computador.',
-  });
-});
+apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (_req, res) => res.status(410).json({
+  error: 'LEGACY_AI_ROUTE', message: 'Use /api/chat/sessions/message. A inferência é executada no backend da MAX AI.',
+}));
 
 /* ---------------- Software Builder / Project Factory ---------------- */
 
 apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
-    validateSoftwareProjectRequest(req.body || {});
+    const input = validateSoftwareProjectRequest(req.body || {});
     await assertModeAccess(user, 'programming', false);
     await assertPlanUsageAvailable(user, 'interactions');
     await assertActiveProjectSlot(user);
-    const project = await createSoftwareProject(user, req.body || {});
-    await assertModeAccess(user, 'programming');
-    await consumePlanUsage(user, 'interactions', `project_${project.projectId}`);
-    res.status(201).json(project);
+    const audience = String(req.body?.audience || '').trim().slice(0, 600);
+    const features = Array.isArray(req.body?.features) ? req.body.features.slice(0, 12).map((v: unknown) => String(v).slice(0, 140)) : String(req.body?.features || '').slice(0, 1800);
+    const stack = String(req.body?.stack || 'HTML, CSS e JavaScript').slice(0, 100);
+    const prompt = [
+      'Você é o engenheiro de software sênior da MAX AI. Crie um starter funcional, responsivo e editável.',
+      'Responda SOMENTE com um objeto JSON válido. Não use Markdown nem cercas de código.',
+      'Formato obrigatório: {"summary":"...","architecture":["..."],"steps":[{"title":"...","description":"..."}],"files":[{"path":"index.html","content":"..."}],"runInstructions":["..."],"deployInstructions":["..."],"limitations":["..."]}.',
+      'Entregue de 4 a 8 arquivos completos, incluindo README.md e arquivos de configuração necessários.',
+      'Não invente chaves, credenciais nem serviços conectados. Informe integrações que ainda dependam de backend/credenciais.',
+      'Tipo: ' + input.projectType + '. Nome: ' + input.title + '. Objetivo: ' + input.objective + '. Público: ' + (audience || 'Público geral') + '. Recursos: ' + (typeof features === 'string' ? features : features.join(', ')) + '. Stack: ' + stack + '.',
+    ].join('\n');
+    const generated = await generateCloudText({ prompt, mode: 'programming' });
+    const project = await createCloudSoftwareProject(user, { ...req.body, title: input.title, projectType: input.projectType, objective: input.objective, generated: generated.text });
+    await consumePlanUsage(user, 'interactions', 'project_' + project.projectId);
+    return res.status(201).json(project);
   } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'SOFTWARE_PROJECT_ERROR', message: error.message || 'Falha ao criar projeto de software.' });
+    return res.status(error.status || 500).json({ error: error.code || 'SOFTWARE_PROJECT_ERROR', message: error.message || 'Falha ao gerar projeto com IA na nuvem.' });
   }
 });
 
-apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (req, res) => {
-  try {
-    const user = (req as AuthedRequest).user!;
-    validateLocalSoftwareProjectRequest(req.body || {});
-    await assertModeAccess(user, 'programming', false);
-    await assertPlanUsageAvailable(user, 'interactions');
-    await assertActiveProjectSlot(user);
-    const project = await importLocalSoftwareProject(user, req.body || {});
-    await assertModeAccess(user, 'programming');
-    await consumePlanUsage(user, 'interactions', `project_${project.projectId}`);
-    res.status(201).json(project);
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_SOFTWARE_IMPORT_ERROR', message: error.message || 'Falha ao importar o projeto gerado localmente.' });
-  }
-});
+apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (_req, res) => res.status(410).json({
+  error: 'LOCAL_AI_REMOVED', message: 'Geração local removida. Use /api/software/projects; a MAX AI gera os projetos na nuvem.',
+}));
 
 apiRouter.get('/software/projects', requireAuth, async (req, res) => {
   try {
@@ -304,10 +288,13 @@ apiRouter.get('/software/projects/:projectId/export', requireAuth, async (req, r
 apiRouter.post('/video/projects', requireAuth, videoLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
+    await assertModeAccess(user, 'video', false);
+    await assertPlanUsageAvailable(user, 'videos');
     const project = await createVideoProject(user, req.body || {});
-    res.status(202).json(project);
+    await consumePlanUsage(user, 'videos', 'video_' + project.projectId);
+    return res.status(201).json(project);
   } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'VIDEO_ERROR', message: error.message || 'Falha ao criar projeto.' });
+    return res.status(error.status || 500).json({ error: error.code || 'VIDEO_ERROR', message: error.message || 'Falha ao gerar vídeo na nuvem.' });
   }
 });
 
@@ -316,122 +303,13 @@ apiRouter.get('/video/projects', requireAuth, async (req, res) => {
   res.json(await getProjectsForUser(user.uid));
 });
 
-apiRouter.post('/video/local/authorize', requireAuth, videoLimiter, async (req, res) => {
-  try {
-    const user = (req as AuthedRequest).user!;
-    // Check eligibility and remaining video allowance without starting the trial.
-    await assertModeAccess(user, 'video', false);
-    await assertPlanUsageAvailable(user, 'videos');
-    const attemptId = randomUUID();
-    const createdAt = Date.now();
-    await setRecord('videoLocalAttempts', attemptId, {
-      uid: user.uid,
-      status: 'authorized',
-      createdAt,
-      // Browser-local inference can be slow on modest devices; allow a full day for completion/reconnect.
-      expiresAt: createdAt + 24 * 60 * 60 * 1000,
-    }, false);
-    res.json({ ok: true, provider: 'wan21-webgpu-local', attemptId });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_ACCESS_ERROR', message: error.message || 'Não foi possível autorizar a geração local.' });
-  }
-});
-
-apiRouter.post('/video/local/complete', requireAuth, videoLimiter, async (req, res) => {
-  try {
-    const user = (req as AuthedRequest).user!;
-    const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
-    if (!attemptId) return res.status(400).json({ error: 'VIDEO_ATTEMPT_REQUIRED', message: 'Identificador de geração ausente.' });
-    const attempt = await getRecord('videoLocalAttempts', attemptId);
-    if (!attempt || attempt.uid !== user.uid) {
-      return res.status(404).json({ error: 'VIDEO_ATTEMPT_NOT_FOUND', message: 'Tentativa de geração não encontrada.' });
-    }
-    const now = Date.now();
-    // A completed attempt is idempotent for seven days. If the response was lost,
-    // the browser can reconnect and retry without consuming a second task or trial.
-    if (attempt.status === 'completed') {
-      if (now > Number(attempt.expiresAt || 0)) {
-        await deleteRecord('videoLocalAttempts', attemptId);
-        return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A confirmação antiga expirou.' });
-      }
-      return res.json({ ok: true, alreadyCompleted: true, subscription: attempt.subscription });
-    }
-    if (attempt.status !== 'authorized') {
-      return res.status(404).json({ error: 'VIDEO_ATTEMPT_NOT_FOUND', message: 'Tentativa de geração não encontrada.' });
-    }
-    if (now > Number(attempt.expiresAt || 0)) {
-      await deleteRecord('videoLocalAttempts', attemptId);
-      return res.status(410).json({ error: 'VIDEO_ATTEMPT_EXPIRED', message: 'A autorização de geração expirou. Inicie novamente.' });
-    }
-    // Start the five-hour clock and consume one video only after the browser returns a completed MP4.
-    const state = await assertModeAccess(user, 'video');
-    await consumePlanUsage(user, 'videos', `video_${attemptId}`);
-    const completedAt = Date.now();
-    await setRecord('videoLocalAttempts', attemptId, {
-      uid: user.uid,
-      status: 'completed',
-      createdAt: attempt.createdAt || completedAt,
-      completedAt,
-      expiresAt: completedAt + 7 * 24 * 60 * 60 * 1000,
-      subscription: state.subscription,
-    }, false);
-    res.json({ ok: true, alreadyCompleted: false, subscription: state.subscription });
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_VIDEO_COMPLETION_ERROR', message: error.message || 'Não foi possível confirmar a geração local.' });
-  }
-});
-
-apiRouter.post('/video/local/cancel', requireAuth, videoLimiter, async (req, res) => {
-  const user = (req as AuthedRequest).user!;
-  const attemptId = String(req.body?.attemptId || '').trim().slice(0, 80);
-  if (!attemptId) return res.json({ ok: true });
-  const attempt = await getRecord('videoLocalAttempts', attemptId);
-  // Cancellation only removes an unfinished authorization; it must not undo a completed task.
-  if (attempt?.uid === user.uid && attempt.status === 'authorized') await deleteRecord('videoLocalAttempts', attemptId);
-  return res.json({ ok: true });
-});
-
-apiRouter.delete('/video/projects/:projectId', requireAuth, async (req, res) => {
-  const user = (req as AuthedRequest).user!;
-  const projectId = String(req.params.projectId);
-  const project = await getRecord('videoProjects', projectId);
-  if (!project || (project.uid !== user.uid && user.role !== 'owner')) {
-    return res.status(404).json({ error: 'VIDEO_NOT_FOUND', message: 'Vídeo não encontrado.' });
-  }
-  await deleteRecord('videoProjects', projectId);
-  const safeId = projectId.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (safeId) {
-    const filePath = resolve(process.cwd(), env.videoStorageDir, `${safeId}.mp4`);
-    await unlink(filePath).catch(() => undefined);
-  }
-  res.json({ ok: true });
-});
-
-apiRouter.get('/video/projects/:projectId/download', requireAuth, async (req, res) => {
-  const user = (req as AuthedRequest).user!;
-  const project = await getRecord('videoProjects', String(req.params.projectId));
-  if (!project || (project.uid !== user.uid && user.role !== 'owner')) {
-    return res.status(404).json({ error: 'VIDEO_NOT_FOUND', message: 'Vídeo não encontrado.' });
-  }
-  if (project.status !== 'completed') {
-    return res.status(409).json({ error: 'VIDEO_NOT_READY', message: 'Este vídeo ainda não está pronto.' });
-  }
-  const safeId = String(project.projectId || project.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!safeId) return res.status(404).json({ error: 'VIDEO_NOT_FOUND', message: 'Vídeo não encontrado.' });
-  const filePath = resolve(process.cwd(), env.videoStorageDir, `${safeId}.mp4`);
-  try {
-    await access(filePath);
-  } catch {
-    return res.status(404).json({ error: 'VIDEO_FILE_MISSING', message: 'O arquivo de vídeo não está disponível no armazenamento.' });
-  }
-  res.download(filePath, `max-ia-${safeId}.mp4`, (error) => {
-    if (error && !res.headersSent) res.status(404).json({ error: 'VIDEO_DOWNLOAD_FAILED', message: 'Não foi possível baixar o vídeo.' });
-  });
-});
+apiRouter.post('/video/local/authorize', requireAuth, (_req, res) => res.status(410).json({ error: 'LOCAL_VIDEO_REMOVED', message: 'O Estúdio de Vídeos usa processamento na nuvem; não instale modelos no seu dispositivo.' }));
+apiRouter.post('/video/local/complete', requireAuth, (_req, res) => res.status(410).json({ error: 'LOCAL_VIDEO_REMOVED', message: 'O Estúdio de Vídeos usa processamento na nuvem.' }));
+apiRouter.post('/video/local/cancel', requireAuth, (_req, res) => res.status(410).json({ error: 'LOCAL_VIDEO_REMOVED', message: 'O Estúdio de Vídeos usa processamento na nuvem.' }));
 
 /* ---------------- Billing & Pix ---------------- */
 
-apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
+apiRouter.get('/billing/payment-method', requireAuth, requireOwner, async (_req, res) => {
   res.json({
     provider: 'sicoob',
     available: false,
@@ -441,7 +319,7 @@ apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
   });
 });
 
-apiRouter.post('/billing/create-charge', requireAuth, billingLimiter, async (req, res) => {
+apiRouter.post('/billing/create-charge', requireAuth, requireOwner, billingLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
     const planId = String(req.body?.planId || '');

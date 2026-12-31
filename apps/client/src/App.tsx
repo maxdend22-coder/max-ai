@@ -218,10 +218,21 @@ export default function App() {
     };
   }, []);
 
+  function passwordMeetsBasicPolicy(value: string) {
+    return value.length >= 8
+      && /[a-z]/.test(value)
+      && /[A-Z]/.test(value)
+      && /[0-9]/.test(value)
+      && /[^A-Za-z0-9]/.test(value);
+  }
+
   async function login(e: FormEvent) {
     e.preventDefault(); setAuthError(''); setAuthNotice('');
     try {
       if (register && !accepted) throw new Error('Aceite a política de privacidade para criar sua conta.');
+      if (register && !passwordMeetsBasicPolicy(password)) {
+        throw new Error('Use uma senha com pelo menos 8 caracteres, incluindo maiúscula, minúscula, número e símbolo.');
+      }
       if (supabase) {
         const result = register
           ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin } })
@@ -274,8 +285,8 @@ export default function App() {
     e.preventDefault();
     setAuthError('');
     setAuthNotice('');
-    if (newPassword.length < 8) {
-      setAuthError('A nova senha deve ter pelo menos 8 caracteres.');
+    if (!passwordMeetsBasicPolicy(newPassword)) {
+      setAuthError('Use pelo menos 8 caracteres, incluindo maiúscula, minúscula, número e símbolo.');
       return;
     }
     try {
@@ -705,7 +716,7 @@ export default function App() {
           </div>
           {recoveryMode ? (
             <form onSubmit={finishPasswordRecovery} className="stack">
-              <p className="muted">Crie uma nova senha para sua conta Tavunor AI.</p>
+              <p className="muted">Crie uma senha com pelo menos 8 caracteres, incluindo maiúscula, minúscula, número e símbolo.</p>
               <input type="password" placeholder="Nova senha (mínimo 8 caracteres)" minLength={8} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
               {authError && <p className="error">{authError}</p>}
               {authNotice && <p className="notice">{authNotice}</p>}
@@ -715,7 +726,7 @@ export default function App() {
             <>
               <form onSubmit={login} className="stack">
                 <input type="email" placeholder={t('Seu e-mail')} required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-                <input type="password" placeholder={t('Senha (mínimo 6 caracteres)')} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={register ? "new-password" : "current-password"} />
+                <input type="password" placeholder={register ? "Senha forte (8+ caracteres)" : t('Senha')} minLength={register ? 8 : 6} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={register ? "new-password" : "current-password"} />
                 {register && <label className="check"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> {t('Aceito a política de privacidade')}</label>}
                 {authError && <p className="error">{authError}</p>}
                 {authNotice && <p className="notice">{authNotice}</p>}

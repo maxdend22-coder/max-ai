@@ -1,15 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, Film, Loader2, Sparkles } from 'lucide-react';
-
-type GeneratedVideo = {
-  projectId: string;
-  title: string;
-  status: string;
-  videoUrl: string;
-  resolution?: string;
-  provider?: string;
-  targetDurationSeconds: number;
-};
+import { AlertCircle, Clipboard, ExternalLink, Film, ShieldCheck } from 'lucide-react';
 
 type Props = {
   title: string;
@@ -18,35 +8,38 @@ type Props = {
   setPrompt: (value: string) => void;
   videoStyle: string;
   setVideoStyle: (value: string) => void;
-  onGenerate: (input: { title: string; prompt: string; style: string; targetDurationSeconds: number; aspectRatio: string }) => Promise<GeneratedVideo>;
-  enabled: boolean;
   t: (key: string) => string;
 };
 
-export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, videoStyle, setVideoStyle, onGenerate, enabled, t }: Props) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [video, setVideo] = useState<GeneratedVideo | null>(null);
-  const [aspectRatio, setAspectRatio] = useState('16:9');
+const IMA_VIDEO_URL = 'https://www.imastudio.com/pt/ai-video-generator';
 
-  async function generate() {
-    if (busy || !enabled || prompt.trim().length < 8) return;
-    setBusy(true);
-    setError('');
-    setVideo(null);
+const STYLE_LABELS: Record<string, string> = {
+  cinematic: 'cinematográfico',
+  documentary: 'documentário',
+  animation: 'animação',
+  commercial: 'comercial',
+  minimal: 'minimalista',
+};
+
+export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, videoStyle, setVideoStyle, t }: Props) {
+  const [aspectRatio, setAspectRatio] = useState('16:9');
+  const [notice, setNotice] = useState('');
+
+  const preparedPrompt = [
+    title.trim() ? `Título: ${title.trim()}` : '',
+    `Estilo visual: ${STYLE_LABELS[videoStyle] || 'cinematográfico'}`,
+    `Formato: ${aspectRatio}`,
+    prompt.trim(),
+  ].filter(Boolean).join('\n\n');
+
+  async function copyPrompt() {
+    if (prompt.trim().length < 8) return;
+    setNotice('');
     try {
-      const result = await onGenerate({
-        title: title.trim() || 'Meu vídeo',
-        prompt: prompt.trim(),
-        style: videoStyle,
-        targetDurationSeconds: 2,
-        aspectRatio,
-      });
-      setVideo(result);
-    } catch (cause: any) {
-      setError(cause?.message || 'Não foi possível gerar o vídeo pela nuvem.');
-    } finally {
-      setBusy(false);
+      await navigator.clipboard.writeText(preparedPrompt);
+      setNotice(t('Video prompt copied'));
+    } catch {
+      setNotice(t('Video prompt copy failed'));
     }
   }
 
@@ -54,10 +47,26 @@ export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, v
     <section className="panel video-studio">
       <div className="panel-heading">
         <div className="icon-tile"><Film size={20} /></div>
-        <div><b>{t('Estúdio de vídeos na nuvem').toUpperCase()}</b><small>{t('A Tavunor AI processa a geração em servidores online.')}</small></div>
+        <div>
+          <b>{t('Browser video generator')}</b>
+          <small>{t('IMA browser generator explanation')}</small>
+        </div>
       </div>
-      <label>{t('Nome do vídeo')}<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('Ex.: Campanha de lançamento')} /></label>
-      <label>{t('Descreva o vídeo que deseja criar')}<textarea rows={5} maxLength={8000} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={t('Descreva a cena, personagens, ação, ambiente, iluminação e movimento de câmera...')} /></label>
+
+      <label>{t('Nome do vídeo')}
+        <input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('Ex.: Campanha de lançamento')} />
+      </label>
+
+      <label>{t('Descreva o vídeo que deseja criar')}
+        <textarea
+          rows={5}
+          maxLength={8000}
+          value={prompt}
+          onChange={(event) => { setPrompt(event.target.value); setNotice(''); }}
+          placeholder={t('Descreva a cena, personagens, ação, ambiente, iluminação e movimento de câmera...')}
+        />
+      </label>
+
       <div className="video-options-grid">
         <label>{t('Estilo')}
           <select value={videoStyle} onChange={(event) => setVideoStyle(event.target.value)}>
@@ -78,21 +87,43 @@ export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, v
           </select>
         </label>
       </div>
-      <button type="button" className="primary" onClick={generate} disabled={!enabled || busy || prompt.trim().length < 8}>
-        {busy ? <><Loader2 size={17} className="spin" /> {t('Gerando na nuvem...')}</> : <><Sparkles size={17} /> {t('Gerar vídeo')}</>}
-      </button>
-      {!enabled && <div className="tiny warning">{t('O motor de vídeo na nuvem está preparado, mas o proprietário ainda precisa ativar os créditos de infraestrutura. Nenhum download, instalação ou chave é solicitado ao cliente.')}</div>}
-      {error && <div className="error video-error"><AlertCircle size={16} /> {error}</div>}
-      {video?.videoUrl && (
-        <div className="cloud-video-result">
-          <video controls playsInline preload="metadata" src={video.videoUrl} />
-          <div className="video-result-meta">
-            <span>{video.resolution || '540p'} · {video.targetDurationSeconds}s · {t('Gerado na nuvem')}</span>
-            <a className="primary" href={video.videoUrl} target="_blank" rel="noreferrer" download>{t('Abrir / baixar vídeo')}</a>
-          </div>
-        </div>
-      )}
-      <p className="tiny muted">{t('Nada é instalado no computador do cliente. A geração é executada online e utiliza a franquia de vídeos do plano quando concluída.')}</p>
+
+      <div className="video-options-grid">
+        <button type="button" className="secondary" onClick={copyPrompt} disabled={prompt.trim().length < 8}>
+          <Clipboard size={16} /> {t('Copy prompt')}
+        </button>
+        <a
+          className={`primary ${prompt.trim().length < 8 ? 'disabled' : ''}`}
+          href={IMA_VIDEO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-disabled={prompt.trim().length < 8}
+          onClick={(event) => {
+            if (prompt.trim().length < 8) event.preventDefault();
+          }}
+        >
+          <ExternalLink size={16} /> {t('Open IMA Video')}
+        </a>
+      </div>
+
+      {notice && <div className="tiny muted" role="status">{notice}</div>}
+
+      <div className="tiny warning">
+        <b>{t('IMA free eligibility notice')}</b>
+      </div>
+
+      <div className="tiny muted">
+        <b>{t('IMA privacy warning title')}</b> {t('IMA privacy warning body')}
+      </div>
+      <div className="tiny muted">
+        <ShieldCheck size={14} /> {t('No automatic upload to IMA')}
+      </div>
+
+      <p className="tiny muted">
+        <a href="https://www.imastudio.com/privacy-policy" target="_blank" rel="noopener noreferrer">{t('IMA privacy policy link')}</a>
+        {' · '}
+        <a href="https://www.imastudio.com/terms-and-conditions" target="_blank" rel="noopener noreferrer">{t('IMA terms link')}</a>
+      </p>
     </section>
   );
 }

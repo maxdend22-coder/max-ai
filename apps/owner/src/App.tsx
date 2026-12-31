@@ -42,7 +42,7 @@ export default function App() {
   const [userSearch, setUserSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [name, setName] = useState('Tavunor');
+  const [name, setName] = useState('Tavunor AI');
   const [tagline, setTagline] = useState('Sua inteligência artificial de criação');
   const [primaryColor, setPrimaryColor] = useState('#06b6d4');
   const [voiceLang, setVoiceLang] = useState('pt-BR');
@@ -60,7 +60,7 @@ export default function App() {
 
   async function installApp() {
     if (installPrompt) { await installPrompt.prompt(); setInstallPrompt(null); }
-    else setNotice('No Chrome: abra o menu do navegador e escolha “Instalar Tavunor Proprietário” ou “Adicionar à tela inicial”.');
+    else setNotice('No Chrome: abra o menu do navegador e escolha “Instalar Tavunor AI Proprietário” ou “Adicionar à tela inicial”.');
   }
 
   useEffect(() => {
@@ -261,9 +261,9 @@ export default function App() {
     return (
       <div className="login-shell">
         <div className="login-card">
-          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="Tavunor — Inteligência Artificial" />
+          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="Tavunor AI — Inteligência Artificial" />
           <div className="eyebrow">ACESSO RESTRITO • ADMINISTRAÇÃO</div>
-          <h1>Tavunor <span>OWNER</span></h1>
+          <h1>Tavunor AI <span>OWNER</span></h1>
           <p>{register
             ? 'Crie a conta usando o e-mail autorizado do proprietário. O servidor valida a lista OWNER_EMAILS e só então concede acesso administrativo.'
             : 'Entre com a conta autorizada do proprietário para administrar usuários, planos, pagamentos e integrações do sistema.'}</p>
@@ -292,8 +292,8 @@ export default function App() {
     <div className="owner-shell">
       <aside className="owner-sidebar">
         <div className="owner-brand">
-          <div className="owner-logo small"><img className="owner-brand-image" src={`${BASE_URL}logo-max-ia.svg`} alt="Logo Tavunor" /></div>
-          <div><b>Tavunor</b><small>CONTROL CENTER</small></div>
+          <div className="owner-logo small"><img className="owner-brand-image" src={`${BASE_URL}logo-max-ia.svg`} alt="Logo Tavunor AI" /></div>
+          <div><b>Tavunor AI</b><small>CONTROL CENTER</small></div>
         </div>
         <div className="owner-label">GESTÃO</div>
         <nav>
@@ -323,7 +323,7 @@ export default function App() {
         <section className="owner-content">
           <div className="owner-title">
             <div>
-              <div className="eyebrow">Tavunor • OWNER SYSTEM</div>
+              <div className="eyebrow">Tavunor AI • OWNER SYSTEM</div>
               <h2>
                 {view === 'overview' ? 'Visão geral' :
                  view === 'users' ? 'Usuários, permissões e planos' :
@@ -468,7 +468,7 @@ export default function App() {
 
                 <div className="env-summary">
                   <span><b>Conta recebedora:</b> Sicoob</span>
-                  <span><b>Plano Tavunor:</b> R$ 180 / 30 dias</span>
+                  <span><b>Plano Tavunor AI:</b> R$ 180 / 30 dias</span>
                   <span><b>Recebimento:</b> Pix</span>
                 </div>
                 <div className="sicoob-progress-grid">
@@ -485,11 +485,11 @@ export default function App() {
                   <article className={receivingAccount.connected ? 'sicoob-progress done' : 'sicoob-progress'}>
                     <span>ETAPA 03</span>
                     <b>Validar conexão</b>
-                    <small>{receivingAccount.connected ? 'A conexão foi validada pelo backend.' : 'A Tavunor ainda precisa receber a configuração técnica autorizada e testar a API.'}</small>
+                    <small>{receivingAccount.connected ? 'A conexão foi validada pelo backend.' : 'A Tavunor AI ainda precisa receber a configuração técnica autorizada e testar a API.'}</small>
                   </article>
                 </div>
 
-                <p className="tiny muted">Esta área existe somente no Console do Proprietário. Os dados da conta são criptografados no backend com AES-256-GCM antes de serem gravados e só são descriptografados em rotas autenticadas do Owner. O app Cliente não recebe nem consulta agência, conta ou chave Pix. A Tavunor nunca recebe sua senha bancária.</p>
+                <p className="tiny muted">Esta área existe somente no Console do Proprietário. Os dados da conta são criptografados no backend com AES-256-GCM antes de serem gravados e só são descriptografados em rotas autenticadas do Owner. O app Cliente não recebe nem consulta agência, conta ou chave Pix. A Tavunor AI nunca recebe sua senha bancária.</p>
                 <div className="sicoob-fields-grid">
                   <label>Agência / cooperativa Sicoob
                     <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => setReceivingAccount((old) => ({ ...old, agency: e.target.value }))} placeholder="Código da agência/cooperativa" />
@@ -534,7 +534,7 @@ export default function App() {
 
                 <div className="sicoob-alternative">
                   <b>Quer começar pelo Pix Automático sem integração de API?</b>
-                  <p className="tiny muted">O Sicoob também permite aderir, criar contratos, gerar QR Code/Pix Copia e Cola e acompanhar cobranças pelo Internet Banking PJ, sem integração técnica adicional. Nesse caminho, a conferência da liquidação e a ativação do plano na Tavunor continuam manuais.</p>
+                  <p className="tiny muted">O Sicoob também permite aderir, criar contratos, gerar QR Code/Pix Copia e Cola e acompanhar cobranças pelo Internet Banking PJ, sem integração técnica adicional. Nesse caminho, a conferência da liquidação e a ativação do plano na Tavunor AI continuam manuais.</p>
                   <label className="check"><input type="checkbox" checked={receivingAccount.pixAutomaticContracted} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixAutomaticContracted: e.target.checked }))} /> Já contratei/ativei o Pix Automático no Internet Banking para esta conta.</label>
                   <a className="sicoob-external-link" href="https://www.sicoob.com.br/sicoobnet/login" target="_blank" rel="noreferrer">Abrir Internet Banking Sicoob ↗</a>
                   <a className="sicoob-external-link" href="https://www.sicoob.com.br/documents/20128/263767294/Guia%2Bdo%2BPix%2BAutom%C3%A1tico.pdf/a3495011-e838-8d29-9503-34ca58384c47?download=true&t=1756901551161&version=1.0" target="_blank" rel="noreferrer">Consultar guia oficial do Pix Automático ↗</a>
@@ -585,14 +585,14 @@ export default function App() {
               <div className="owner-panel settings-info">
                 <div className="stat-icon violet"><KeyRound size={20} /></div>
                 <h3>Chaves e integrações</h3>
-                <p>A Tavunor processa conversas e programação na nuvem, sem exigir instalação de modelos ou chaves de API dos clientes. As credenciais oficiais do Sicoob, quando liberadas, ficam somente nos Secrets do backend.</p>
+                <p>A Tavunor AI processa conversas e programação na nuvem, sem exigir instalação de modelos ou chaves de API dos clientes. As credenciais oficiais do Sicoob, quando liberadas, ficam somente nos Secrets do backend.</p>
                 <p>Nunca salve chaves privadas no frontend ou no GitHub. Acesse a aba <b>Integrações</b> para conferir exatamente quais variáveis ainda faltam.</p>
                 <div className="secure-note"><BadgeCheck size={16} /> Segredos mantidos no backend</div>
               </div>
             </div>
           )}
 
-          <footer className="owner-footer"><span>Tavunor OWNER • CONSOLE PRIVADO</span><span>Uso exclusivo do proprietário • Não distribuir</span></footer>
+          <footer className="owner-footer"><span>Tavunor AI OWNER • CONSOLE PRIVADO</span><span>Uso exclusivo do proprietário • Não distribuir</span></footer>
         </section>
       </main>
     </div>

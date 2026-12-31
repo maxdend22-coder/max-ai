@@ -717,9 +717,9 @@ export default function App() {
           <div className="welcome-row">
             <div>
               <div className="eyebrow">CENTRAL DE CRIAÇÃO</div>
-              <h2>{view === 'chat' ? 'Assistente inteligente' : view === 'video' ? 'Estúdio de vídeos' : view === 'software' ? 'Fábrica de projetos' : view === 'memory' ? 'Memória autorizada' : view === 'local' ? 'IA deste computador' : 'Planos e assinatura'}</h2>
+              <h2>{view === 'chat' ? 'Assistente inteligente' : view === 'video' ? 'Estúdio de vídeos' : view === 'software' ? 'Fábrica de projetos' : view === 'memory' ? 'Memória autorizada' : 'Planos e assinatura'}</h2>
               <p className="muted">
-                {view === 'chat' ? 'Converse por texto ou voz com a IA e mantenha seu histórico salvo.' : view === 'video' ? 'Transforme uma descrição em um projeto audiovisual real.' : view === 'software' ? 'Crie, edite, visualize e exporte em ZIP sites, SaaS e aplicativos PWA.' : view === 'memory' ? 'Guarde informações que a IA só usa quando você autorizar.' : view === 'local' ? 'Conecte modelos gratuitos executados no seu próprio computador.' : 'Acompanhe seu acesso e escolha quando continuar.'}
+                {view === 'chat' ? 'Converse por texto ou voz com a IA e mantenha seu histórico salvo.' : view === 'video' ? 'Transforme uma descrição em um projeto audiovisual real.' : view === 'software' ? 'Crie, edite, visualize e exporte em ZIP sites, SaaS e aplicativos PWA.' : view === 'memory' ? 'Guarde informações que a IA só usa quando você autorizar.' : 'Acompanhe seu acesso e escolha quando continuar.'}
               </p>
             </div>
             <div className="plan-chip"><ShieldCheck size={15} /><span>{planName}</span></div>
@@ -793,7 +793,6 @@ export default function App() {
                         <button type="button" onClick={() => { setView('video'); setToolsOpen(false); }}><Film size={16} /> {t('Criar vídeo')}</button>
                         <button type="button" onClick={() => { setView('software'); setToolsOpen(false); }}><Code2 size={16} /> {t('Criar site ou app')}</button>
                         <button type="button" onClick={() => { setUseMemory(true); setToolsOpen(false); }}><Brain size={16} /> {t('Ativar memória nesta conversa')}</button>
-                        <button type="button" onClick={() => { setView('local'); setToolsOpen(false); }}><Cpu size={16} /> {t('Abrir IA na nuvem')}</button>
                       </div>
                     )}
                   </div>
@@ -932,8 +931,8 @@ export default function App() {
                       </div>
                       <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> {t('Baixar ZIP')}</button>
                     </div>
-                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial gerada sem o motor Qwen. Conecte o MAX AI Local para gerar código com IA.</p>}
-                    {activeSoftware.generationMode === 'local-qwen' && <p className="tiny muted">Gerado localmente pelo Qwen · sem chave de API ou serviço de nuvem. Os arquivos foram salvos na sua conta MAX AI.</p>}
+                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Estrutura demonstrativa de exemplo; não foi criada por uma geração completa de IA.</p>}
+                    {activeSoftware.generationMode === 'cloud-ai' && <p className="tiny muted">Gerado pela IA hospedada na nuvem da MAX AI. Os arquivos foram salvos na sua conta.</p>}
 
                     <div className="software-tabs">
                       <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> {t('Arquivos & Editor')}</button>

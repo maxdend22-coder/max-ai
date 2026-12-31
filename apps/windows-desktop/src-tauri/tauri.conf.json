@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tavunor AI",
+  "version": "1.0.0",
+  "identifier": "com.tavunor.ai",
+  "build": {
+    "frontendDist": "https://max-ai-cliente.pages.dev"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Tavunor AI",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 900,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Aplicativo Tavunor AI para Windows",
+    "longDescription": "Aplicativo instalável da Tavunor AI. O chat e a programação continuam sendo processados na nuvem; nenhum modelo de IA precisa ser instalado no computador.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["PortugueseBR"],
+        "startMenuFolder": "Tavunor AI"
+      }
+    }
+  }
+}

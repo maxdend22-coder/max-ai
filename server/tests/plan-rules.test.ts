@@ -104,7 +104,7 @@ test('Bronze respeita franquia de interações e retry idempotente não consome 
   }
 });
 
-test('login e leituras de status não iniciam o teste; a rota antiga de vídeo cloud permanece bloqueada', async () => {
+test('login e leituras de status não iniciam o teste; vídeo cloud sem créditos permanece bloqueado', async () => {
   const user = { uid: `test-client-${Date.now()}`, email: 'teste@local.invalid', role: 'client' as const };
   try {
     const account = await ensureUserAccount(user);
@@ -121,7 +121,7 @@ test('login e leituras de status não iniciam o teste; a rota antiga de vídeo c
 
     await assert.rejects(
       () => createVideoProject(user, { title: 'Teste', prompt: 'Cena local', targetDurationSeconds: 2 }),
-      (error: any) => error.status === 410 && error.code === 'LOCAL_VIDEO_REQUIRED',
+      (error: any) => error.status === 503 && error.code === 'CLOUD_VIDEO_BILLING_REQUIRED',
     );
     const afterBlockedCloudVideo = await getSubscription(user);
     assert.equal(afterBlockedCloudVideo.subscription.status, 'not_started');
@@ -131,20 +131,20 @@ test('login e leituras de status não iniciam o teste; a rota antiga de vídeo c
   }
 });
 
-test('checar elegibilidade de vídeo não inicia o teste; concluir a geração local inicia cinco horas', async () => {
+test('checar elegibilidade de vídeo não inicia o teste; primeira tarefa concluída inicia cinco horas', async () => {
   const user = { uid: `test-video-first-success-${Date.now()}`, email: 'wan-local@local.invalid', role: 'client' as const };
   try {
     await ensureUserAccount(user);
     const before = await getSubscription(user);
     assert.equal(before.subscription.status, 'not_started');
 
-    // Authorization happens before ComfyUI starts. A failed local GPU task should not consume trial time.
+    // Eligibility check does not start the trial; a failed or blocked cloud provider must not consume time.
     await assertModeAccess(user, 'video', false);
     const afterAuthorization = await getSubscription(user);
     assert.equal(afterAuthorization.subscription.status, 'not_started');
     assert.equal(afterAuthorization.subscription.trialGrantedAt, null);
 
-    // The application calls the consuming access check only after Wan returns a completed MP4.
+    // The application calls the consuming access check only after a real provider task succeeds.
     const afterSuccessfulGeneration = await assertModeAccess(user, 'video');
     assert.equal(afterSuccessfulGeneration.subscription.status, 'trial');
     assert.ok(afterSuccessfulGeneration.subscription.startedAt > 0);
@@ -221,12 +221,12 @@ test('o teste grátis permite experimentar o construtor de software', async () =
   assert.ok(state.plan.allowedModes.includes('programming'));
 });
 
-test('limite de geração local publicado é um clipe de aproximadamente dois segundos', () => {
+test('limite de geração de vídeo na nuvem é um clipe de até dois segundos', () => {
   assert.equal(publicPlans.TRIAL.videoMaxSeconds, 2);
   assert.equal(publicPlans.DIAMOND.videoMaxSeconds, 2);
 });
 
-test('assinatura paga mantém acesso ao motor local e não reativa geração em nuvem', async () => {
+test('assinatura paga não libera vídeo cloud enquanto o proprietário não provisionar créditos', async () => {
   const user = { uid: `test-paid-local-video-${Date.now()}`, email: 'pago@local.invalid', role: 'client' as const };
   try {
     await ensureUserAccount(user);
@@ -393,7 +393,7 @@ test('reembolso de pagamento antigo não suspende uma renovação mais recente',
   assert.equal(state.subscription.status, 'active');
 });
 
-test('Pix Sicoob fica identificado como recebedor e novas cobranças seguem bloqueadas até homologação', async () => {
+test('Sicoob fica no painel privado do proprietário e o checkout do cliente não exige esse banco', async () => {
   const integrations = getIntegrationsStatus();
   assert.equal(integrations.paymentProvider.provider, 'sicoob');
   assert.equal(integrations.paymentProvider.ready, false);
@@ -406,6 +406,6 @@ test('Pix Sicoob fica identificado como recebedor e novas cobranças seguem bloq
 
   await assert.rejects(
     () => createPayment('test-sicoob-client', 'cliente@local.invalid'),
-    (error: any) => error.status === 503 && error.code === 'SICOOB_PIX_NOT_READY',
+    (error: any) => error.status === 503 && error.code === 'CUSTOMER_PAYMENT_NOT_CONFIGURED',
   );
 });

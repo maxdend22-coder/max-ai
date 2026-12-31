@@ -18,6 +18,8 @@ import {
   createPayment,
   getPublicConfig,
   getSubscription,
+  activatePaidPlan,
+  isSicoobBankTransferReady,
   adminUpdateUser,
   getIntegrationsStatus,
 } from '../services/subscription.js';
@@ -395,13 +397,27 @@ apiRouter.get('/video/projects/:projectId/download', requireAuth, async (req, re
 /* ---------------- Billing & Pix ---------------- */
 
 apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
-  res.json({
-    provider: 'customer-payment-gateways',
-    available: false,
-    ready: false,
-    requiresPayerIdentification: false,
-    message: 'Os meios de pagamento serão disponibilizados conforme país e região. Você poderá usar seu próprio banco ou meio de pagamento compatível.',
-  });
+  try {
+    const ready = await isSicoobBankTransferReady();
+    return res.json({
+      provider: 'sicoob_bank_transfer',
+      available: ready,
+      ready,
+      method: 'bank-transfer',
+      requiresPayerIdentification: false,
+      message: ready
+        ? 'Pague por transferência bancária/TED para a conta Sicoob. Não precisa de Pix nem de aplicativo de celular. O acesso é liberado depois que o proprietário confirmar o crédito.'
+        : 'O proprietário ainda precisa completar e salvar os dados da conta recebedora no Painel Privado.',
+    });
+  } catch {
+    return res.status(503).json({
+      provider: 'sicoob_bank_transfer',
+      available: false,
+      ready: false,
+      requiresPayerIdentification: false,
+      message: 'Não foi possível validar os dados da conta recebedora. Tente novamente mais tarde.',
+    });
+  }
 });
 
 apiRouter.post('/billing/create-charge', requireAuth, billingLimiter, async (req, res) => {
@@ -424,11 +440,49 @@ apiRouter.get('/billing/payments/:paymentId', requireAuth, billingLimiter, async
     if (!payment || (payment.uid !== user.uid && user.role !== 'owner')) {
       return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Cobrança não encontrada.' });
     }
-    return res.json({ paymentId, status: payment.status, provider: payment.provider || 'manual_pix' });
+    const bankDetails = payment.bankDetailsEncrypted ? decryptSicoobConfig(payment.bankDetailsEncrypted) : undefined;
+    return res.json({
+      paymentId,
+      status: payment.status,
+      provider: payment.provider,
+      amount: payment.amount,
+      planId: payment.planId,
+      planName: payment.planName,
+      reference: payment.reference,
+      instructions: payment.instructions,
+      bankDetails,
+    });
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'PAYMENT_STATUS_ERROR', message: error.message || 'Não foi possível consultar o pagamento.' });
   }
 });
+apiRouter.post('/billing/payments/:paymentId/submit-transfer', requireAuth, billingLimiter, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    const paymentId = String(req.params.paymentId);
+    const payment = await getRecord('payments', paymentId);
+    if (!payment || payment.uid !== user.uid) {
+      return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Cobrança não encontrada.' });
+    }
+    if (payment.provider !== 'sicoob_bank_transfer') {
+      return res.status(409).json({ error: 'PAYMENT_METHOD_MISMATCH', message: 'Esta cobrança não usa transferência bancária.' });
+    }
+    if (payment.status === 'APPROVED') return res.json({ ok: true, status: 'APPROVED' });
+    if (payment.status === 'REVIEW_REQUIRED') return res.json({ ok: true, status: 'REVIEW_REQUIRED' });
+    if (payment.status !== 'AWAITING_BANK_TRANSFER') {
+      return res.status(409).json({ error: 'PAYMENT_NOT_PENDING', message: 'Esta cobrança não está aguardando transferência.' });
+    }
+    await setRecord('payments', paymentId, { status: 'REVIEW_REQUIRED', customerReportedTransferAt: Date.now() }, true);
+    return res.json({
+      ok: true,
+      status: 'REVIEW_REQUIRED',
+      message: 'Aviso enviado. O acesso só será liberado quando o proprietário confirmar o crédito no extrato bancário.',
+    });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ error: error.code || 'TRANSFER_SUBMISSION_ERROR', message: error.message || 'Não foi possível avisar sobre a transferência.' });
+  }
+});
+
 
 apiRouter.post('/billing/submit-proof', requireAuth, async (_req, res) => {
   return res.status(409).json({
@@ -444,7 +498,8 @@ apiRouter.get('/owner/overview', requireAuth, requireOwner, async (_req, res) =>
     listRecords('payments'), listRecords('users'), listRecords('videoProjects'), listRecords('softwareProjects'),
   ]);
   const config = await getPublicConfig();
-  const integrations = getIntegrationsStatus();
+  const bankTransferReady = await isSicoobBankTransferReady();
+  const integrations = getIntegrationsStatus(bankTransferReady);
   const activePaidUsers = users.filter((u) => ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO'].includes(u.subscription?.planId) && u.subscription?.status === 'active').length;
   const suspendedUsers = users.filter((u) => u.disabled === true).length;
   res.json({
@@ -504,7 +559,8 @@ apiRouter.patch('/owner/users/:uid', requireAuth, requireOwner, async (req, res)
 });
 
 apiRouter.get('/owner/integrations', requireAuth, requireOwner, async (_req, res) => {
-  res.json(getIntegrationsStatus());
+  const bankTransferReady = await isSicoobBankTransferReady();
+  res.json(getIntegrationsStatus(bankTransferReady));
 });
 
 // Dados bancários da empresa existem somente no Console Owner.
@@ -514,6 +570,8 @@ const defaultSicoobConfig = {
   agency: '',
   accountNumber: '',
   accountType: 'corrente' as const,
+  accountHolderName: '',
+  accountHolderDocument: '',
   pixKey: '',
   pixKeyType: 'aleatoria' as const,
   pixAutomaticContracted: false,
@@ -603,16 +661,18 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
   const agency = String(req.body?.agency || '').trim().slice(0, 20);
   const accountNumber = String(req.body?.accountNumber || '').trim().slice(0, 30);
   const accountType = 'corrente';
+  const accountHolderName = String(req.body?.accountHolderName || '').trim().slice(0, 120);
+  const accountHolderDocument = String(req.body?.accountHolderDocument || '').replace(/\D/g, '').slice(0, 14);
   const pixKey = String(req.body?.pixKey || '').trim().slice(0, 140);
   const pixKeyType = ['cpf', 'email', 'telefone', 'aleatoria'].includes(String(req.body?.pixKeyType))
     ? String(req.body.pixKeyType) : 'aleatoria';
   const pixAutomaticContracted = req.body?.pixAutomaticContracted === true;
   const pixApiRequested = req.body?.pixApiRequested === true;
 
-  if (!agency || !accountNumber) {
+  if (!agency || !accountNumber || !accountHolderName || ![11, 14].includes(accountHolderDocument.length)) {
     return res.status(400).json({
-      error: 'SICOOB_ACCOUNT_FIELDS_REQUIRED',
-      message: 'Informe a agência/cooperativa e o número da conta. A chave Pix é opcional.',
+      error: 'SICOOB_BANK_TRANSFER_FIELDS_REQUIRED',
+      message: 'Para receber por transferência, informe agência, número da conta, nome e CPF/CNPJ do titular. Chave Pix e celular não são necessários.',
     });
   }
 
@@ -621,6 +681,8 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
     agency,
     accountNumber,
     accountType,
+    accountHolderName,
+    accountHolderDocument,
     pixKey,
     pixKeyType,
     pixAutomaticContracted,
@@ -645,11 +707,39 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
   }
 });
 
-apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (_req, res) => {
-  return res.status(409).json({
-    error: 'AUTOMATIC_PAYMENT_ONLY',
-    message: 'A Tavunor AI não aprova comprovantes manualmente. O plano só será ativado após conciliação automática e confirmação bancária do Sicoob.',
-  });
+apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (req, res) => {
+  try {
+    const owner = (req as AuthedRequest).user!;
+    const paymentId = String(req.params.paymentId);
+    const payment = await getRecord('payments', paymentId);
+    if (!payment) return res.status(404).json({ error: 'PAYMENT_NOT_FOUND', message: 'Pagamento não encontrado.' });
+    if (payment.provider !== 'sicoob_bank_transfer') {
+      return res.status(409).json({ error: 'PAYMENT_METHOD_MISMATCH', message: 'Somente transferências bancárias Sicoob podem ser confirmadas por este fluxo.' });
+    }
+    if (payment.status === 'APPROVED') return res.json({ ok: true, status: 'APPROVED', alreadyApproved: true });
+    if (payment.status !== 'REVIEW_REQUIRED') {
+      return res.status(409).json({ error: 'TRANSFER_NOT_REPORTED', message: 'O cliente ainda não avisou que realizou a transferência. Confira o crédito no extrato antes de confirmar.' });
+    }
+    const planId = String(payment.planId || '');
+    if (!isPaidPlanId(planId)) return res.status(400).json({ error: 'INVALID_PAYMENT_PLAN', message: 'O plano desta cobrança não é válido.' });
+
+    const activated = await activatePaidPlan(String(payment.uid), paymentId, planId as any);
+    if (!activated) {
+      const user = await getRecord('users', String(payment.uid));
+      if (user?.subscription?.lastPaymentId !== paymentId) {
+        return res.status(409).json({ error: 'PAYMENT_ACTIVATION_CONFLICT', message: 'A ativação não foi confirmada. Confira o cadastro do cliente antes de tentar novamente.' });
+      }
+    }
+    await setRecord('payments', paymentId, {
+      status: 'APPROVED',
+      approvedAt: Date.now(),
+      approvedBy: owner.uid,
+      confirmationMethod: 'owner-confirmed-bank-statement',
+    }, true);
+    return res.json({ ok: true, status: 'APPROVED', activated });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ error: error.code || 'BANK_TRANSFER_CONFIRMATION_ERROR', message: error.message || 'Não foi possível confirmar o crédito bancário.' });
+  }
 });
 
 apiRouter.put('/owner/brand', requireAuth, requireOwner, async (req, res) => {

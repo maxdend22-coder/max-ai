@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
+import { decryptSicoobConfig, encryptSicoobConfig } from './secureConfig.js';
 import { firebaseAdminReady } from '../config/firebaseAdmin.js';
 import { activatePaidSubscription, consumeStoredPlanUsage, getRecord, listRecords, setRecord, storeMode, supabaseStoreReady } from '../store.js';
 import type { AuthUser, FeatureMode, PlanId } from '../types.js';
@@ -372,7 +374,42 @@ export async function adminUpdateUser(
   return { ...(await getRecord('users', uid)) };
 }
 
-export function getIntegrationsStatus() {
+export type SicoobBankTransferDetails = {
+  bankName: 'Sicoob';
+  bankCode: '756';
+  agency: string;
+  accountNumber: string;
+  accountType: 'corrente';
+  accountHolderName: string;
+  accountHolderDocument: string;
+};
+
+/** Lê somente o cadastro criptografado do proprietário. Transferência não exige chave Pix nem celular. */
+export async function getSicoobBankTransferDetails(): Promise<SicoobBankTransferDetails | null> {
+  const stored = await getRecord('ownerIntegrations', 'sicoob');
+  if (!stored?.encryptedPayload) return null;
+  const config = decryptSicoobConfig(stored.encryptedPayload);
+  const agency = String(config.agency || '').trim();
+  const accountNumber = String(config.accountNumber || '').trim();
+  const accountHolderName = String(config.accountHolderName || '').trim();
+  const accountHolderDocument = String(config.accountHolderDocument || '').replace(/\D/g, '');
+  if (!agency || !accountNumber || !accountHolderName || ![11, 14].includes(accountHolderDocument.length)) return null;
+  return {
+    bankName: 'Sicoob',
+    bankCode: '756',
+    agency,
+    accountNumber,
+    accountType: 'corrente',
+    accountHolderName,
+    accountHolderDocument,
+  };
+}
+
+export async function isSicoobBankTransferReady(): Promise<boolean> {
+  return Boolean(await getSicoobBankTransferDetails());
+}
+
+export function getIntegrationsStatus(sicoobBankTransferReady = false) {
   return {
     environment: {
       nodeEnv: env.nodeEnv,
@@ -383,7 +420,15 @@ export function getIntegrationsStatus() {
       authProvider: env.authProvider,
       persistentStorageConfigured: !storeMode().startsWith('arquivo local'),
     },
-    paymentProvider: { provider: 'sicoob', credentialsConfigured: false, webhookConfigured: false, connected: false, ready: false, canConnect: false, mode: 'implementation-pending' },
+    paymentProvider: {
+      provider: 'sicoob_bank_transfer',
+      credentialsConfigured: sicoobBankTransferReady,
+      webhookConfigured: false,
+      connected: false,
+      ready: sicoobBankTransferReady,
+      canConnect: sicoobBankTransferReady,
+      mode: sicoobBankTransferReady ? 'manual-bank-transfer' : 'bank-account-incomplete',
+    },
     items: [
       {
         id: 'auth',
@@ -448,22 +493,18 @@ export function getIntegrationsStatus() {
         requiredEnv: ['Créditos Cloudflare AI Gateway e forma de pagamento do proprietário', 'MAX_AI_VIDEO_ENABLED=true (backend após ativação)'],
         note: env.maxAiVideoEnabled
           ? 'Geração em nuvem habilitada no backend, sem download de modelos ou chaves por cliente.'
-          : 'Integração cloud está preparada, mas permanece bloqueada até o proprietário provisionar créditos da infraestrutura. A tentativa do cliente não gera cobrança nem consome franquia enquanto estiver bloqueada.',
+          : 'Integração de vídeo permanece independente e bloqueada até o proprietário provisionar créditos. Isso não bloqueia planos, transferências bancárias nem assinaturas.',
       },
       {
-        id: 'sicoob',
-        name: 'Sicoob Pix Automático (mensalidades)',
+        id: 'sicoob-bank-transfer',
+        name: 'Sicoob • transferência bancária (TED)',
         category: 'Pagamentos',
-        configured: false,
-        mode: 'implementation-pending',
-        requiredEnv: [
-          'Client ID e credenciais conforme contrato oficial do Sicoob',
-          'Certificado digital e chave privada para mTLS',
-          'Chave Pix da conta recebedora',
-          'URLs e escopos oficiais da API Pix Automático',
-          'Webhook com autenticação mTLS e conciliação bancária',
-        ],
-        note: 'Sicoob é a instituição recebedora escolhida para mensalidades recorrentes via Pix Automático. A adesão da conta PJ, API, certificado/mTLS, notificações/webhook e homologação ainda estão pendentes; novas cobranças permanecem bloqueadas. Cada cliente autoriza a recorrência no próprio banco.',
+        configured: sicoobBankTransferReady,
+        mode: sicoobBankTransferReady ? 'manual-bank-transfer' : 'bank-account-incomplete',
+        requiredEnv: ['Agência e conta corrente', 'Nome e CPF/CNPJ do titular'],
+        note: sicoobBankTransferReady
+          ? 'Recebimento por transferência bancária para a conta Sicoob. Não exige chave Pix, celular, API ou certificado. Cada renovação é paga pelo cliente e só é ativada depois que o proprietário confirma o crédito no extrato.'
+          : 'Complete no Painel do Proprietário agência, conta, nome e CPF/CNPJ do titular. Chave Pix e celular não são necessários para este método.',
       },
     ],
   };
@@ -495,9 +536,52 @@ export async function getPublicConfig() {
   };
 }
 
-export async function createPayment(_uid: string, _email: string, _payerCpf = '', _planId: PaidPlanId | 'VIDEO_PRO' = 'DIAMOND') {
-  throw Object.assign(
-    new Error('Os meios de pagamento ainda estão sendo integrados por país. Cada cliente poderá pagar usando seu próprio banco ou meio de pagamento compatível.'),
-    { status: 503, code: 'CUSTOMER_PAYMENT_NOT_CONFIGURED' },
-  );
+export async function createPayment(uid: string, email: string, _payerCpf = '', planId: PaidPlanId | 'VIDEO_PRO' = 'DIAMOND') {
+  const bankDetails = await getSicoobBankTransferDetails();
+  if (!bankDetails) {
+    throw Object.assign(
+      new Error('O recebimento por transferência ainda não está liberado. O proprietário precisa salvar agência, conta, nome e CPF/CNPJ do titular no Painel Privado.'),
+      { status: 503, code: 'SICOOB_BANK_TRANSFER_NOT_CONFIGURED' },
+    );
+  }
+
+  const normalizedPlanId = planId === 'VIDEO_PRO' ? 'DIAMOND' : planId;
+  if (!isPaidPlanId(normalizedPlanId)) {
+    throw Object.assign(new Error('Plano inválido para cobrança.'), { status: 400, code: 'INVALID_PLAN' });
+  }
+  const plan = publicPlans[normalizedPlanId];
+  const paymentId = randomUUID();
+  const createdAt = Date.now();
+  const amount = Number(plan.priceBRL);
+  const reference = paymentId.slice(0, 8).toUpperCase();
+  const instructions = `Faça uma transferência bancária/TED de R$ ${amount.toFixed(2).replace('.', ',')} para a conta Sicoob informada. Não é necessário usar Pix. No campo de descrição, informe a referência ${reference}. A assinatura de 30 dias será liberada somente depois que o proprietário confirmar o crédito no extrato bancário.`;
+
+  await setRecord('payments', paymentId, {
+    paymentId,
+    uid,
+    email,
+    planId: normalizedPlanId,
+    planName: plan.name,
+    amount,
+    provider: 'sicoob_bank_transfer',
+    status: 'AWAITING_BANK_TRANSFER',
+    createdAt,
+    reference,
+    instructions,
+    bankDetailsEncrypted: encryptSicoobConfig(bankDetails),
+    confirmationMethod: 'owner-bank-statement',
+  }, false);
+
+  return {
+    paymentId,
+    planId: normalizedPlanId,
+    planName: plan.name,
+    amount,
+    provider: 'sicoob_bank_transfer',
+    status: 'AWAITING_BANK_TRANSFER',
+    reference,
+    createdAt,
+    instructions,
+    bankDetails,
+  };
 }

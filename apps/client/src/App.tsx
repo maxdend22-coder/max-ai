@@ -632,9 +632,9 @@ export default function App() {
       }
       const created = await request<any>('/billing/create-charge', session, { method: 'POST', body: JSON.stringify(payload) });
       setCharge(created);
-      setNotice(created.provider === 'sicoob'
-        ? 'Pix gerado. O acesso será liberado automaticamente após a confirmação do Sicoob.'
-        : 'Solicitação Pix criada. Envie o identificador do comprovante após pagar.');
+      setNotice(created.provider === 'sicoob_bank_transfer'
+        ? 'Dados para transferência gerados. Faça a TED e avise quando concluir; a assinatura será ativada após a conferência do crédito pelo proprietário.'
+        : 'Solicitação de pagamento criada. Siga as instruções exibidas abaixo.');
     } catch (e: any) { setError(e.message); }
     finally { setPaymentBusy(false); }
   }
@@ -643,21 +643,57 @@ export default function App() {
     setPaymentBusy(true); setError('');
     try {
       const result = await request<any>(`/billing/payments/${encodeURIComponent(charge.paymentId)}`, session);
-      setCharge((old: any) => ({ ...old, status: result.status, providerStatus: result.providerStatus }));
+      setCharge((old: any) => ({ ...old, ...result }));
       if (result.status === 'APPROVED') {
         const status = await request<any>('/billing/status', session);
         setBilling(status);
-        setNotice('Pagamento confirmado! Seu Tavunor AI Completo já está ativo.');
+        setNotice('Transferência confirmada! Sua assinatura Tavunor AI está ativa por 30 dias.');
       } else if (result.status === 'REJECTED') {
-        setNotice('O Sicoob informou que este pagamento não foi concluído. Você pode gerar uma nova cobrança.');
+        setNotice('O pagamento foi recusado. Entre em contato com o suporte antes de gerar outra cobrança.');
       } else if (result.status === 'REVIEW_REQUIRED') {
-        setNotice('O pagamento entrou em análise. O plano não foi alterado automaticamente.');
+        setNotice('Seu aviso foi enviado. O proprietário está conferindo a entrada do dinheiro no extrato Sicoob.');
       } else {
-        setNotice('Ainda aguardando a confirmação do pagamento.');
+        setNotice('Ainda aguardando a transferência bancária.');
       }
     } catch (e: any) { setError(e.message); }
     finally { setPaymentBusy(false); }
   }
+  async function copyBankTransferDetails() {
+    const bank = charge?.bankDetails;
+    if (!bank) return;
+    const details = [
+      'Tavunor AI — dados para transferência bancária',
+      `Banco: ${bank.bankName} (${bank.bankCode})`,
+      `Agência: ${bank.agency}`,
+      `Conta: ${bank.accountNumber} · ${bank.accountType}`,
+      `Titular: ${bank.accountHolderName}`,
+      `CPF/CNPJ: ${bank.accountHolderDocument}`,
+      `Valor: R$ ${Number(charge.amount).toFixed(2).replace('.', ',')}`,
+      `Referência: ${charge.reference || charge.paymentId}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(details);
+      setNotice('Dados bancários copiados. Faça a transferência pelo seu banco.');
+    } catch {
+      setError('Não foi possível copiar automaticamente. Selecione os dados bancários exibidos na tela.');
+    }
+  }
+
+  async function notifyTransferMade() {
+    if (!session || !charge?.paymentId || charge.status !== 'AWAITING_BANK_TRANSFER') return;
+    setPaymentBusy(true);
+    setError('');
+    try {
+      const result = await request<any>(`/billing/payments/${encodeURIComponent(charge.paymentId)}/submit-transfer`, session, { method: 'POST' });
+      setCharge((old: any) => ({ ...old, status: result.status }));
+      setNotice('Aviso enviado. A assinatura será ativada somente depois que o proprietário confirmar o crédito no extrato.');
+    } catch (e: any) {
+      setError(e.message || 'Não foi possível avisar sobre a transferência.');
+    } finally {
+      setPaymentBusy(false);
+    }
+  }
+
   async function copyPixCode() {
     if (!charge?.qrCode) return;
     try {
@@ -1220,9 +1256,9 @@ export default function App() {
                         onClick={() => startPayment(plan.id)}
                         disabled={paymentBusy || paymentMethod?.available !== true}
                       >
-                        <Wallet size={15} /> {paymentBusy ? 'Preparando...' : 'Escolher ' + plan.name}
+                        <Wallet size={15} /> {paymentBusy ? 'Preparando...' : 'Pagar por transferência'}
                       </button>
-                      {paymentMethod?.available !== true && <small className="plan-payment-note">Os meios de pagamento estão em integração por país. Nenhuma cobrança será iniciada agora.</small>}
+                      {paymentMethod?.available !== true && <small className="plan-payment-note">{paymentMethod?.message || 'O recebimento por transferência ainda não foi configurado pelo proprietário.'}</small>}
                     </article>
                   ))}
                 </div>
@@ -1231,27 +1267,41 @@ export default function App() {
               {charge && (
                 <div className="charge-box">
                   <b>Solicitação #{charge.paymentId?.slice(0, 8)}</b>
-                  <p>Valor: R$ {Number(charge.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                  <p>Status: <strong>{charge.status === 'APPROVED' ? 'Pago' : charge.status === 'REJECTED' ? 'Recusado' : charge.status === 'PROOF_SENT' ? 'Comprovante enviado' : charge.status === 'REVIEW_REQUIRED' ? 'Em análise' : 'Aguardando pagamento'}</strong></p>
+                  <p>Plano: {charge.planName || charge.planId} · Valor: R$ {Number(charge.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                  <p>Status: <strong>{charge.status === 'APPROVED' ? 'Pago e assinatura ativada' : charge.status === 'REJECTED' ? 'Recusado' : charge.status === 'REVIEW_REQUIRED' ? 'Aviso enviado • aguardando conferência' : charge.status === 'AWAITING_BANK_TRANSFER' ? 'Aguardando transferência' : 'Pendente'}</strong></p>
                   <p>{charge.instructions}</p>
-                  {charge.provider === 'sicoob' && charge.qrCodeBase64 && (
-                    <div className="sicoob-pix">
-                      <img src={'data:image/png;base64,' + charge.qrCodeBase64} alt="QR Code Pix do Sicoob" width={220} height={220} />
-                      <label>Pix Copia e Cola<textarea readOnly rows={4} value={charge.qrCode} onFocus={(e) => e.currentTarget.select()} /></label>
-                      <button type="button" className="secondary" onClick={copyPixCode}>Copiar código Pix</button>
-                      {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir detalhes da cobrança</a>}
-                      <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação do Pix</button>
+                  {charge.provider === 'sicoob_bank_transfer' && charge.bankDetails && (
+                    <div className="bank-transfer-details">
+                      <h4>Dados da conta para transferência</h4>
+                      <p><b>Banco:</b> {charge.bankDetails.bankName} · código {charge.bankDetails.bankCode}</p>
+                      <p><b>Agência:</b> {charge.bankDetails.agency}</p>
+                      <p><b>Conta:</b> {charge.bankDetails.accountNumber} · {charge.bankDetails.accountType}</p>
+                      <p><b>Titular:</b> {charge.bankDetails.accountHolderName}</p>
+                      <p><b>CPF/CNPJ:</b> {charge.bankDetails.accountHolderDocument}</p>
+                      <p><b>Referência:</b> {charge.reference || charge.paymentId}</p>
+                      <button type="button" className="secondary" onClick={copyBankTransferDetails}><Copy size={14} /> Copiar dados bancários</button>
+                      {charge.status === 'AWAITING_BANK_TRANSFER' && (
+                        <button type="button" className="primary" disabled={paymentBusy} onClick={notifyTransferMade}>
+                          {paymentBusy ? 'Enviando aviso...' : 'Já fiz a transferência'}
+                        </button>
+                      )}
+                      {charge.status === 'REVIEW_REQUIRED' && <p className="tiny muted">Seu aviso já foi recebido. Aguarde o proprietário conferir o crédito no extrato.</p>}
+                      {charge.status !== 'APPROVED' && (
+                        <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação da transferência</button>
+                      )}
+                      {charge.status === 'APPROVED' && <p className="tiny success">Pagamento confirmado. Sua assinatura de 30 dias está ativa.</p>}
                     </div>
                   )}
                 </div>
               )}
+
               <div className="panel plan-info">
                 <div className="icon-tile"><CreditCard size={20} /></div>
                 <h3>Como funciona</h3>
                 <p>O teste grátis de lançamento dura cinco horas e libera as funções e franquias do Diamante. Criar conta, entrar ou consultar seu plano não inicia nem consome esse período.</p>
                 <p>As assinaturas previstas duram 30 dias. Os planos e limites serão ativados somente para os recursos efetivamente disponíveis.</p>
                 {!cloudVideoEnabled && <p>O Estúdio oferece uma solicitação gratuita por meio de um gerador externo. Isso não é geração nativa da Tavunor AI: confirme custo zero no serviço externo antes de enviar. A disponibilidade e a fila dependem desse provedor.</p>}
-                <p>Os meios de pagamento ainda estão sendo integrados por país. Os botões de assinatura permanecem desativados até que o processamento seja testado e confirmado.</p>
+                <p>As mensalidades podem ser pagas por transferência bancária para a conta Sicoob. Não há cobrança automática: o cliente transfere a cada renovação e o proprietário confirma o crédito no extrato para liberar 30 dias.</p>
               </div>
             </div>
           )}

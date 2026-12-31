@@ -5,6 +5,7 @@ import { HOUR_MS, publicPlans, ensureUserAccount, assertModeAccess, assertPlanUs
 import { createVideoProject } from '../src/services/videoOrchestrator.js';
 import { validateSoftwareProjectRequest } from '../src/services/softwareBuilder.js';
 import { deleteRecord, getRecord, setRecord } from '../src/store.js';
+import { encryptSicoobConfig } from '../src/services/secureConfig.js';
 
 test('um ciclo comercial padrão equivale a 30 dias exatos', () => {
   assert.equal(720 * HOUR_MS, 30 * 24 * HOUR_MS);
@@ -393,19 +394,63 @@ test('reembolso de pagamento antigo não suspende uma renovação mais recente',
   assert.equal(state.subscription.status, 'active');
 });
 
-test('Sicoob fica no painel privado do proprietário e o checkout do cliente não exige esse banco', async () => {
-  const integrations = getIntegrationsStatus();
-  assert.equal(integrations.paymentProvider.provider, 'sicoob');
+test('transferência bancária Sicoob fica pendente até a conta do titular estar completa', async () => {
+  const integrations = getIntegrationsStatus(false);
+  assert.equal(integrations.paymentProvider.provider, 'sicoob_bank_transfer');
   assert.equal(integrations.paymentProvider.ready, false);
   assert.equal(integrations.paymentProvider.connected, false);
 
-  const pix = integrations.items.find((item) => item.id === 'sicoob');
-  assert.ok(pix);
-  assert.equal(pix.configured, false);
-  assert.equal(pix.mode, 'implementation-pending');
+  const transfer = integrations.items.find((item) => item.id === 'sicoob-bank-transfer');
+  assert.ok(transfer);
+  assert.equal(transfer.configured, false);
+  assert.equal(transfer.mode, 'bank-account-incomplete');
 
   await assert.rejects(
     () => createPayment('test-sicoob-client', 'cliente@local.invalid'),
-    (error: any) => error.status === 503 && error.code === 'CUSTOMER_PAYMENT_NOT_CONFIGURED',
+    (error: any) => error.status === 503 && error.code === 'SICOOB_BANK_TRANSFER_NOT_CONFIGURED',
   );
+});
+
+test('checkout gera instruções de TED usando conta Sicoob sem chave Pix ou celular', async () => {
+  const previousKey = env.sicoobConfigEncryptionKey;
+  const previousRecord = await getRecord('ownerIntegrations', 'sicoob');
+  env.sicoobConfigEncryptionKey = 'ab'.repeat(32);
+  let createdPaymentId = '';
+  try {
+    const encryptedPayload = encryptSicoobConfig({
+      institution: 'Sicoob',
+      agency: '1234',
+      accountNumber: '56789-0',
+      accountType: 'corrente',
+      accountHolderName: 'Titular de Teste',
+      accountHolderDocument: '12345678901',
+      pixKey: '',
+      pixKeyType: 'aleatoria',
+    });
+    await setRecord('ownerIntegrations', 'sicoob', { institution: 'Sicoob', encryptedPayload }, false);
+    const charge = await createPayment('test-bank-transfer-client', 'cliente@local.invalid', '', 'DIAMOND');
+    createdPaymentId = charge.paymentId;
+    assert.equal(charge.provider, 'sicoob_bank_transfer');
+    assert.equal(charge.status, 'AWAITING_BANK_TRANSFER');
+    assert.equal(charge.amount, 180);
+    assert.equal(charge.bankDetails.bankCode, '756');
+    assert.equal(charge.bankDetails.agency, '1234');
+    assert.equal(charge.bankDetails.accountHolderName, 'Titular de Teste');
+    assert.equal(charge.bankDetails.accountHolderDocument, '12345678901');
+    assert.match(charge.instructions, /Não é necessário usar Pix/);
+
+    const savedPayment = await getRecord('payments', charge.paymentId);
+    assert.equal(savedPayment?.provider, 'sicoob_bank_transfer');
+    assert.equal(savedPayment?.status, 'AWAITING_BANK_TRANSFER');
+    assert.ok(savedPayment?.bankDetailsEncrypted);
+    assert.equal(savedPayment?.bankDetails, undefined);
+  } finally {
+    if (createdPaymentId) await deleteRecord('payments', createdPaymentId);
+    await deleteRecord('ownerIntegrations', 'sicoob');
+    if (previousRecord) {
+      const { id: _id, ...previousData } = previousRecord;
+      await setRecord('ownerIntegrations', 'sicoob', previousData, false);
+    }
+    env.sicoobConfigEncryptionKey = previousKey;
+  }
 });

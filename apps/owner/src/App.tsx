@@ -10,7 +10,7 @@ import { auth, googleProvider, supabase } from './firebase';
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
 type IntegrationItem = { id: string; name: string; category: string; configured: boolean; mode: string; requiredEnv: string[]; note: string };
 type AdminUser = { uid: string; email: string; role: 'owner' | 'client'; disabled: boolean; createdAt: number | null; subscription: { planId: string; status: string; expiresAt?: number | null; trialEndsAt?: number | null } };
-type ReceivingAccount = { agency: string; accountNumber: string; accountType: 'corrente'; pixKey: string; pixKeyType: 'cpf' | 'email' | 'telefone' | 'aleatoria'; pixAutomaticContracted: boolean; pixApiRequested: boolean; updatedAt?: number; connected?: boolean };
+type ReceivingAccount = { agency: string; accountNumber: string; accountType: 'corrente'; accountHolderName: string; accountHolderDocument: string; pixKey: string; pixKeyType: 'cpf' | 'email' | 'telefone' | 'aleatoria'; pixAutomaticContracted: boolean; pixApiRequested: boolean; updatedAt?: number; connected?: boolean };
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 const DEFAULT_API = import.meta.env.DEV
@@ -65,8 +65,9 @@ export default function App() {
     document.title = 'Tavunor AI — Painel do Proprietário';
   }, []);
   const [saving, setSaving] = useState(false);
+  const [processingPaymentId, setProcessingPaymentId] = useState('');
   const [installPrompt, setInstallPrompt] = useState<any>(null);
-  const [receivingAccount, setReceivingAccount] = useState<ReceivingAccount>({ agency: '', accountNumber: '', accountType: 'corrente', pixKey: '', pixKeyType: 'aleatoria', pixAutomaticContracted: false, pixApiRequested: false });
+  const [receivingAccount, setReceivingAccount] = useState<ReceivingAccount>({ agency: '', accountNumber: '', accountType: 'corrente', accountHolderName: '', accountHolderDocument: '', pixKey: '', pixKeyType: 'aleatoria', pixAutomaticContracted: false, pixApiRequested: false });
 
   function updateReceivingAccount(patch: Partial<ReceivingAccount>) {
     receivingAccountDirtyRef.current = true;
@@ -175,6 +176,8 @@ export default function App() {
           agency: receiving.agency || '',
           accountNumber: receiving.accountNumber || '',
           accountType: 'corrente',
+          accountHolderName: receiving.accountHolderName || '',
+          accountHolderDocument: receiving.accountHolderDocument || '',
           pixKey: receiving.pixKey || '',
           pixKeyType: receiving.pixKeyType || 'aleatoria',
           pixAutomaticContracted: receiving.pixAutomaticContracted === true,
@@ -256,8 +259,10 @@ export default function App() {
   async function saveReceivingAccount() {
     if (!session) return;
     if (saving) return;
-    if (!receivingAccount.agency.trim() || !receivingAccount.accountNumber.trim()) {
-      setError('Preencha a agência/cooperativa e o número da conta corrente antes de salvar.');
+    if (!receivingAccount.agency.trim() || !receivingAccount.accountNumber.trim()
+      || !receivingAccount.accountHolderName.trim()
+      || ![11, 14].includes(receivingAccount.accountHolderDocument.replace(/\D/g, '').length)) {
+      setError('Preencha agência, número da conta, nome e CPF/CNPJ do titular. Não é necessário informar Pix nem celular.');
       setNotice('');
       return;
     }
@@ -275,6 +280,8 @@ export default function App() {
         agency: saved.agency || current.agency,
         accountNumber: saved.accountNumber || current.accountNumber,
         accountType: 'corrente',
+        accountHolderName: saved.accountHolderName || current.accountHolderName,
+        accountHolderDocument: saved.accountHolderDocument || current.accountHolderDocument,
         pixKey: saved.pixKey ?? current.pixKey,
         pixKeyType: saved.pixKeyType || current.pixKeyType,
       }));
@@ -289,21 +296,23 @@ export default function App() {
     }
   }
 
-  async function copySicoobRequest() {
-    const requestText = [
-      'Olá! Sou cooperado do Sicoob e gostaria de consultar a habilitação da API Pix Recebimentos para minha conta.',
-      `Agência/cooperativa: ${receivingAccount.agency || '[agência/cooperativa]'}`,
-      `Conta: ${receivingAccount.accountNumber || '[número da conta]'}`,
-      `Chave Pix (opcional): ${receivingAccount.pixKey || '[não informada]'}`,
-      '',
-      'Por favor, informem se esta conta é elegível, quais são as etapas de habilitação, os requisitos de segurança, a documentação técnica vigente e o processo de homologação e liberação em produção.',
-      'Obrigado.',
-    ].join('\\n');
+
+  async function confirmBankTransfer(paymentId: string) {
+    if (!session || processingPaymentId) return;
+    const confirmed = window.confirm('Confirme somente se você já verificou no extrato Sicoob que o valor desta cobrança entrou na sua conta. A aprovação libera 30 dias de assinatura.');
+    if (!confirmed) return;
+    setProcessingPaymentId(paymentId);
+    setError('');
+    setNotice('');
     try {
-      await navigator.clipboard.writeText(requestText);
-      setNotice('Solicitação copiada. Envie o texto à sua cooperativa ou gerente Sicoob.');
-    } catch {
-      setError('O navegador não permitiu copiar automaticamente. Use o Portal Developers Sicoob para solicitar a habilitação.');
+      const result = await request<{ ok: boolean; status: string }>(`/owner/payments/${encodeURIComponent(paymentId)}/verify`, session, { method: 'POST' });
+      if (result.status !== 'APPROVED') throw new Error('O servidor não confirmou a ativação.');
+      setNotice('Crédito confirmado. Os 30 dias da assinatura do cliente foram ativados.');
+      await load();
+    } catch (e: any) {
+      setError(e.message || 'Não foi possível confirmar esta transferência.');
+    } finally {
+      setProcessingPaymentId('');
     }
   }
 
@@ -313,7 +322,12 @@ export default function App() {
     setSession(null); setData(null); setUsers([]); setError(''); setNotice('');
   }
 
-  const sicoobAccountComplete = Boolean(receivingAccount.agency.trim() && receivingAccount.accountNumber.trim());
+  const sicoobAccountComplete = Boolean(
+    receivingAccount.agency.trim()
+    && receivingAccount.accountNumber.trim()
+    && receivingAccount.accountHolderName.trim()
+    && [11, 14].includes(receivingAccount.accountHolderDocument.replace(/\D/g, '').length)
+  );
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -483,7 +497,7 @@ export default function App() {
           {data && view === 'payments' && (
             <div className="owner-panel">
               <div className="panel-title"><div><b>HISTÓRICO DE PAGAMENTOS</b><small>O plano será ativado automaticamente após a confirmação bancária.</small></div><span className="count">{data.payments.length} registros</span></div>
-              <PaymentsTable payments={data.payments} />
+              <PaymentsTable payments={data.payments} onConfirm={confirmBankTransfer} processingPaymentId={processingPaymentId} />
             </div>
           )}
 
@@ -550,82 +564,59 @@ export default function App() {
                 </div>
 
                 <div className="env-summary">
-                  <span><b>Conta recebedora:</b> Sicoob</span>
-                  <span><b>Plano Tavunor AI:</b> R$ 180 / 30 dias</span>
-                  <span><b>Recebimento:</b> Pix</span>
+                  <span><b>Banco:</b> Sicoob · código 756</span>
+                  <span><b>Plano:</b> conforme opção escolhida pelo cliente · 30 dias</span>
+                  <span><b>Recebimento:</b> transferência bancária / TED</span>
                 </div>
                 <div className="sicoob-progress-grid">
                   <article className={sicoobAccountComplete ? 'sicoob-progress done' : 'sicoob-progress current'}>
                     <span>ETAPA 01</span>
-                    <b>Identificar sua conta</b>
-                    <small>{sicoobAccountComplete ? 'Agência e conta bancária preenchidas.' : 'Informe a agência/cooperativa e o número da conta.'}</small>
+                    <b>Dados completos da conta</b>
+                    <small>{sicoobAccountComplete ? 'Agência, conta e titular cadastrados.' : 'Informe agência, conta, nome e CPF/CNPJ do titular.'}</small>
                   </article>
-                  <article className={receivingAccount.pixApiRequested ? 'sicoob-progress current' : 'sicoob-progress'}>
+                  <article className={sicoobAccountComplete ? 'sicoob-progress done' : 'sicoob-progress'}>
                     <span>ETAPA 02</span>
-                    <b>Habilitar no Sicoob</b>
-                    <small>{receivingAccount.pixApiRequested ? 'Você registrou que já solicitou a habilitação. Aguarde a liberação da cooperativa.' : 'Consulte o Sicoob sobre a disponibilidade da API Pix Recebimentos para esta conta.'}</small>
+                    <b>Cliente faz a transferência</b>
+                    <small>O checkout mostra os dados bancários para TED/transferência. Não exige Pix nem celular.</small>
                   </article>
-                  <article className={receivingAccount.connected ? 'sicoob-progress done' : 'sicoob-progress'}>
+                  <article className="sicoob-progress">
                     <span>ETAPA 03</span>
-                    <b>Validar conexão</b>
-                    <small>{receivingAccount.connected ? 'A conexão foi validada pelo backend.' : 'A Tavunor AI ainda precisa receber a configuração técnica autorizada e testar a API.'}</small>
+                    <b>Você confirma no extrato</b>
+                    <small>Depois de ver o crédito na conta, confirme o pagamento no histórico. Isso libera os 30 dias.</small>
                   </article>
                 </div>
 
-                <p className="tiny muted">Esta área existe somente no Console do Proprietário. Os dados da conta são criptografados no backend com AES-256-GCM antes de serem gravados e só são descriptografados em rotas autenticadas do Owner. O app Cliente não recebe nem consulta agência, conta ou chave Pix. A Tavunor AI nunca recebe sua senha bancária.</p>
+                <p className="tiny muted">Esta área é exclusiva do Painel do Proprietário. Os dados do titular e da conta ficam criptografados no backend. A Tavunor AI não recebe senha bancária. Para este método, não é necessário cadastrar chave Pix, número de celular, Client ID, certificado digital ou API bancária.</p>
                 <div className="sicoob-fields-grid">
                   <label>Agência / cooperativa Sicoob
-                    <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => updateReceivingAccount({ agency: e.target.value })} placeholder="Código da agência/cooperativa" />
+                    <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => updateReceivingAccount({ agency: e.target.value })} placeholder="Código da agência" />
                   </label>
                   <label>Número da conta corrente
-                    <input required maxLength={30} value={receivingAccount.accountNumber} onChange={(e) => updateReceivingAccount({ accountNumber: e.target.value })} placeholder="Conta que receberá os pagamentos" />
+                    <input required maxLength={30} value={receivingAccount.accountNumber} onChange={(e) => updateReceivingAccount({ accountNumber: e.target.value })} placeholder="Número da conta com dígito" />
                   </label>
                 </div>
                 <div className="sicoob-fields-grid">
-                  <label>Chave Pix da conta recebedora
-                    <input maxLength={140} value={receivingAccount.pixKey} onChange={(e) => updateReceivingAccount({ pixKey: e.target.value })} placeholder="Chave vinculada à conta Sicoob" />
+                  <label>Nome do titular da conta
+                    <input required maxLength={120} value={receivingAccount.accountHolderName} onChange={(e) => updateReceivingAccount({ accountHolderName: e.target.value })} placeholder="Nome conforme cadastro no Sicoob" />
                   </label>
-                  <label>Tipo da chave Pix
-                    <select value={receivingAccount.pixKeyType} onChange={(e) => updateReceivingAccount({ pixKeyType: e.target.value as ReceivingAccount['pixKeyType'] })}>
-                      <option value="aleatoria">Chave aleatória</option><option value="cpf">CPF</option><option value="email">E-mail</option><option value="telefone">Telefone</option>
-                    </select>
+                  <label>CPF ou CNPJ do titular
+                    <input required inputMode="numeric" maxLength={18} value={receivingAccount.accountHolderDocument} onChange={(e) => updateReceivingAccount({ accountHolderDocument: e.target.value })} placeholder="Documento do titular" />
                   </label>
                 </div>
                 <div className="sicoob-action-row">
                   <button type="button" className="primary" disabled={saving} onClick={() => void saveReceivingAccount()}>
-                    <Banknote size={16} /> {saving ? 'Salvando cadastro...' : 'Salvar cadastro da minha conta'}
+                    <Banknote size={16} /> {saving ? 'Salvando dados...' : 'Salvar conta para receber transferências'}
                   </button>
-                  <button className="secondary" type="button" disabled={saving} onClick={copySicoobRequest}>Copiar solicitação para minha cooperativa</button>
                 </div>
 
                 <div className="sicoob-next-step">
                   <div>
-                    <span className="sicoob-step-label">ETAPA 02 · AUTORIZAÇÃO DO BANCO</span>
-                    <b>Consulte a habilitação da API Pix Recebimentos para sua conta</b>
-                    <p className="tiny muted">Abra o Portal Developers e consulte com o Sicoob se a API Pix Recebimentos está disponível para sua conta. O banco informará diretamente se exige algum cadastro ou documento adicional e quais credenciais e etapas de homologação são necessárias.</p>
+                    <span className="sicoob-step-label">COMO O DINHEIRO SERÁ RECEBIDO</span>
+                    <b>Sem Pix e sem cobrança automática</b>
+                    <p className="tiny muted">O cliente fará uma transferência pelo próprio banco, usando banco 756, agência e conta. A cada renovação de 30 dias, ele precisará transferir novamente. A assinatura só será ativada depois que você conferir o crédito no extrato Sicoob e confirmar o pagamento no painel.</p>
                   </div>
-                  <a className="sicoob-external-link" href="https://developers.sicoob.com.br/portal/" target="_blank" rel="noreferrer">Abrir Portal Developers Sicoob ↗</a>
-                  <label className="check"><input type="checkbox" checked={receivingAccount.pixApiRequested} onChange={(e) => updateReceivingAccount({ pixApiRequested: e.target.checked })} /> Já solicitei à minha cooperativa a habilitação da API Pix Recebimentos para esta conta.</label>
                 </div>
-
-                <div className="sicoob-next-step">
-                  <div>
-                    <span className="sicoob-step-label">ETAPA 03 · CONEXÃO TÉCNICA</span>
-                    <b>Validação segura da integração</b>
-                    <p className="tiny muted">Depois que o Sicoob aprovar o aplicativo, a configuração técnica autorizada precisa ser instalada somente nos Secrets do backend e a API precisa passar por teste de autenticação, homologação e conciliação. Esta versão do painel ainda não executa OAuth/API nem valida credenciais, então não exibe a conta como conectada antes desse teste.</p>
-                  </div>
-                  <span className="state rejected">Aguardando habilitação e integração do backend</span>
-                </div>
-
-                <div className="sicoob-alternative">
-                  <b>Quer começar pelo Pix Automático sem integração de API?</b>
-                  <p className="tiny muted">O Sicoob também permite aderir, criar contratos, gerar QR Code/Pix Copia e Cola e acompanhar cobranças pelo Internet Banking PJ, sem integração técnica adicional. Nesse caminho, a conferência da liquidação e a ativação do plano na Tavunor AI continuam manuais.</p>
-                  <label className="check"><input type="checkbox" checked={receivingAccount.pixAutomaticContracted} onChange={(e) => updateReceivingAccount({ pixAutomaticContracted: e.target.checked })} /> Já contratei/ativei o Pix Automático no Internet Banking para esta conta.</label>
-                  <a className="sicoob-external-link" href="https://www.sicoob.com.br/sicoobnet/login" target="_blank" rel="noreferrer">Abrir Internet Banking Sicoob ↗</a>
-                  <a className="sicoob-external-link" href="https://www.sicoob.com.br/documents/20128/263767294/Guia%2Bdo%2BPix%2BAutom%C3%A1tico.pdf/a3495011-e838-8d29-9503-34ca58384c47?download=true&t=1756901551161&version=1.0" target="_blank" rel="noreferrer">Consultar guia oficial do Pix Automático ↗</a>
-                </div>
-
-                <p className="tiny muted">Nunca cole neste painel nem no ChatGPT senha do Internet Banking, Client Secret, certificado A1/PFX, chave privada ou senha do certificado. Não disponibilize esses dados no Cliente ou no GitHub. O formulário envia os dados somente ao backend; o armazenamento usa AES-256-GCM e a chave de criptografia fica em um Secret do servidor. Salvar registra a conta, mas não cria cobranças, não movimenta dinheiro nem confirma pagamento.</p>
+                <p className="tiny muted">Não informe senha, token, código de acesso nem dados do seu celular. Salvar esta conta não movimenta dinheiro; apenas disponibiliza os dados bancários necessários no checkout.</p>
               </form>
               <div className="integration-grid">
                 {integrations.map((item) => {
@@ -684,24 +675,43 @@ export default function App() {
   );
 }
 
-function PaymentsTable({ payments }: { payments: any[] }) {
+function PaymentsTable({
+  payments,
+  onConfirm,
+  processingPaymentId,
+}: {
+  payments: any[];
+  onConfirm?: (paymentId: string) => void;
+  processingPaymentId?: string;
+}) {
   if (!payments.length) return <div className="empty">Nenhum pagamento encontrado.</div>;
   return (
     <div className="payments-list">
       {payments.map((p: any) => (
         <article className="payment-row" key={p.paymentId}>
           <div className="payment-id">
-            <small>COBRANÇA #{p.paymentId.slice(0, 8)}</small>
+            <small>COBRANÇA #{String(p.paymentId).slice(0, 8)}</small>
             <b>{p.email}</b>
             <span>R$ {Number(p.amount).toFixed(2).replace('.', ',')} • {new Date(p.createdAt).toLocaleString('pt-BR')}</span>
-            {p.provider === 'sicoob' && <em>Sicoob • Pix automático</em>}
-            {p.proofReference && <em>Comprovante: {p.proofReference}</em>}
+            {p.provider === 'sicoob_bank_transfer' && <em>Sicoob • Transferência bancária/TED</em>}
+            {p.provider === 'sicoob' && <em>Sicoob • Pix</em>}
+            {p.proofReference && <em>Referência: {p.proofReference}</em>}
           </div>
           <div className="payment-status">
-            <span className={`state ${p.status === 'REVIEW_REQUIRED' ? 'rejected' : p.status.toLowerCase()}`}>{p.status === 'APPROVED' ? 'Aprovado' : p.status === 'REJECTED' ? 'Recusado' : p.status === 'PROOF_SENT' ? 'Comprovante enviado' : p.status === 'REVIEW_REQUIRED' ? 'Exige revisão' : 'Pendente'}</span>
+            <span className={`state ${p.status === 'REVIEW_REQUIRED' ? 'rejected' : String(p.status).toLowerCase()}`}>
+              {p.status === 'APPROVED' ? 'Pago e ativado' : p.status === 'REJECTED' ? 'Recusado' : p.status === 'REVIEW_REQUIRED' ? 'Cliente avisou • conferir extrato' : p.status === 'AWAITING_BANK_TRANSFER' ? 'Aguardando transferência' : 'Pendente'}
+            </span>
           </div>
-          {p.status !== 'APPROVED' && p.status !== 'REJECTED' && (
-            <small className="tiny muted">Aguardando confirmação automática do Sicoob; não aprove comprovantes manualmente.</small>
+          {p.provider === 'sicoob_bank_transfer' && p.status === 'REVIEW_REQUIRED' && onConfirm && (
+            <div className="payment-confirm-action">
+              <small className="tiny muted">Confirme somente após ver o crédito no extrato Sicoob.</small>
+              <button type="button" className="action-chip pro" disabled={processingPaymentId === p.paymentId || Boolean(processingPaymentId)} onClick={() => onConfirm(p.paymentId)}>
+                {processingPaymentId === p.paymentId ? 'Confirmando...' : 'Confirmar crédito no extrato'}
+              </button>
+            </div>
+          )}
+          {p.provider === 'sicoob_bank_transfer' && p.status === 'AWAITING_BANK_TRANSFER' && (
+            <small className="tiny muted">O cliente ainda não avisou que fez a transferência.</small>
           )}
         </article>
       ))}

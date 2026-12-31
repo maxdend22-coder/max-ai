@@ -432,7 +432,7 @@ apiRouter.get('/billing/payments/:paymentId', requireAuth, billingLimiter, async
 apiRouter.post('/billing/submit-proof', requireAuth, async (_req, res) => {
   return res.status(409).json({
     error: 'AUTOMATIC_PAYMENT_ONLY',
-    message: 'Envio de comprovante manual está desativado. O Pix será conciliado diretamente com o Sicoob após a integração ser homologada.',
+    message: 'Envio de comprovante manual está desativado. Os pagamentos serão confirmados pelo provedor compatível com o país do cliente após a integração ser homologada.',
   });
 });
 

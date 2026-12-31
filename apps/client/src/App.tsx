@@ -4,7 +4,7 @@ import { auth, googleProvider, supabase } from './firebase';
 import CloudVideoStudio from './CloudVideoStudio';
 import { detectBrowserLocale, detectBrowserRegion, getLocalePreference, getRegionLocale, getRegionPreference, LOCALE_OPTIONS, REGION_OPTIONS, translate, type LocalePreference, type RegionPreference } from './i18n';
 import {
-  Bot, Brain, Check, Clock3, Code2, Copy, Cpu, CreditCard, Download, Eye, Film, FileCode2,
+  Bot, Brain, Check, Clock3, Code2, Copy, CreditCard, Download, Eye, Film, FileCode2,
   Globe, Layers3, LogOut, MessageSquare, Mic, MicOff, Plus, Rocket, Save, Search,
   Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, Wallet, X, ChevronDown, Languages,
 } from 'lucide-react';

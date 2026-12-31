@@ -31,7 +31,7 @@ O único produto destinado ao público é o **Aplicativo Cliente**. O Console do
 
 ## Oferta de lançamento e planos
 
-- [x] Oferta de lançamento gratuita de 5 horas com acesso completo; sem cartão/cobrança e sem limites de interação, vídeo ou projetos durante a janela.
+- [x] Oferta de lançamento gratuita de 5 horas com acesso completo aos recursos da própria plataforma; sem cartão/cobrança e sem limites de interação ou projetos durante a janela. O gerador externo gratuito tem regras próprias e não é controlado pelo timer.
 - [x] Timer não começa ao criar conta, entrar ou consultar o status; começa após a primeira tarefa concluída.
 - [x] Bronze R$ 39,90/30 dias: 300 interações, 5 vídeos, 1 projeto ativo.
 - [x] Prata R$ 69,90/30 dias: 800 interações, 15 vídeos, 3 projetos ativos.
@@ -40,7 +40,7 @@ O único produto destinado ao público é o **Aplicativo Cliente**. O Console do
 - [x] Quotas verificadas no backend, com ledger/idempotência para retries.
 - [x] Painel Owner permite atribuição manual dos quatro planos após confirmação bancária.
 - [ ] Concluir testes de ponta a ponta da franquia no fluxo Cliente real e confirmar contadores visíveis/renovação.
-- [ ] Definir política final de uso justo e comunicar os limites técnicos de vídeo local antes de anunciar os planos.
+- [ ] Definir política final de uso justo e deixar explícito que a opção externa de vídeo depende da elegibilidade e das regras do Ima Studio.
 
 ## Inteligência artificial local
 
@@ -49,15 +49,18 @@ O único produto destinado ao público é o **Aplicativo Cliente**. O Console do
 - [ ] Testar permissões locais, encerramento e remoção do companheiro, incluindo Windows físico limpo.
 - [ ] Validar exportação ZIP e prévia dos projetos gerados.
 
-## Geração de vídeo local (WebGPU)
+## Geração de vídeo — solicitação externa gratuita
 
-- O Estúdio usa Diffusers.js no navegador e Wan 2.1 T2V 1.3B, inferência local por WebGPU. Não exige ComfyUI, Ollama, agente desktop nem chave de API de IA.
-- O download inicial é de aproximadamente 6,7 GB e exige consentimento. Processamento e MP4 ficam no dispositivo.
-- [ ] Testar consentimento, espaço, cache, cancelamento, retomada e novo download.
-- [ ] Testar WebGPU e WebCodecs/H.264 em Android, iOS/Safari compatível, Chrome/Edge, notebooks e desktops físicos.
-- [ ] Medir tempo, memória, falhas GPU, estabilidade, bateria/aquecimento e exportação MP4.
-- [ ] Confirmar que dispositivos incompatíveis recebem explicação e só abrem IMA Video mediante ação explícita e aviso de privacidade.
-- Não prometer funcionamento em todo celular/PC; a memória disponível varia por dispositivo.
+- [x] Removida a dependência de API de vídeo paga da experiência do Cliente; não configurar `FAL_KEY` nem créditos de geração da Cloudflare para esse fluxo.
+- [x] Estúdio prepara o prompt, permite copiá-lo e abre o gerador externo do Ima Studio em outra aba.
+- [x] Não enviar prompts, imagens ou vídeos automaticamente. O usuário decide o que copiar/colar/enviar no site externo.
+- [x] Avisar explicitamente para selecionar somente a opção gratuita e confirmar custo de zero créditos antes de gerar.
+- [x] Deixar claro que a geração, a fila, o download e a disponibilidade são controlados pelo Ima Studio; o vídeo não é importado automaticamente para a Tavunor.
+- [ ] Fazer teste manual real no Brasil: abrir o Ima Video, confirmar que o pedido escolhido mostra custo zero, gerar um clipe curto e baixar o MP4.
+- [ ] Revisar os termos/licença do fornecedor antes de orientar uso comercial ou de conteúdo de terceiros. Não prometer direitos comerciais que a página/termos não confirmem.
+- [ ] Confirmar que o usuário consegue identificar e evitar modelos, resoluções ou ferramentas pagas no site externo.
+- O serviço externo pode mudar regras, elegibilidade ou fila a qualquer momento. A Tavunor não garante geração gratuita, ilimitada ou disponibilidade contínua e não reembolsa créditos externos.
+- Não contabilizar vídeos externos na franquia da Tavunor: não há integração técnica para verificar custo, conclusão ou consumo no Ima Studio.
 
 ## Sicoob e mensalidades
 

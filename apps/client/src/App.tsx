@@ -1243,7 +1243,7 @@ export default function App() {
                 <h3>Como funciona</h3>
                 <p>O teste grátis de lançamento dura cinco horas e libera as funções e franquias do Diamante. Criar conta, entrar ou consultar seu plano não inicia nem consome esse período.</p>
                 <p>As assinaturas previstas duram 30 dias. Os planos e limites serão ativados somente para os recursos efetivamente disponíveis.</p>
-                {!cloudVideoEnabled && <p>O motor de vídeo ainda está desativado. Não há geração de vídeo disponível neste momento.</p>}
+                {!cloudVideoEnabled && <p>O Estúdio oferece uma solicitação gratuita por meio de um gerador externo. Isso não é geração nativa da Tavunor AI: confirme custo zero no serviço externo antes de enviar. A disponibilidade e a fila dependem desse provedor.</p>}
                 <p>Os meios de pagamento ainda estão sendo integrados por país. Os botões de assinatura permanecem desativados até que o processamento seja testado e confirmado.</p>
               </div>
             </div>

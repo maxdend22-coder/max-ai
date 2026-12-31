@@ -243,7 +243,7 @@ test('assinatura paga não libera vídeo cloud enquanto o proprietário não pro
     assert.ok(state.plan.allowedModes.includes('video'));
     await assert.rejects(
       () => createVideoProject(user, { title: 'Vídeo', prompt: 'Cena local curta', targetDurationSeconds: 2 }),
-      (error: any) => error.status === 410 && error.code === 'LOCAL_VIDEO_REQUIRED',
+      (error: any) => error.status === 503 && error.code === 'CLOUD_VIDEO_BILLING_REQUIRED',
     );
     assert.equal((await getSubscription(user)).subscription.status, 'active');
   } finally {

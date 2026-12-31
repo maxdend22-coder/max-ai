@@ -1,8 +1,8 @@
 {
   "id": "/proprietario/",
-  "name": "MAX AI — Painel do Proprietário",
-  "short_name": "MAX AI Dono",
-  "description": "Administração protegida da plataforma MAX AI.",
+  "name": "Tavunor — Painel do Proprietário",
+  "short_name": "Tavunor Dono",
+  "description": "Administração protegida da plataforma Tavunor.",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#030c1c",

@@ -6,20 +6,50 @@ import { resolve, dirname } from 'node:path';
 type Data = Record<string, any>;
 type LocalDatabase = Record<string, Record<string, Data>>;
 const localFile = resolve(process.cwd(), '.data/store.json');
-const supabaseReady = Boolean(env.supabaseUrl && env.supabaseSecretKey);
+const supabaseDirectReady = Boolean(env.supabaseUrl && env.supabaseSecretKey);
+const supabaseBridgeReady = Boolean(env.supabaseUrl && env.supabaseStoreBridgeUrl && env.supabaseStoreBridgeToken);
+const supabaseReady = supabaseDirectReady || supabaseBridgeReady;
 const supabaseBase = env.supabaseUrl.replace(/\/$/, '');
 
 async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!supabaseReady) throw new Error('Supabase não configurado no backend.');
-  const response = await fetch(`${supabaseBase}/rest/v1/${path}`, {
-    ...init,
-    headers: {
-      apikey: env.supabaseSecretKey,
-      authorization: `Bearer ${env.supabaseSecretKey}`,
-      'content-type': 'application/json',
-      ...(init.headers || {}),
-    },
-  });
+  let response: Response;
+  if (supabaseDirectReady) {
+    response = await fetch(`${supabaseBase}/rest/v1/${path}`, {
+      ...init,
+      headers: {
+        apikey: env.supabaseSecretKey,
+        authorization: `Bearer ${env.supabaseSecretKey}`,
+        'content-type': 'application/json',
+        ...(init.headers || {}),
+      },
+    });
+  } else {
+    const requestHeaders = new Headers(init.headers);
+    const forwardedHeaders: Record<string, string> = {};
+    for (const name of ['prefer', 'range', 'range-unit']) {
+      const value = requestHeaders.get(name);
+      if (value) forwardedHeaders[name] = value;
+    }
+    let payload: unknown = undefined;
+    if (typeof init.body === 'string' && init.body) {
+      try { payload = JSON.parse(init.body); }
+      catch { throw new Error('Payload inválido para o canal privado do Supabase.'); }
+    }
+    response = await fetch(env.supabaseStoreBridgeUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${env.supabaseStoreBridgeToken}`,
+      },
+      body: JSON.stringify({
+        path,
+        method: String(init.method || 'GET').toUpperCase(),
+        payload,
+        headers: forwardedHeaders,
+      }),
+    });
+  }
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
     // Do not echo database credentials or raw provider responses to clients/logs.
@@ -365,6 +395,8 @@ export async function claimNextVideoProject(): Promise<Data | null> {
     return { id, ...records[id] };
   });
 }
+
+export function supabaseStoreReady() { return supabaseReady; }
 
 export function storeMode() {
   if (supabaseReady) return 'Supabase PostgreSQL (Brasil)';

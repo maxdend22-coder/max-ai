@@ -85,7 +85,7 @@ export default function App() {
     setRegionPreference(nextRegion);
     setLocalePreference(nextRegion === 'auto' ? 'auto' : getRegionLocale(nextRegion));
   };
-  const [brand, setBrand] = useState<BrandConfig>({ name: 'Tavunor', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
+  const [brand, setBrand] = useState<BrandConfig>({ name: 'Tavunor AI', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
   const [cloudVideoEnabled, setCloudVideoEnabled] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -556,7 +556,7 @@ export default function App() {
       if (result.status === 'APPROVED') {
         const status = await request<any>('/billing/status', session);
         setBilling(status);
-        setNotice('Pagamento confirmado! Seu Tavunor Completo já está ativo.');
+        setNotice('Pagamento confirmado! Seu Tavunor AI Completo já está ativo.');
       } else if (result.status === 'REJECTED') {
         setNotice('O Sicoob informou que este pagamento não foi concluído. Você pode gerar uma nova cobrança.');
       } else if (result.status === 'REVIEW_REQUIRED') {
@@ -609,7 +609,7 @@ export default function App() {
     return (
       <div className="auth-shell">
         <div className="auth-card">
-          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="Tavunor — Inteligência Artificial" />
+          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="Tavunor AI — Inteligência Artificial" />
           <div className="eyebrow">INTELIGÊNCIA ARTIFICIAL MULTIFUNCIONAL</div>
           <h1>{brand.name}</h1>
           <p className="muted">{t('Sua central de criação')}</p>
@@ -626,7 +626,7 @@ export default function App() {
           <div className="launch-offer-card auth-launch-offer">
             <div className="launch-offer-kicker"><Sparkles size={13} /> OFERTA DE LANÇAMENTO</div>
             <b>5 HORAS GRÁTIS · ACESSO COMPLETO</b>
-            <p>Teste a Tavunor como no plano Diamante, sem cartão, sem cobrança e sem limite de interações, vídeos ou projetos durante o período de avaliação.</p>
+            <p>Teste a Tavunor AI como no plano Diamante, sem cartão, sem cobrança e sem limite de interações, vídeos ou projetos durante o período de avaliação.</p>
             <small>Uma oferta por conta elegível. O relógio só começa na primeira tarefa real concluída.</small>
           </div>
           <form onSubmit={login} className="stack">
@@ -828,7 +828,7 @@ export default function App() {
                   <input
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder={listening ? t('Ouvindo... fale agora em português') : t('Escreva uma mensagem para a Tavunor...')}
+                    placeholder={listening ? t('Ouvindo... fale agora em português') : t('Escreva uma mensagem para a Tavunor AI...')}
                     aria-label={t('Enviar mensagem')}
                   />
                   <button
@@ -923,7 +923,7 @@ export default function App() {
                     <option>Vue e TypeScript</option>
                   </select>
                 </label>
-                <p className="tiny success">{t('A Fábrica envia a tarefa com segurança para os modelos de programação hospedados na nuvem da Tavunor. Nada precisa ser instalado no computador.')}</p>
+                <p className="tiny success">{t('A Fábrica envia a tarefa com segurança para os modelos de programação hospedados na nuvem da Tavunor AI. Nada precisa ser instalado no computador.')}</p>
                 <div className="software-guidance">
                   <b><Rocket size={16} /> {t('Fluxo da Fábrica')}</b>
                   <ol>
@@ -973,8 +973,8 @@ export default function App() {
                       </div>
                       <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> {t('Baixar ZIP')}</button>
                     </div>
-                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Este é um projeto demonstrativo antigo. Novos projetos são gerados pela IA na nuvem da Tavunor.</p>}
-                    {activeSoftware.generationMode === 'cloud-ai' && <p className="tiny muted">Gerado pela IA na nuvem da Tavunor. Os arquivos foram salvos na sua conta.</p>}
+                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Este é um projeto demonstrativo antigo. Novos projetos são gerados pela IA na nuvem da Tavunor AI.</p>}
+                    {activeSoftware.generationMode === 'cloud-ai' && <p className="tiny muted">Gerado pela IA na nuvem da Tavunor AI. Os arquivos foram salvos na sua conta.</p>}
 
                     <div className="software-tabs">
                       <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> {t('Arquivos & Editor')}</button>
@@ -1071,7 +1071,7 @@ export default function App() {
               <section className="launch-offer-card plan-launch-offer">
                 <div className="launch-offer-kicker"><Sparkles size={14} /> OFERTA ESPECIAL DE LANÇAMENTO</div>
                 <div className="launch-offer-heading">
-                  <div><h3>Experimente a Tavunor sem pagar nada</h3><p>É como experimentar o Diamante por cinco horas.</p></div>
+                  <div><h3>Experimente a Tavunor AI sem pagar nada</h3><p>É como experimentar o Diamante por cinco horas.</p></div>
                   <strong>R$ 0,00</strong>
                 </div>
                 <div className="launch-offer-benefits">

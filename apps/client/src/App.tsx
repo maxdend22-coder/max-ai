@@ -6,7 +6,7 @@ import { detectBrowserLocale, detectBrowserRegion, getLocalePreference, getRegio
 import {
   Bot, Brain, Check, Clock3, Code2, Copy, CreditCard, Download, Eye, Film, FileCode2,
   Globe, Layers3, LogOut, MessageSquare, Mic, MicOff, Plus, Rocket, Save, Search,
-  Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, Wallet, X, ChevronDown, Languages,
+  Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, X, ChevronDown, Languages,
 } from 'lucide-react';
 
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
@@ -92,7 +92,7 @@ export default function App() {
   const [accepted, setAccepted] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
-  const [view, setView] = useState<'chat' | 'video' | 'software' | 'memory' | 'plans' | 'local'>('chat');
+  const [view, setView] = useState<'chat' | 'video' | 'software' | 'memory' | 'plans'>('chat');
   const [billing, setBilling] = useState<any>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatSessions, setChatSessions] = useState<ChatSessionMeta[]>([]);
@@ -111,10 +111,6 @@ export default function App() {
   const [title, setTitle] = useState('');
   const [prompt, setPrompt] = useState('');
   const [videoStyle, setVideoStyle] = useState('cinematic');
-  const [charge, setCharge] = useState<any>(null);
-  const [paymentMethod, setPaymentMethod] = useState<any>(null);
-  const [payerCpf, setPayerCpf] = useState('');
-  const [paymentBusy, setPaymentBusy] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [useMemory, setUseMemory] = useState(false);
   const [memories, setMemories] = useState<any[]>([]);
@@ -254,17 +250,15 @@ export default function App() {
     let active = true;
     const refresh = async () => {
       try {
-        const [status, list, savedMemories, softwareList, chats, method] = await Promise.all([
+        const [status, list, savedMemories, softwareList, chats] = await Promise.all([
           request<any>('/billing/status', session),
           request<Project[]>('/video/projects', session),
           request<any[]>('/memory', session),
           request<SoftwareProject[]>('/software/projects', session),
           request<ChatSessionMeta[]>('/chat/sessions', session),
-          request<any>('/billing/payment-method', session),
         ]);
         if (active) {
           setBilling(status);
-          setPaymentMethod(method);
           setProjects(list);
           setMemories(savedMemories);
           setSoftwareProjects(softwareList);
@@ -499,61 +493,11 @@ export default function App() {
     catch (e: any) { setError(e.message); }
   }
 
-  async function startPayment(planId: string) {
-    if (!session) return;
-    setError(''); setNotice('');
-    if (paymentMethod?.requiresPayerIdentification && !isValidCpf(payerCpf)) {
-      setError('Informe um CPF válido para gerar o Pix.');
-      return;
-    }
-    setPaymentBusy(true);
-    try {
-      const payload: Record<string, unknown> = { planId };
-      if (paymentMethod?.requiresPayerIdentification) {
-        payload.payerIdentification = { type: 'CPF', number: payerCpf.replace(/\D/g, '') };
-      }
-      const created = await request<any>('/billing/create-charge', session, { method: 'POST', body: JSON.stringify(payload) });
-      setCharge(created);
-      setNotice(created.provider === 'sicoob'
-        ? 'Pix gerado. O acesso será liberado automaticamente após a confirmação do Sicoob.'
-        : 'Solicitação Pix criada. Envie o identificador do comprovante após pagar.');
-    } catch (e: any) { setError(e.message); }
-    finally { setPaymentBusy(false); }
-  }
-  async function checkPaymentStatus() {
-    if (!session || !charge?.paymentId) return;
-    setPaymentBusy(true); setError('');
-    try {
-      const result = await request<any>(`/billing/payments/${encodeURIComponent(charge.paymentId)}`, session);
-      setCharge((old: any) => ({ ...old, status: result.status, providerStatus: result.providerStatus }));
-      if (result.status === 'APPROVED') {
-        const status = await request<any>('/billing/status', session);
-        setBilling(status);
-        setNotice('Pagamento confirmado! Seu MAX AI Completo já está ativo.');
-      } else if (result.status === 'REJECTED') {
-        setNotice('O Sicoob informou que este pagamento não foi concluído. Você pode gerar uma nova cobrança.');
-      } else if (result.status === 'REVIEW_REQUIRED') {
-        setNotice('O pagamento entrou em análise. O plano não foi alterado automaticamente.');
-      } else {
-        setNotice('Ainda aguardando a confirmação do pagamento.');
-      }
-    } catch (e: any) { setError(e.message); }
-    finally { setPaymentBusy(false); }
-  }
-  async function copyPixCode() {
-    if (!charge?.qrCode) return;
-    try {
-      await navigator.clipboard.writeText(charge.qrCode);
-      setNotice('Código Pix Copia e Cola copiado.');
-    } catch {
-      setError('Não foi possível copiar automaticamente. Selecione o código Pix e copie manualmente.');
-    }
-  }
   async function logout() {
     if (supabase) await supabase.auth.signOut();
     else if (firebaseUser && auth) await signOut(auth);
     setSession(null); setBilling(null); setProjects([]); setMessages([]); setChatSessions([]); setActiveChatId('');
-    setMemories([]); setCharge(null); setSoftwareProjects([]); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
+    setMemories([]); setSoftwareProjects([]); setActiveSoftware(null); setSelectedSoftwareFile(''); setFileDraft('');
     setError(''); setNotice('');
   }
   async function installApp() {
@@ -1050,7 +994,7 @@ export default function App() {
               <section className="paid-plans-section">
                 <div className="plans-section-heading">
                   <div><div className="eyebrow">PLANOS PAGOS · 30 DIAS</div><h3>Escolha o nível ideal para você</h3></div>
-                  <span>Todos incluem chat, programação e geração local de vídeo.</span>
+                  <span>Todos incluem chat e programação; a geração de vídeo é hospedada na nuvem da MAX AI.</span>
                 </div>
                 <div className="paid-plans-grid">
                   {availablePlans.map((plan: any) => (
@@ -1069,43 +1013,18 @@ export default function App() {
                       <ul>
                         {(plan.features || []).map((feature: string) => <li key={feature}><Check size={14} /> {feature}</li>)}
                       </ul>
-                      <button
-                        className="primary"
-                        type="button"
-                        onClick={() => startPayment(plan.id)}
-                        disabled={paymentBusy || paymentMethod?.available !== true}
-                      >
-                        <Wallet size={15} /> {paymentBusy ? 'Preparando...' : 'Escolher ' + plan.name}
-                      </button>
-                      {paymentMethod?.available !== true && <small className="plan-payment-note">Pagamento Sicoob em homologação. Nenhuma cobrança será iniciada agora.</small>}
+                      <small className="plan-payment-note">As formas de pagamento compatíveis com o país do cliente estão em integração. Você não precisa usar Sicoob nem ter conta em um banco específico.</small>
                     </article>
                   ))}
                 </div>
               </section>
 
-              {charge && (
-                <div className="charge-box">
-                  <b>Solicitação #{charge.paymentId?.slice(0, 8)}</b>
-                  <p>Valor: R$ {Number(charge.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                  <p>Status: <strong>{charge.status === 'APPROVED' ? 'Pago' : charge.status === 'REJECTED' ? 'Recusado' : charge.status === 'PROOF_SENT' ? 'Comprovante enviado' : charge.status === 'REVIEW_REQUIRED' ? 'Em análise' : 'Aguardando pagamento'}</strong></p>
-                  <p>{charge.instructions}</p>
-                  {charge.provider === 'sicoob' && charge.qrCodeBase64 && (
-                    <div className="sicoob-pix">
-                      <img src={'data:image/png;base64,' + charge.qrCodeBase64} alt="QR Code Pix do Sicoob" width={220} height={220} />
-                      <label>Pix Copia e Cola<textarea readOnly rows={4} value={charge.qrCode} onFocus={(e) => e.currentTarget.select()} /></label>
-                      <button type="button" className="secondary" onClick={copyPixCode}>Copiar código Pix</button>
-                      {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir detalhes da cobrança</a>}
-                      <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação do Pix</button>
-                    </div>
-                  )}
-                </div>
-              )}
               <div className="panel plan-info">
                 <div className="icon-tile"><CreditCard size={20} /></div>
                 <h3>Como funciona</h3>
                 <p>O teste grátis de lançamento dura cinco horas e libera as funções e franquias do Diamante. Criar conta, entrar ou consultar seu plano não inicia nem consome esse período.</p>
                 <p>As assinaturas pagas duram 30 dias. Cada plano mantém acesso ao chat, à programação e ao vídeo; o que muda são as franquias e o número de projetos ativos.</p>
-                <p>Os pagamentos Sicoob ainda estão em homologação. Os botões de assinatura permanecem desativados até o banco estar integrado, testado e confirmado.</p>
+                <p>As formas de pagamento para clientes estão em integração. Cada cliente poderá usar os meios disponíveis em seu país; a conta Sicoob pertence exclusivamente ao Proprietário e não será exigida dos clientes.</p>
               </div>
             </div>
           )}

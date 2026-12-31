@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setRecord } from '../store.js';
 import type { AuthUser } from '../types.js';
 import { createZip } from './zip.js';
+import { runCloudChat } from './cloudAI.js';
 
 type SoftwareType = 'website' | 'saas' | 'app';
 type SoftwareFile = { path: string; content: string };
@@ -24,7 +25,7 @@ export type SoftwareProject = {
   runInstructions: string[];
   deployInstructions: string[];
   limitations: string[];
-  generationMode: 'demo-template' | 'local-qwen';
+  generationMode: 'demo-template' | 'local-qwen' | 'cloud-ai';
   status: 'generated';
   createdAt: number;
   updatedAt: number;
@@ -167,13 +168,69 @@ export async function importLocalSoftwareProject(user: AuthUser, rawInput: {
   return project;
 }
 
-export async function createSoftwareProject(_user: AuthUser, _rawInput: {
+export async function createSoftwareProject(user: AuthUser, rawInput: {
   title?: unknown; projectType?: unknown; objective?: unknown; audience?: unknown; features?: unknown; stack?: unknown;
 }): Promise<SoftwareProject> {
-  throw Object.assign(
-    new Error('A geração em nuvem foi removida. Conecte o MAX AI Local e use Qwen (Ollama) para criar projetos sem chave de API.'),
-    { status: 410, code: 'LOCAL_AI_REQUIRED' },
-  );
+  const validated = validateSoftwareProjectRequest(rawInput);
+  const title = validated.title;
+  const objective = validated.objective;
+  const projectType = validated.projectType;
+  const audience = cleanText(rawInput.audience, 600);
+  const stack = cleanText(rawInput.stack, 100) || 'HTML, CSS e JavaScript';
+  const features = Array.isArray(rawInput.features)
+    ? rawInput.features.slice(0, 12).map((item) => cleanText(item, 140)).filter(Boolean)
+    : cleanText(rawInput.features, 1800).split(/[\n,;]/).map((item) => item.trim()).filter(Boolean).slice(0, 12);
+
+  const system = [
+    'Você é a MAX AI, uma engenheira de software sênior que cria projetos para clientes.',
+    'Gere um projeto inicial funcional, coerente, responsivo, seguro e fácil de editar.',
+    'Retorne SOMENTE um objeto JSON válido, sem markdown, sem cercas de código e sem texto antes ou depois.',
+    'Formato: {"summary":"...","architecture":["..."],"steps":[{"title":"...","description":"..."}],"files":[{"path":"index.html","content":"..."}],"runInstructions":["..."],"deployInstructions":["..."],"limitations":["..."]}.',
+    'Gere de 4 a 8 arquivos completos, incluindo README.md e configurações necessárias para a stack.',
+    'Para website, gere interface navegável e responsiva. Para SaaS, inclua fluxos de interface e documente claramente serviços, banco, autenticação e pagamentos que ainda exigem provisionamento. Para app, gere PWA instalável via HTTPS.',
+    'Não invente credenciais, integrações, testes ou deploys. Não inclua chaves, tokens ou segredos.',
+    'Não use caminhos absolutos, .., arquivos binários. Cada arquivo deve ter no máximo 40 KB e o total não pode exceder 250 KB.',
+    'Garanta JSON parseável, com aspas, quebras de linha e barras corretamente escapadas.',
+  ].join(' ');
+  const prompt = [
+    `Nome do projeto: ${title}`,
+    `Tipo: ${projectType}`,
+    `Objetivo: ${objective}`,
+    `Público: ${audience || 'não informado'}`,
+    `Funcionalidades: ${features.length ? features.join('; ') : 'proponha o conjunto mínimo adequado'}`,
+    `Stack: ${stack}`,
+    'Gere agora o projeto completo no formato JSON obrigatório.',
+  ].join('\n');
+
+  const result = await runCloudChat({ prompt, mode: 'programming', system });
+  let generated: any;
+  try {
+    generated = parseModelJson(result.text);
+  } catch {
+    throw Object.assign(new Error('A IA em nuvem não retornou um projeto estruturado válido. Tente detalhar melhor os requisitos.'), {
+      status: 502, code: 'CLOUD_PROJECT_INVALID_RESPONSE',
+    });
+  }
+  const normalized = normalizeGenerated(generated);
+  const now = Date.now();
+  const project: SoftwareProject = {
+    projectId: randomUUID(),
+    uid: user.uid,
+    email: user.email,
+    title,
+    projectType,
+    objective,
+    audience,
+    features,
+    stack,
+    ...normalized,
+    generationMode: 'cloud-ai',
+    status: 'generated',
+    createdAt: now,
+    updatedAt: now,
+  };
+  await setRecord('softwareProjects', project.projectId, project as any, false);
+  return project;
 }
 
 export function exportSoftwareProject(project: SoftwareProject): Buffer {

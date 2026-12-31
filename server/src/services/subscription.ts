@@ -191,7 +191,7 @@ export async function assertModeAccess(user: AuthUser, mode: FeatureMode, startT
   let state = await getSubscription(user);
   let subscription = state.subscription || {};
 
-  if (!state.plan.allowedModes.includes(mode)) {
+  if (!state.plan.allowedModes.includes(mode) && subscription.status !== 'expired') {
     const error = Object.assign(new Error(`O modo ${mode} não está disponível no seu plano atual.`), { status: 402, code: 'PLAN_UPGRADE_REQUIRED' });
     throw error;
   }

@@ -61,7 +61,7 @@ test('sessões de chat são persistidas e removidas corretamente', async () => {
   assert.equal(await getRecord('chatSessions', sessionId), null);
 });
 
-test('fábrica de projetos em nuvem permanece bloqueada e exige Qwen local sem chave de API', async () => {
+test('fábrica de projetos cloud falha fechada quando o provedor não está configurado', async () => {
   const user = { uid: `test-factory-local-${Date.now()}`, email: 'factory@local.invalid', role: 'client' as const };
   await ensureUserAccount(user);
   await assert.rejects(

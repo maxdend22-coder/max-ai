@@ -55,6 +55,9 @@ export const env = {
   paidPlanDurationHours: numberFromEnv('PAID_PLAN_DURATION_HOURS', 720, 1, 8760),
   paidVideoMaxSeconds: numberFromEnv('PAID_VIDEO_MAX_SECONDS', 2, 1, 2),
   videoStorageDir: process.env.VIDEO_STORAGE_DIR || './storage/videos',
+  maxAiInferenceUrl: process.env.MAX_AI_INFERENCE_URL || '',
+  maxAiInferenceToken: process.env.MAX_AI_INFERENCE_TOKEN || '',
+  maxAiVideoEnabled: process.env.MAX_AI_VIDEO_ENABLED === 'true',
   clientOrigin,
   ownerOrigin,
   allowedOrigins: parseOrigins(

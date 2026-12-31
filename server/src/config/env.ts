@@ -37,6 +37,8 @@ export const env = {
   ownerDistDir: process.env.OWNER_DIST_DIR || '../apps/owner/dist',
   supabaseUrl: process.env.SUPABASE_URL || '',
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  supabaseStoreBridgeUrl: process.env.SUPABASE_STORE_BRIDGE_URL || '',
+  supabaseStoreBridgeToken: process.env.SUPABASE_STORE_BRIDGE_TOKEN || '',
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
   // AES-256-GCM key for Owner-only Sicoob account details. Keep as a Vercel Secret; never prefix with VITE_.
   sicoobConfigEncryptionKey: process.env.SICOOB_CONFIG_ENCRYPTION_KEY || '',

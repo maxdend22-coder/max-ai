@@ -954,23 +954,20 @@ export default function App() {
                 setPrompt={setPrompt}
                 videoStyle={videoStyle}
                 setVideoStyle={setVideoStyle}
-                enabled={cloudVideoEnabled}
                 t={t}
-                onGenerate={async (input) => {
-                  if (!session) throw new Error(t('Login required'));
-                  const project = await request<Project>('/video/projects', session, {
-                    method: 'POST',
-                    body: JSON.stringify(input),
-                  });
-                  setProjects((old) => [project, ...old.filter((item) => item.projectId !== project.projectId)]);
-                  return project as any;
-                }}
               />
 
               <div className="panel projects-panel">
-                <div className="panel-heading"><div><b>{t('Previous videos')}</b><small>{t('Previously saved projects')}</small></div><span className="count-pill">{projects.length}</span></div>
+                <div className="panel-heading">
+                  <div><b>{t('Previous videos')}</b><small>{t('Previously saved projects')}</small></div>
+                  <span className="count-pill">{projects.length}</span>
+                </div>
                 {projects.length === 0 ? (
-                  <div className="empty-small"><Film size={26} /><p>{t('Seus vídeos gerados na nuvem aparecerão aqui.')}</p></div>
+                  <div className="empty-small">
+                    <Film size={26} />
+                    <p>{t('IMA videos stay at IMA')}</p>
+                    <small>{t('No automatic upload to IMA')}</small>
+                  </div>
                 ) : (
                   projects.map((p) => (
                     <article className="project-card" key={p.projectId}>

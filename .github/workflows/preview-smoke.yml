@@ -82,7 +82,8 @@ jobs:
               });
               const publicConfig = await publicConfigResponse.json();
               const paidPlan = publicConfig.plans?.DIAMOND || publicConfig.plans?.VIDEO_PRO;
-              const videoClaims = JSON.stringify(publicConfig.plans || {}).match(/vídeo|video/gi) || [];
+              const planFeatures = Object.values(publicConfig.plans || {}).flatMap((plan) => Array.isArray(plan.features) ? plan.features : []);
+              const videoFeatures = planFeatures.filter((feature) => /vídeo|video/i.test(String(feature)));
               if (!publicConfigResponse.ok
                 || publicConfig.paid?.priceBRL !== 180
                 || publicConfig.paid?.durationHours !== 720
@@ -92,7 +93,7 @@ jobs:
                 || publicConfig.capabilities?.video !== false
                 || paidPlan?.priceBRL !== 180
                 || !paidPlan.allowedModes?.includes('programming')
-                || videoClaims.length > 0) {
+                || videoFeatures.length > 0) {
                 throw new Error(`Catálogo público divergente: ${JSON.stringify(publicConfig)}`);
               }
 

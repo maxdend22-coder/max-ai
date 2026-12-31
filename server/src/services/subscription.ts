@@ -15,7 +15,7 @@ export const publicPlans = {
     interactionLimit: null as number | null, videoLimit: null as number | null,
     maxActiveProjects: null as number | null,
     allowedModes: ALL_PAID_MODES,
-    features: ['Acesso completo aos modos de IA disponíveis', 'Chat, voz e programação', 'Fábrica de sites, SaaS e aplicativos', 'Geração local de vídeos', 'Sem limite de interações, vídeos ou projetos durante o teste', 'Sem cartão e sem cobrança'],
+    features: ['Acesso completo aos modos de IA disponíveis', 'Chat, voz e programação', 'Fábrica de sites, SaaS e aplicativos', 'Geração de vídeos online pela infraestrutura da MAX AI', 'Sem limite de interações, vídeos ou projetos durante o teste', 'Sem cartão e sem cobrança'],
   },
   BRONZE: {
     id: 'BRONZE', name: 'Bronze', tier: 'bronze', priceBRL: 39.90,
@@ -479,8 +479,13 @@ export async function getPublicConfig() {
     trial: { hours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds },
     paid: { priceBRL: env.paidPriceBrl, durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds },
     launchOffer: { enabled: true, hours: env.freeTrialHours, requiresPaymentMethod: false, limits: { interactions: null, videos: null, projects: null } },
-    videoMode: 'wan21-webgpu-local',
-    aiMode: 'local-only',
+    videoMode: env.maxAiVideoEnabled ? 'cloud-ltx-2-3-fast' : 'cloud-provider-awaiting-owner-billing',
+    aiMode: env.maxAiInferenceUrl && env.maxAiInferenceToken ? 'cloud-server' : 'cloud-not-configured',
+    capabilities: {
+      chat: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
+      programming: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
+      video: env.maxAiVideoEnabled,
+    },
   };
 }
 

@@ -86,6 +86,7 @@ export default function App() {
     setLocalePreference(nextRegion === 'auto' ? 'auto' : getRegionLocale(nextRegion));
   };
   const [brand, setBrand] = useState<BrandConfig>({ name: 'max IA', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
+  const [cloudVideoEnabled, setCloudVideoEnabled] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [register, setRegister] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cadastro') === '1');
@@ -158,6 +159,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((cfg) => {
         if (cfg?.brand?.name) setBrand(cfg.brand);
+        setCloudVideoEnabled(Boolean(cfg?.capabilities?.video));
       })
       .catch(() => undefined);
   }, []);
@@ -853,6 +855,7 @@ export default function App() {
                 setPrompt={setPrompt}
                 videoStyle={videoStyle}
                 setVideoStyle={setVideoStyle}
+                enabled={cloudVideoEnabled}
                 t={t}
                 onGenerate={async (input) => {
                   if (!session) throw new Error(t('Login required'));
@@ -970,8 +973,8 @@ export default function App() {
                       </div>
                       <button className="download-video" type="button" onClick={() => downloadSoftware(activeSoftware)}><Download size={15} /> {t('Baixar ZIP')}</button>
                     </div>
-                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Modelo demonstrativo: estrutura inicial gerada sem o motor Qwen. Conecte o MAX AI Local para gerar código com IA.</p>}
-                    {activeSoftware.generationMode === 'local-qwen' && <p className="tiny muted">Gerado localmente pelo Qwen · sem chave de API ou serviço de nuvem. Os arquivos foram salvos na sua conta MAX AI.</p>}
+                    {activeSoftware.generationMode === 'demo-template' && <p className="tiny warning">Este é um projeto demonstrativo antigo. Novos projetos são gerados pela IA na nuvem da MAX AI.</p>}
+                    {activeSoftware.generationMode === 'cloud-ai' && <p className="tiny muted">Gerado pela IA na nuvem da MAX AI. Os arquivos foram salvos na sua conta.</p>}
 
                     <div className="software-tabs">
                       <button type="button" className={softwareTab === 'code' ? 'active' : ''} onClick={() => setSoftwareTab('code')}><FileCode2 size={14} /> {t('Arquivos & Editor')}</button>

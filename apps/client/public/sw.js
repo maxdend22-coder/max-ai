@@ -1,4 +1,4 @@
-const CACHE = 'tavunor-ai-client-v8';
+const CACHE = 'tavunor-ai-client-v9';
 const SHELL = [
   '/',
   '/manifest.webmanifest',

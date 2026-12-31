@@ -1,4 +1,4 @@
-name: Preview runtime smoke
+name: Tavunor AI production runtime smoke
 
 on:
   push:
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   api-preview:
-    name: Verificar API Preview, Auth e CORS
+    name: Verificar API de Produção, Auth e CORS
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -29,12 +29,12 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'NODE'
-          const base = 'https://max-ai-api-git-feature-local-ai-engines-jarvis-a327.vercel.app';
+          const base = 'https://max-ai-api-jarvis-a327.vercel.app';
           // O Cliente é público; o Owner usa hostname Pages protegido por Cloudflare Access.
           // Os dois frontends precisam passar CORS para a API, e o backend ainda protege /api/owner/*.
           const origins = [
-            'https://feature-local-ai-engines.max-ai-cliente.pages.dev',
-            'https://feature-local-ai-engines.max-ai-owner.pages.dev',
+            'https://max-ai-cliente.pages.dev',
+            'https://max-ai-owner-panel.pages.dev',
           ];
           const deadline = Date.now() + 240_000;
           let lastError = 'API ainda não respondeu';
@@ -49,8 +49,13 @@ jobs:
               if (!response.ok || health.ok !== true) {
                 throw new Error(`health HTTP ${response.status}: ${JSON.stringify(health)}`);
               }
-              if (health.videoMode !== 'wan21-webgpu-local' || health.videoExecution !== 'browser-local-webgpu') {
-                throw new Error(`Motor de vídeo divergente: ${JSON.stringify({ videoMode: health.videoMode, videoExecution: health.videoExecution })}`);
+              if (health.capabilities?.chat !== true || health.capabilities?.programming !== true) {
+                throw new Error(`Chat/programação na nuvem indisponíveis: ${JSON.stringify(health.capabilities)}`);
+              }
+              if (health.capabilities?.video !== false
+                || health.videoExecution !== 'server-side-cloud-provider'
+                || health.videoMode !== 'cloud-provider-awaiting-owner-billing') {
+                throw new Error(`Estado de vídeo inesperado: ${JSON.stringify({ capabilities: health.capabilities, videoMode: health.videoMode, videoExecution: health.videoExecution })}`);
               }
               if (health.authProvider !== 'supabase' || health.authConfigured !== true) {
                 throw new Error(`Auth Preview não está pronto: ${JSON.stringify({
@@ -76,26 +81,28 @@ jobs:
                 signal: AbortSignal.timeout(10_000),
               });
               const publicConfig = await publicConfigResponse.json();
-              const paidPlan = publicConfig.plans?.VIDEO_PRO;
+              const paidPlan = publicConfig.plans?.DIAMOND || publicConfig.plans?.VIDEO_PRO;
+              const videoClaims = JSON.stringify(publicConfig.plans || {}).match(/vídeo|video/gi) || [];
               if (!publicConfigResponse.ok
                 || publicConfig.paid?.priceBRL !== 180
                 || publicConfig.paid?.durationHours !== 720
+                || publicConfig.paid?.videoMaxSeconds !== 0
                 || publicConfig.trial?.hours !== 5
+                || publicConfig.trial?.videoMaxSeconds !== 0
+                || publicConfig.capabilities?.video !== false
                 || paidPlan?.priceBRL !== 180
                 || !paidPlan.allowedModes?.includes('programming')
-                || !paidPlan.allowedModes?.includes('video')) {
-                throw new Error(`Plano público divergente: ${JSON.stringify(publicConfig)}`);
+                || videoClaims.length > 0) {
+                throw new Error(`Catálogo público divergente: ${JSON.stringify(publicConfig)}`);
               }
 
-              const localChatGuard = await fetch(`${base}/api/chat/sessions/local-message`, {
-                method: 'POST',
-                headers: { origin: origins[0], 'content-type': 'application/json' },
-                body: JSON.stringify({ message: 'smoke test', answer: 'não autorizado' }),
+              const chatGuard = await fetch(`${base}/api/chat/sessions`, {
+                headers: { origin: origins[0] },
                 signal: AbortSignal.timeout(10_000),
               });
-              const guardBody = await localChatGuard.json().catch(() => ({}));
-              if (localChatGuard.status !== 401 || guardBody.error !== 'AUTH_REQUIRED') {
-                throw new Error(`Rota de persistência do Qwen local não está protegida: HTTP ${localChatGuard.status} / ${JSON.stringify(guardBody)}`);
+              const chatGuardBody = await chatGuard.json().catch(() => ({}));
+              if (chatGuard.status !== 401 || chatGuardBody.error !== 'AUTH_REQUIRED') {
+                throw new Error(`Sessões de chat sem autenticação: HTTP ${chatGuard.status} / ${JSON.stringify(chatGuardBody)}`);
               }
 
               const protectedRoutes = [
@@ -118,7 +125,7 @@ jobs:
             }
           }
 
-          console.log('API Preview, Auth, PostgreSQL, CORS, proteção de cobrança e rotas administrativas autenticadas validados.');
+          console.log('API de Produção, Supabase Auth, PostgreSQL, CORS e rotas protegidas validados.');
               console.log(JSON.stringify({
                 service: health.service,
                 version: health.version,
@@ -145,11 +152,11 @@ jobs:
               process.exit(0);
             } catch (error) {
               lastError = error instanceof Error ? error.message : String(error);
-              console.log(`Aguardando API Preview: ${lastError}`);
+              console.log(`Aguardando API de Produção: ${lastError}`);
               await new Promise(resolve => setTimeout(resolve, 5_000));
             }
           }
 
-          console.error(`Falha na validação da API Preview: ${lastError}`);
+          console.error(`Falha na validação da API de Produção: ${lastError}`);
           process.exit(1);
           NODE

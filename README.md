@@ -11,7 +11,7 @@ O repositório contém também a API e a documentação. Ele deve permanecer **p
 
 - Chat e programação são processados na nuvem da Tavunor AI. O cliente não precisa instalar modelos, Ollama, ComfyUI ou fornecer chaves de API.
 - A Fábrica de Projetos permite criar e exportar projetos de software.
-- A geração de vídeo está temporariamente desativada na produção e não deve ser anunciada como disponível.
+- O Estúdio de Vídeos prepara e copia prompts e abre o gerador gratuito externo do Ima Studio. A geração acontece no site de terceiros; o Cliente só deve prosseguir quando a interface externa confirmar custo zero. A Tavunor não usa API de vídeo paga, não envia arquivos automaticamente e não armazena o resultado externo.
 - O sistema de atualização dos PWAs avisa quando uma nova versão está disponível e permite aplicar a atualização pelo próprio aplicativo.
 - A autenticação usa Supabase; a permissão do Console do Proprietário é validada pelo backend por meio da allowlist privada `OWNER_EMAILS`.
 

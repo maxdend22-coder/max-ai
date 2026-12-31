@@ -87,6 +87,7 @@ export default function App() {
   };
   const [brand, setBrand] = useState<BrandConfig>({ name: 'Tavunor AI', tagline: 'Sua inteligência artificial de criação', voiceLang: 'pt-BR', primaryColor: '#06b6d4' });
   const [cloudVideoEnabled, setCloudVideoEnabled] = useState(false);
+  const [desktopInstallerAvailable, setDesktopInstallerAvailable] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -156,6 +157,15 @@ export default function App() {
       window.localStorage.setItem('max-ai-region', regionPreference);
     } catch { /* armazenamento opcional */ }
   }, [locale, localePreference, regionPreference]);
+
+  useEffect(() => {
+    fetch(`${BASE_URL}downloads/TavunorAI-Windows-Setup.exe`, { method: 'HEAD', cache: 'no-store' })
+      .then((response) => {
+        const contentType = response.headers.get('content-type') || '';
+        setDesktopInstallerAvailable(response.ok && !contentType.includes('text/html'));
+      })
+      .catch(() => setDesktopInstallerAvailable(false));
+  }, []);
 
   useEffect(() => {
     fetch(`${API}/api/public-config`)
@@ -716,6 +726,7 @@ export default function App() {
               {!supabase && auth && <button className="secondary" type="button" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>{t('Continuar com Google')}</button>}
               {DEMO_ENABLED && <button className="ghost" type="button" onClick={demoLogin}>{t('Entrar em modo de demonstração')}</button>}
               <button className="link" type="button" onClick={() => { setRegister(!register); setAuthError(''); setAuthNotice(''); }}>{register ? t('Já tenho conta? Entrar') : t('Criar conta gratuita')}</button>
+              {desktopInstallerAvailable && <a className="secondary desktop-installer-download" href={`${BASE_URL}downloads/TavunorAI-Windows-Setup.exe`} download>Baixar aplicativo para Windows</a>}
             </>
           )}
           <p className="tiny muted">Sua central de criação: inteligência, voz, chat, programação, sites, SaaS e aplicativos.</p>

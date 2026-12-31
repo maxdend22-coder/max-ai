@@ -906,7 +906,7 @@ export default function App() {
                           </button>
                         )}
                       </div>
-                      <p>{m.content}</p>
+                      <p>{m.role === 'assistant' ? m.content.replace(/\bMAX\s+AI\b/gi, 'Tavunor AI') : m.content}</p>
                     </div>
                   ))}
                   {busy && <div className="typing">{brand.name} {t('está pensando...')}</div>}

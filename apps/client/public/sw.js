@@ -1,8 +1,8 @@
-const CACHE = 'tavunor-ai-client-v7';
+const CACHE = 'tavunor-ai-client-v8';
 const SHELL = [
   '/',
   '/manifest.webmanifest',
-  '/brand-preview.svg',
+  '/brand-banner.webp', '/brand-preview.svg',
   '/icon.svg',
   '/logo-max-ia.svg'
 ];

@@ -261,7 +261,7 @@ export default function App() {
     return (
       <div className="login-shell">
         <div className="login-card">
-          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="Tavunor AI — Inteligência Artificial" />
+          <img className="brand-preview-lockup" src={`${BASE_URL}brand-banner.webp`} alt="Tavunor AI — Inteligência Artificial" />
           <div className="eyebrow">ACESSO RESTRITO • ADMINISTRAÇÃO</div>
           <h1>Tavunor AI <span>OWNER</span></h1>
           <p>{register

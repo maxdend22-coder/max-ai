@@ -609,7 +609,7 @@ export default function App() {
     return (
       <div className="auth-shell">
         <div className="auth-card">
-          <img className="brand-preview-lockup" src={`${BASE_URL}brand-preview.svg`} alt="Tavunor AI — Inteligência Artificial" />
+          <img className="brand-preview-lockup" src={`${BASE_URL}brand-banner.webp`} alt="Tavunor AI — Inteligência Artificial" />
           <div className="eyebrow">INTELIGÊNCIA ARTIFICIAL MULTIFUNCIONAL</div>
           <h1>{brand.name}</h1>
           <p className="muted">{t('Sua central de criação')}</p>

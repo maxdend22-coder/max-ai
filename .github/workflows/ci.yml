@@ -70,6 +70,27 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: npm run build
+      - name: Smoke test da API de Produção
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/local-ai-engines'
+        env:
+          API_BASE_URL: https://max-ai-api-jarvis-a327.vercel.app
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const base = process.env.API_BASE_URL.replace(/\/$/, '');
+          const healthResponse = await fetch(`${base}/health`, { signal: AbortSignal.timeout(15000) });
+          assert.equal(healthResponse.status, 200, 'API /health precisa responder HTTP 200');
+          const health = await healthResponse.json();
+          assert.equal(health.ok, true, 'API não declarou estado saudável');
+          assert.equal(health.capabilities?.chat, true, 'Chat precisa estar disponível');
+          assert.equal(health.capabilities?.programming, true, 'Programação precisa estar disponível');
+          assert.equal(health.capabilities?.video, false, 'Vídeo não deve ser anunciado sem provedor habilitado');
+          const configResponse = await fetch(`${base}/api/public-config`, { signal: AbortSignal.timeout(15000) });
+          assert.equal(configResponse.status, 200, 'Configuração pública precisa responder HTTP 200');
+          const ownerResponse = await fetch(`${base}/api/owner/overview`, { signal: AbortSignal.timeout(15000) });
+          assert.equal(ownerResponse.status, 401, 'Painel do Proprietário precisa exigir autenticação');
+          console.log(JSON.stringify({ health: health.ok, chat: health.capabilities.chat, programming: health.capabilities.programming, video: health.capabilities.video, publicConfig: configResponse.status, ownerWithoutSession: ownerResponse.status }, null, 2));
+          NODE
       - name: Empacotar somente o aplicativo Cliente para distribuição pública
         run: |
           mkdir -p release

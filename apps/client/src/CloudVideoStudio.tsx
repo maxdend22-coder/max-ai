@@ -19,17 +19,18 @@ type Props = {
   videoStyle: string;
   setVideoStyle: (value: string) => void;
   onGenerate: (input: { title: string; prompt: string; style: string; targetDurationSeconds: number; aspectRatio: string }) => Promise<GeneratedVideo>;
+  enabled: boolean;
   t: (key: string) => string;
 };
 
-export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, videoStyle, setVideoStyle, onGenerate, t }: Props) {
+export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, videoStyle, setVideoStyle, onGenerate, enabled, t }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [video, setVideo] = useState<GeneratedVideo | null>(null);
   const [aspectRatio, setAspectRatio] = useState('16:9');
 
   async function generate() {
-    if (busy || prompt.trim().length < 8) return;
+    if (busy || !enabled || prompt.trim().length < 8) return;
     setBusy(true);
     setError('');
     setVideo(null);
@@ -77,9 +78,10 @@ export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, v
           </select>
         </label>
       </div>
-      <button type="button" className="primary" onClick={generate} disabled={busy || prompt.trim().length < 8}>
+      <button type="button" className="primary" onClick={generate} disabled={!enabled || busy || prompt.trim().length < 8}>
         {busy ? <><Loader2 size={17} className="spin" /> {t('Gerando na nuvem...')}</> : <><Sparkles size={17} /> {t('Gerar vídeo')}</>}
       </button>
+      {!enabled && <div className="tiny warning">{t('O motor de vídeo na nuvem está preparado, mas o proprietário ainda precisa ativar os créditos de infraestrutura. Nenhum download, instalação ou chave é solicitado ao cliente.')}</div>}
       {error && <div className="error video-error"><AlertCircle size={16} /> {error}</div>}
       {video?.videoUrl && (
         <div className="cloud-video-result">

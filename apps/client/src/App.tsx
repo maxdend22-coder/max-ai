@@ -662,7 +662,7 @@ export default function App() {
     catch (e: any) { setError(e.message); }
   }
 
-  async function startPayment() {
+  async function startPayment(planId: string) {
     if (!session) return;
     setError(''); setNotice('');
     if (paymentMethod?.requiresPayerIdentification && !isValidCpf(payerCpf)) {
@@ -671,7 +671,7 @@ export default function App() {
     }
     setPaymentBusy(true);
     try {
-      const payload: Record<string, unknown> = { planId: 'VIDEO_PRO' };
+      const payload: Record<string, unknown> = { planId };
       if (paymentMethod?.requiresPayerIdentification) {
         payload.payerIdentification = { type: 'CPF', number: payerCpf.replace(/\D/g, '') };
       }
@@ -842,6 +842,12 @@ export default function App() {
             </label>
             <label className="language-picker auth-language-picker"><Languages size={15} /><select aria-label={t('Idioma')} value={localePreference} onChange={(e) => setLocalePreference(e.target.value as LocalePreference)}><option value="auto">{t('Automático (dispositivo)')}</option>{LOCALE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           </div>
+          <div className="launch-offer-card auth-launch-offer">
+            <div className="launch-offer-kicker"><Sparkles size={13} /> OFERTA DE LANÇAMENTO</div>
+            <b>5 HORAS GRÁTIS · ACESSO COMPLETO</b>
+            <p>Teste a MAX AI como no plano Diamante, sem cartão, sem cobrança e sem limite de interações, vídeos ou projetos durante o período de avaliação.</p>
+            <small>Uma oferta por conta elegível. O relógio só começa na primeira tarefa real concluída.</small>
+          </div>
           <form onSubmit={login} className="stack">
             <input type="email" placeholder={t('Seu e-mail')} required value={email} onChange={(e) => setEmail(e.target.value)} />
             <input type="password" placeholder={t('Senha (mínimo 6 caracteres)')} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -860,7 +866,8 @@ export default function App() {
     );
   }
 
-  const planName = subscription?.planId === 'VIDEO_PRO' ? 'MAX AI Completo' : subscription?.planId === 'TRIAL' ? t('Teste grátis') : 'Plano expirado';
+  const planName = billing?.plan?.name || (subscription?.planId === 'VIDEO_PRO' || subscription?.planId === 'DIAMOND' ? 'Diamante' : subscription?.planId === 'TRIAL' ? 'Oferta de lançamento' : 'Plano expirado');
+  const availablePlans = Array.isArray(billing?.availablePlans) ? billing.availablePlans : [];
 
   return (
     <div className="app-shell">
@@ -975,12 +982,12 @@ export default function App() {
                     ? subscription.status === 'not_started'
                       ? t('Seu teste de 5 horas começa na primeira pergunta ou tarefa.')
                       : `Teste grátis: aproximadamente ${trialRemaining} min restantes`
-                    : subscription.planId === 'VIDEO_PRO'
+                    : ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO'].includes(subscription.planId)
                       ? `Assinatura ativa até ${new Date(subscription.expiresAt).toLocaleString(locale)}`
                       : 'Período de acesso encerrado'}
                 </span>
               </div>
-              <button onClick={() => setView('plans')}>{subscription.planId === 'VIDEO_PRO' ? 'Ver assinatura' : 'Ver planos'}</button>
+              <button onClick={() => setView('plans')}>{['BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO'].includes(subscription.planId) ? 'Ver assinatura' : 'Ver planos'}</button>
             </div>
           )}
 
@@ -1314,84 +1321,110 @@ export default function App() {
             </div>
           )}
 
+
           {view === 'plans' && (
-            <div className="plans-layout">
-              <div className="panel plan-card">
-                <div className="eyebrow">{t('Plano atual').toUpperCase()}</div>
-                <h3>{planName}</h3>
-                <p className="muted">{subscription?.planId === 'TRIAL' ? `${billing?.plan?.durationHours || 5} horas de avaliação gratuita.` : subscription?.planId === 'VIDEO_PRO' ? t('Video plan external description') : 'Assine o MAX AI Completo para continuar com todos os recursos.'}</p>
-                <div className="plan-price">{subscription?.planId === 'VIDEO_PRO' ? `R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}` : 'Grátis'}<small>{subscription?.planId === 'VIDEO_PRO' ? '/ 30 dias' : ''}</small></div>
-                <ul>
-                  <li><Check size={16} /> Chat com IA + comandos por voz</li>
-                  <li><Check size={16} /> Histórico persistente de conversas</li>
-                  <li><Check size={16} /> Criação audiovisual</li>
-                  <li><Check size={16} /> Fábrica de sites, SaaS e aplicativos com ZIP</li>
-                  <li><Check size={16} /> {t('IMA Video external plan feature')}</li>
-                  <li><Check size={16} /> {t('Optional local Qwen plan feature')}</li>
-                </ul>
-                {subscription?.planId !== 'VIDEO_PRO' && (
-                  <>
-                    {paymentMethod?.requiresPayerIdentification && (
-                      <label className="payer-identification">
-                        CPF do pagador
-                        <input
-                          inputMode="numeric"
-                          autoComplete="off"
-                          maxLength={14}
-                          value={payerCpf}
-                          onChange={(e) => setPayerCpf(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                          placeholder="Somente números"
-                        />
-                        <small>O CPF só será solicitado se o Sicoob exigir identificação do pagador para aquela cobrança.</small>
-                      </label>
-                    )}
-                    <button
-                      className="primary"
-                      onClick={startPayment}
-                      disabled={paymentBusy || (paymentMethod?.requiresPayerIdentification && !isValidCpf(payerCpf)) || paymentMethod?.available === false}
-                    >
-                      <Wallet size={16} /> {paymentBusy ? 'Preparando pagamento...' : `Solicitar plano completo — R$ ${Number(billing?.paidPriceBRL ?? 180).toLocaleString('pt-BR')}`}
-                    </button>
-                    {paymentMethod?.available === false && (
-                      <p className="warning">{t('Pagamentos Pix temporariamente indisponíveis')}</p>
-                    )}
-                  </>
-                )}
-                {charge && (
-                  <div className="charge-box">
-                    <b>Solicitação #{charge.paymentId?.slice(0, 8)}</b>
-                    <p>Valor: R$ {Number(charge.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                    <p>Status: <strong>{charge.status === 'APPROVED' ? 'Pago' : charge.status === 'REJECTED' ? 'Recusado' : charge.status === 'PROOF_SENT' ? 'Comprovante enviado' : charge.status === 'REVIEW_REQUIRED' ? 'Em análise' : 'Aguardando pagamento'}</strong></p>
-                    <p>{charge.instructions}</p>
-                    {charge.provider === 'sicoob' && charge.qrCodeBase64 && (
-                      <div className="sicoob-pix">
-                        <img
-                          src={`data:image/png;base64,${charge.qrCodeBase64}`}
-                          alt="QR Code Pix do Sicoob"
-                          width={220}
-                          height={220}
-                        />
-                        <label>Pix Copia e Cola
-                          <textarea readOnly rows={4} value={charge.qrCode} onFocus={(e) => e.currentTarget.select()} />
-                        </label>
-                        <button type="button" className="secondary" onClick={copyPixCode}>Copiar código Pix</button>
-                        {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir detalhes da cobrança</a>}
-                        <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação do Pix</button>
-                        {charge.expiresAt && <small>Válido até {new Date(charge.expiresAt).toLocaleString(locale)}</small>}
-                      </div>
-                    )}
-                    {charge.provider !== 'sicoob' && (
-                      <p className="warning">Esta cobrança não veio do Sicoob e não pode ser paga por comprovante manual. Aguarde a integração oficial de Pix ficar disponível.</p>
-                    )}
-                  </div>
-                )}
+            <div className="plans-page">
+              <div className="panel current-plan-panel">
+                <div>
+                  <div className="eyebrow">{t('Plano atual').toUpperCase()}</div>
+                  <h3>{planName}</h3>
+                  <p className="muted">
+                    {subscription?.planId === 'TRIAL'
+                      ? subscription.status === 'not_started'
+                        ? 'Sua oferta de lançamento está disponível. As cinco horas começam na primeira tarefa real.'
+                        : 'Acesso completo gratuito por cinco horas. Restam aproximadamente ' + trialRemaining + ' minuto(s).'
+                      : ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO'].includes(subscription?.planId)
+                        ? 'Assinatura ativa até ' + (subscription?.expiresAt ? new Date(subscription.expiresAt).toLocaleString(locale) : '—')
+                        : 'Seu período de avaliação terminou. Escolha um dos planos para continuar.'}
+                  </p>
+                </div>
+                <div className="current-plan-usage">
+                  <span><b>Interações:</b> {billing?.subscription?.usage?.interactions || 0}{billing?.plan?.interactionLimit === null ? ' · ilimitado' : ' / ' + (billing?.plan?.interactionLimit ?? 0)}</span>
+                  <span><b>Vídeos:</b> {billing?.subscription?.usage?.videos || 0}{billing?.plan?.videoLimit === null ? ' · ilimitado' : ' / ' + (billing?.plan?.videoLimit ?? 0)}</span>
+                  <span><b>Projetos ativos:</b> {billing?.plan?.maxActiveProjects === null ? 'ilimitados' : billing?.plan?.maxActiveProjects ?? '—'}</span>
+                </div>
               </div>
+
+              <section className="launch-offer-card plan-launch-offer">
+                <div className="launch-offer-kicker"><Sparkles size={14} /> OFERTA ESPECIAL DE LANÇAMENTO</div>
+                <div className="launch-offer-heading">
+                  <div><h3>Experimente a MAX AI sem pagar nada</h3><p>É como experimentar o Diamante por cinco horas.</p></div>
+                  <strong>R$ 0,00</strong>
+                </div>
+                <div className="launch-offer-benefits">
+                  <span><Check size={15} /> Chat e programação completos</span>
+                  <span><Check size={15} /> Geração local de vídeos</span>
+                  <span><Check size={15} /> Interações, vídeos e projetos sem franquia</span>
+                  <span><Check size={15} /> Sem cartão e sem cobrança</span>
+                </div>
+                <small>
+                  {subscription?.planId === 'TRIAL' && subscription.status === 'not_started'
+                    ? 'Sua oferta está liberada. O prazo começa quando você concluir a primeira tarefa real.'
+                    : subscription?.planId === 'TRIAL' && subscription.status === 'trial'
+                      ? 'Seu período gratuito termina em ' + (subscription.trialEndsAt ? new Date(subscription.trialEndsAt).toLocaleString(locale) : 'cinco horas após o início') + '.'
+                      : 'Disponível uma única vez por conta elegível; contas que já utilizaram o teste não recebem um novo período.'}
+                </small>
+              </section>
+
+              <section className="paid-plans-section">
+                <div className="plans-section-heading">
+                  <div><div className="eyebrow">PLANOS PAGOS · 30 DIAS</div><h3>Escolha o nível ideal para você</h3></div>
+                  <span>Todos incluem chat, programação e geração local de vídeo.</span>
+                </div>
+                <div className="paid-plans-grid">
+                  {availablePlans.map((plan: any) => (
+                    <article className={'paid-plan-card ' + (plan.id === 'DIAMOND' ? 'diamond-plan' : '')} key={plan.id}>
+                      {plan.id === 'DIAMOND' && <span className="plan-featured-label">PLANO COMPLETO</span>}
+                      <div className="paid-plan-name">{plan.name}</div>
+                      <div className="paid-plan-price">
+                        {Number(plan.priceBRL).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        <small>/ 30 dias</small>
+                      </div>
+                      <div className="paid-plan-limits">
+                        <span><b>Interações:</b> {plan.interactionLimit?.toLocaleString('pt-BR') ?? 'Ilimitadas'}</span>
+                        <span><b>Vídeos:</b> {plan.videoLimit ?? 'Ilimitados'}</span>
+                        <span><b>Projetos ativos:</b> {plan.maxActiveProjects ?? 'Ilimitados'}</span>
+                      </div>
+                      <ul>
+                        {(plan.features || []).map((feature: string) => <li key={feature}><Check size={14} /> {feature}</li>)}
+                      </ul>
+                      <button
+                        className="primary"
+                        type="button"
+                        onClick={() => startPayment(plan.id)}
+                        disabled={paymentBusy || paymentMethod?.available !== true}
+                      >
+                        <Wallet size={15} /> {paymentBusy ? 'Preparando...' : 'Escolher ' + plan.name}
+                      </button>
+                      {paymentMethod?.available !== true && <small className="plan-payment-note">Pagamento Sicoob em homologação. Nenhuma cobrança será iniciada agora.</small>}
+                    </article>
+                  ))}
+                </div>
+              </section>
+
+              {charge && (
+                <div className="charge-box">
+                  <b>Solicitação #{charge.paymentId?.slice(0, 8)}</b>
+                  <p>Valor: R$ {Number(charge.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                  <p>Status: <strong>{charge.status === 'APPROVED' ? 'Pago' : charge.status === 'REJECTED' ? 'Recusado' : charge.status === 'PROOF_SENT' ? 'Comprovante enviado' : charge.status === 'REVIEW_REQUIRED' ? 'Em análise' : 'Aguardando pagamento'}</strong></p>
+                  <p>{charge.instructions}</p>
+                  {charge.provider === 'sicoob' && charge.qrCodeBase64 && (
+                    <div className="sicoob-pix">
+                      <img src={'data:image/png;base64,' + charge.qrCodeBase64} alt="QR Code Pix do Sicoob" width={220} height={220} />
+                      <label>Pix Copia e Cola<textarea readOnly rows={4} value={charge.qrCode} onFocus={(e) => e.currentTarget.select()} /></label>
+                      <button type="button" className="secondary" onClick={copyPixCode}>Copiar código Pix</button>
+                      {charge.ticketUrl && <a href={charge.ticketUrl} target="_blank" rel="noreferrer">Abrir detalhes da cobrança</a>}
+                      <button type="button" className="secondary" disabled={paymentBusy} onClick={checkPaymentStatus}>Verificar confirmação do Pix</button>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="panel plan-info">
                 <div className="icon-tile"><CreditCard size={20} /></div>
-                <h3>{t('Como funciona')}</h3>
-                <p>{t('O teste gratuito começa na primeira pergunta ou tarefa e dura cinco horas. Entrar, permanecer logado ou consultar o plano não consome esse tempo. Depois, é necessária uma assinatura ativa para continuar criando.')}</p>
-                <p>{t('Os pagamentos Pix pelo Sicoob ainda não estão disponíveis. A cobrança automática será habilitada somente depois da integração bancária ser implementada e homologada.')}</p>
-                <p>{t('A assinatura paga dura 30 dias. Ao terminar esse período, o acesso pago expira.')}</p>
+                <h3>Como funciona</h3>
+                <p>O teste grátis de lançamento dura cinco horas e libera as funções e franquias do Diamante. Criar conta, entrar ou consultar seu plano não inicia nem consome esse período.</p>
+                <p>As assinaturas pagas duram 30 dias. Cada plano mantém acesso ao chat, à programação e ao vídeo; o que muda são as franquias e o número de projetos ativos.</p>
+                <p>Os pagamentos Sicoob ainda estão em homologação. Os botões de assinatura permanecem desativados até o banco estar integrado, testado e confirmado.</p>
               </div>
             </div>
           )}

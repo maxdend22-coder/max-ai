@@ -61,22 +61,54 @@ test('sessões de chat são persistidas e removidas corretamente', async () => {
   assert.equal(await getRecord('chatSessions', sessionId), null);
 });
 
-test('fábrica de projetos em nuvem permanece bloqueada e exige Qwen local sem chave de API', async () => {
-  const user = { uid: `test-factory-local-${Date.now()}`, email: 'factory@local.invalid', role: 'client' as const };
-  await ensureUserAccount(user);
-  await assert.rejects(
-    () => createSoftwareProject(user, {
+test('fábrica de projetos gera e persiste arquivos usando o modelo de programação na nuvem', async () => {
+  const user = { uid: `test-factory-cloud-${Date.now()}`, email: 'factory@local.invalid', role: 'client' as const };
+  const previousUrl = env.maxAiInferenceUrl;
+  const previousToken = env.maxAiInferenceToken;
+  const originalFetch = globalThis.fetch;
+  env.maxAiInferenceUrl = 'https://cloud-ai-test.invalid';
+  env.maxAiInferenceToken = 'private-test-token';
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith('https://cloud-ai-test.invalid/')) {
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer private-test-token');
+      return new Response(JSON.stringify({
+        text: JSON.stringify({
+          summary: 'Aplicativo PWA de agendamento.',
+          architecture: ['Frontend responsivo'],
+          steps: [{ title: 'Executar', description: 'Instale as dependências e inicie o projeto.' }],
+          files: [{ path: 'index.html', content: '<!doctype html><html lang="pt-BR"><body><h1>Agenda Express</h1></body></html>' }],
+          runInstructions: ['Abra index.html em um servidor HTTPS.'],
+          deployInstructions: ['Publique em hospedagem HTTPS.'],
+          limitations: ['Configure backend e persistência antes de produção.'],
+        }),
+        provider: 'cloudflare-workers-ai',
+        model: '@cf/qwen/qwen2.5-coder-32b-instruct',
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return originalFetch(input, init);
+  }) as typeof fetch;
+  try {
+    await ensureUserAccount(user);
+    const project = await createSoftwareProject(user, {
       title: 'Agenda Express',
       projectType: 'app',
       objective: 'Aplicativo web PWA para agendamento de horários de barbearia com confirmação.',
       audience: 'Clientes e barbeiros',
       features: ['Agenda diária', 'Serviços', 'Confirmação'],
       stack: 'HTML, CSS e JavaScript',
-    }),
-    (error: any) => error.status === 410 && error.code === 'LOCAL_AI_REQUIRED',
-  );
-  const list = await listUserSoftwareProjects(user.uid);
-  assert.deepEqual(list, []);
-  assert.equal('geminiApiKey' in env, false);
-  assert.equal('videoProviderApiKey' in env, false);
+    });
+    assert.equal(project.generationMode, 'cloud-ai');
+    assert.equal(project.files[0].path, 'index.html');
+    const list = await listUserSoftwareProjects(user.uid);
+    assert.equal(list.length, 1);
+    assert.equal(list[0].projectId, project.projectId);
+    assert.equal('geminiApiKey' in env, false);
+    assert.equal('videoProviderApiKey' in env, false);
+  } finally {
+    env.maxAiInferenceUrl = previousUrl;
+    env.maxAiInferenceToken = previousToken;
+    globalThis.fetch = originalFetch;
+    await deleteRecord('users', user.uid);
+  }
 });

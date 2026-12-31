@@ -230,7 +230,10 @@ export async function assertPlanUsageAvailable(user: AuthUser, metric: 'interact
   if (user.role === 'owner' || state.subscription.status === 'owner') {
     return { allowed: true, used: 0, limit: null as number | null, plan: state.plan };
   }
-  if (!['trial', 'active'].includes(String(state.subscription.status))) {
+  if (state.subscription.planId === 'TRIAL' && state.subscription.status === 'not_started') {
+    return { allowed: true, used: 0, limit: null as number | null, plan: state.plan };
+  }
+  if (!['trial', 'active', 'owner'].includes(String(state.subscription.status))) {
     throw Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
   }
   const limit = metric === 'interactions' ? state.plan.interactionLimit : state.plan.videoLimit;

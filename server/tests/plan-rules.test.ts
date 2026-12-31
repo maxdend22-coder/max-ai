@@ -225,7 +225,7 @@ test('o teste grátis permite experimentar o construtor de software', async () =
 
 test('limite de geração local publicado é um clipe de aproximadamente dois segundos', () => {
   assert.equal(publicPlans.TRIAL.videoMaxSeconds, 2);
-  assert.equal(publicPlans.VIDEO_PRO.videoMaxSeconds, 2);
+  assert.equal(publicPlans.DIAMOND.videoMaxSeconds, 2);
 });
 
 test('assinatura paga mantém acesso ao motor local e não reativa geração em nuvem', async () => {

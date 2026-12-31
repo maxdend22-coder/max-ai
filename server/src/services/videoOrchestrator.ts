@@ -1,17 +1,55 @@
-import { listUserProjects } from '../store.js';
+import { randomUUID } from 'node:crypto';
+import { listUserProjects, setRecord } from '../store.js';
 import type { AuthUser } from '../types.js';
+import { runCloudVideo } from './cloudAI.js';
 
-/**
- * Server-side video generation has been removed. The supported studio runs
- * Wan 2.1 locally in the client's browser through WebGPU.
- */
-export async function createVideoProject(_user: AuthUser, _input: {
-  title?: string; prompt?: string; style?: string; targetDurationSeconds?: number;
-}): Promise<never> {
-  throw Object.assign(
-    new Error('A geração de vídeo é executada no navegador do cliente com Wan 2.1 + WebGPU. Use o Estúdio de Vídeos; não é necessário ComfyUI nem chave de API.'),
-    { status: 410, code: 'LOCAL_VIDEO_REQUIRED' },
-  );
+export type CloudVideoProject = {
+  projectId: string;
+  uid: string;
+  title: string;
+  prompt: string;
+  style: string;
+  targetDurationSeconds: number;
+  status: 'completed';
+  progress: 100;
+  provider: string;
+  videoUrl: string;
+  resolution: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export async function createVideoProject(user: AuthUser, input: {
+  title?: string; prompt?: string; style?: string; targetDurationSeconds?: number; aspectRatio?: string;
+}): Promise<CloudVideoProject> {
+  const title = String(input.title || 'Meu vídeo').trim().slice(0, 100) || 'Meu vídeo';
+  const prompt = String(input.prompt || '').trim().slice(0, 8000);
+  if (prompt.length < 8) {
+    throw Object.assign(new Error('Descreva o vídeo com pelo menos 8 caracteres.'), {
+      status: 400, code: 'VIDEO_PROMPT_TOO_SHORT',
+    });
+  }
+  const duration = Math.max(1, Math.min(2, Math.floor(Number(input.targetDurationSeconds) || 2)));
+  const style = String(input.style || 'cinematic').trim().slice(0, 40);
+  const generated = await runCloudVideo({ prompt, duration, aspectRatio: input.aspectRatio });
+  const now = Date.now();
+  const project: CloudVideoProject = {
+    projectId: randomUUID(),
+    uid: user.uid,
+    title,
+    prompt,
+    style,
+    targetDurationSeconds: generated.duration,
+    status: 'completed',
+    progress: 100,
+    provider: generated.provider,
+    videoUrl: generated.videoUrl,
+    resolution: generated.resolution,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await setRecord('videoProjects', project.projectId, project as any, false);
+  return project;
 }
 
 export async function getProjectsForUser(uid: string) {

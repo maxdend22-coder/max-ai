@@ -59,9 +59,14 @@ app.get('/health', async (_req, res) => {
     authConfigured: env.authProvider === 'supabase'
       ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
       : firebaseAdminReady,
-    videoMode: 'wan21-webgpu-local',
-    videoExecution: 'browser-local-webgpu',
-    aiMode: 'local-only',
+    videoMode: env.maxAiVideoEnabled ? 'cloud-ltx-2-3-fast' : 'cloud-provider-awaiting-owner-billing',
+    videoExecution: 'server-side-cloud-provider',
+    aiMode: env.maxAiInferenceUrl && env.maxAiInferenceToken ? 'cloud-server' : 'cloud-not-configured',
+    capabilities: {
+      chat: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
+      programming: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
+      video: env.maxAiVideoEnabled,
+    },
     time: new Date().toISOString(),
   });
 });

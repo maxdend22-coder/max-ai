@@ -743,9 +743,9 @@ export default function App() {
           <div className="welcome-row">
             <div>
               <div className="eyebrow">CENTRAL DE CRIAÇÃO</div>
-              <h2>{view === 'chat' ? 'Assistente inteligente' : view === 'video' ? 'Estúdio de vídeos' : view === 'software' ? 'Fábrica de projetos' : view === 'memory' ? 'Memória autorizada' : view === 'local' ? 'IA deste computador' : 'Planos e assinatura'}</h2>
+              <h2>{view === 'chat' ? 'Assistente inteligente' : view === 'video' ? 'Estúdio de vídeos' : view === 'software' ? 'Fábrica de projetos' : view === 'memory' ? 'Memória autorizada' : 'Planos e assinatura'}</h2>
               <p className="muted">
-                {view === 'chat' ? 'Converse por texto ou voz com a IA e mantenha seu histórico salvo.' : view === 'video' ? 'Transforme uma descrição em um projeto audiovisual real.' : view === 'software' ? 'Crie, edite, visualize e exporte em ZIP sites, SaaS e aplicativos PWA.' : view === 'memory' ? 'Guarde informações que a IA só usa quando você autorizar.' : view === 'local' ? 'Conecte modelos gratuitos executados no seu próprio computador.' : 'Acompanhe seu acesso e escolha quando continuar.'}
+                {view === 'chat' ? 'Converse por texto ou voz com a IA e mantenha seu histórico salvo.' : view === 'video' ? 'Transforme uma descrição em um projeto audiovisual real.' : view === 'software' ? 'Crie, edite, visualize e exporte em ZIP sites, SaaS e aplicativos PWA.' : view === 'memory' ? 'Guarde informações que a IA só usa quando você autorizar.' : 'Acompanhe seu acesso e escolha quando continuar.'}
               </p>
             </div>
             <div className="plan-chip"><ShieldCheck size={15} /><span>{planName}</span></div>
@@ -920,12 +920,7 @@ export default function App() {
                     <option>Vue e TypeScript</option>
                   </select>
                 </label>
-                {localToken ? (
-                  <p className="tiny success">{t('Motor de programação: Qwen local (Ollama), sem chave de API.')}</p>
-                ) : (
-                  <p className="tiny muted">{t('Para gerar sites e projetos com Qwen sem API de nuvem, pareie seu computador em “IA deste computador” e instale o modelo local.')}</p>
-                )}
-                {localToken && !localStatus?.chatReady && <p className="tiny warning">Qwen local ainda não está pronto. Abra “IA deste computador” e instale qwen2.5-coder:7b.</p>}
+                <p className="tiny success">{t('A Fábrica envia a tarefa com segurança para os modelos de programação hospedados na nuvem da MAX AI. Nada precisa ser instalado no computador.')}</p>
                 <div className="software-guidance">
                   <b><Rocket size={16} /> {t('Fluxo da Fábrica')}</b>
                   <ol>

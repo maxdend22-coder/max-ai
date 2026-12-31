@@ -1,15 +1,15 @@
-# Tavunor — plataforma de inteligência artificial
+# Tavunor AI — plataforma de inteligência artificial
 
-A Tavunor possui duas áreas com níveis de acesso separados:
+A Tavunor AI possui duas áreas com níveis de acesso separados:
 
 - **Aplicativo Cliente (`apps/client`):** produto público, distribuído como PWA instalável por HTTPS.
 - **Console do Proprietário (`apps/owner`):** painel administrativo privado, protegido pelo Cloudflare Access e pela autenticação/autorização do backend. Não é distribuído a clientes e não entra em Releases públicos.
 
-O repositório contém também a API e a documentação. Ele deve permanecer **privado**. Os clientes acessam o aplicativo pelo endereço HTTPS da Tavunor, sem precisar entrar no GitHub ou baixar o código-fonte.
+O repositório contém também a API e a documentação. Ele deve permanecer **privado**. Os clientes acessam o aplicativo pelo endereço HTTPS da Tavunor AI, sem precisar entrar no GitHub ou baixar o código-fonte.
 
 ## Recursos e estado atual
 
-- Chat e programação são processados na nuvem da Tavunor. O cliente não precisa instalar modelos, Ollama, ComfyUI ou fornecer chaves de API.
+- Chat e programação são processados na nuvem da Tavunor AI. O cliente não precisa instalar modelos, Ollama, ComfyUI ou fornecer chaves de API.
 - A Fábrica de Projetos permite criar e exportar projetos de software.
 - A geração de vídeo está temporariamente desativada na produção e não deve ser anunciada como disponível.
 - O sistema de atualização dos PWAs avisa quando uma nova versão está disponível e permite aplicar a atualização pelo próprio aplicativo.

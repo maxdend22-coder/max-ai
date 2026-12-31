@@ -15,7 +15,7 @@ export async function runCloudChat(input: {
 }) {
   const baseUrl = env.maxAiInferenceUrl.replace(/\/+$/, '');
   if (!baseUrl || !env.maxAiInferenceToken) {
-    throw providerError(503, 'CLOUD_AI_NOT_CONFIGURED', 'A IA em nuvem da MAX AI ainda não está configurada no servidor.');
+    throw providerError(503, 'CLOUD_AI_NOT_CONFIGURED', 'A IA em nuvem da Tavunor AI ainda não está configurada no servidor.');
   }
   const response = await fetch(`${baseUrl}/v1/chat`, {
     method: 'POST',

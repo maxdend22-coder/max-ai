@@ -131,8 +131,11 @@ test('cliente usa IA na nuvem, não usa motor local e não acessa configuração
     const customerPayment = await fetch(`${base}/billing/payment-method`, { headers: clientHeaders(uid) });
     assert.equal(customerPayment.status, 200);
     const customerPaymentBody = await customerPayment.json();
-    assert.equal(customerPaymentBody.provider, 'customer-payment-gateways');
-    assert.equal(JSON.stringify(customerPaymentBody).toLowerCase().includes('sicoob'), false);
+    assert.equal(customerPaymentBody.provider, 'sicoob_bank_transfer');
+    assert.equal(customerPaymentBody.available, false);
+    assert.equal(customerPaymentBody.requiresPayerIdentification, false);
+    assert.equal('agency' in customerPaymentBody, false);
+    assert.equal('accountNumber' in customerPaymentBody, false);
   } finally {
     globalThis.fetch = originalFetch;
     if (savedSessionId) await deleteRecord('chatSessions', savedSessionId).catch(() => false);

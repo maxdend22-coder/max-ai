@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider, supabase } from './firebase';
 import CloudVideoStudio from './CloudVideoStudio';
 import { detectBrowserLocale, detectBrowserRegion, getLocalePreference, getRegionLocale, getRegionPreference, LOCALE_OPTIONS, REGION_OPTIONS, translate, type LocalePreference, type RegionPreference } from './i18n';
@@ -89,8 +89,11 @@ export default function App() {
   const [cloudVideoEnabled, setCloudVideoEnabled] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'resetPassword');
   const [register, setRegister] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cadastro') === '1');
   const [accepted, setAccepted] = useState(false);
+  const [recoveryEmailSent, setRecoveryEmailSent] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
   const [view, setView] = useState<'chat' | 'video' | 'software' | 'memory' | 'plans'>('chat');
@@ -166,8 +169,9 @@ export default function App() {
 
   useEffect(() => {
     if (supabase) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, authSession) => {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, authSession) => {
         setFirebaseUser(null);
+        if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
         const user = authSession?.user;
         setSession(authSession && user
           ? { uid: user.id, email: user.email || '', token: authSession.access_token }
@@ -229,6 +233,66 @@ export default function App() {
       setSession({ uid: result.user.uid, email: result.user.email || email, token: await result.user.getIdToken() });
     } catch (e: any) { setAuthError(e.message); }
   }
+  async function requestPasswordReset() {
+    setAuthError('');
+    setAuthNotice('');
+    setRecoveryEmailSent(false);
+    const targetEmail = email.trim();
+    if (!targetEmail) {
+      setAuthError('Informe seu e-mail para receber o link de recuperação.');
+      return;
+    }
+    try {
+      if (supabase) {
+        const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
+          redirectTo: window.location.origin,
+        });
+        if (error) throw error;
+      } else if (auth) {
+        await sendPasswordResetEmail(auth, targetEmail, { url: window.location.origin, handleCodeInApp: false });
+      } else {
+        throw new Error('O serviço de recuperação de senha não está configurado.');
+      }
+      setRecoveryEmailSent(true);
+      setAuthNotice('Se o endereço estiver cadastrado, você receberá um link para criar uma nova senha. Confira também a caixa de spam.');
+    } catch (error: any) {
+      setAuthError(error.message || 'Não foi possível solicitar a recuperação de senha.');
+    }
+  }
+
+  async function finishPasswordRecovery(e: FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    if (newPassword.length < 8) {
+      setAuthError('A nova senha deve ter pelo menos 8 caracteres.');
+      return;
+    }
+    try {
+      if (supabase) {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) throw error;
+      } else if (auth) {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('oobCode');
+        if (!code) throw new Error('O link de redefinição do Firebase está inválido ou expirou. Solicite outro.');
+        await confirmPasswordReset(auth, code, newPassword);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else {
+        throw new Error('O serviço de autenticação não está configurado.');
+      }
+      setRecoveryMode(false);
+      setRegister(false);
+      setPassword('');
+      setNewPassword('');
+      setAuthNotice('Senha alterada com sucesso. Entre novamente usando sua nova senha.');
+      if (supabase) await supabase.auth.signOut();
+      setSession(null);
+    } catch (error: any) {
+      setAuthError(error.message || 'Não foi possível alterar a senha. Solicite um novo link de recuperação.');
+    }
+  }
+
   async function resendConfirmation() {
     if (!supabase) return;
     const targetEmail = email.trim();
@@ -629,18 +693,31 @@ export default function App() {
             <p>Teste a Tavunor AI como no plano Diamante, sem cartão, sem cobrança e sem limite de interações, vídeos ou projetos durante o período de avaliação.</p>
             <small>Uma oferta por conta elegível. O relógio só começa na primeira tarefa real concluída.</small>
           </div>
-          <form onSubmit={login} className="stack">
-            <input type="email" placeholder={t('Seu e-mail')} required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input type="password" placeholder={t('Senha (mínimo 6 caracteres)')} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} />
-            {register && <label className="check"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> {t('Aceito a política de privacidade')}</label>}
-            {authError && <p className="error">{authError}</p>}
-            {authNotice && <p className="notice">{authNotice}</p>}
-            <button className="primary" type="submit">{register ? t('Criar minha conta') : t('Entrar')}</button>
-          </form>
-          {supabase && <button className="secondary" type="button" onClick={resendConfirmation}>{t('Reenviar confirmação por e-mail')}</button>}
-          {!supabase && auth && <button className="secondary" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>{t('Continuar com Google')}</button>}
-          {DEMO_ENABLED && <button className="ghost" onClick={demoLogin}>{t('Entrar em modo de demonstração')}</button>}
-          <button className="link" onClick={() => setRegister(!register)}>{register ? t('Já tenho conta? Entrar') : t('Criar conta gratuita')}</button>
+          {recoveryMode ? (
+            <form onSubmit={finishPasswordRecovery} className="stack">
+              <p className="muted">Crie uma nova senha para sua conta Tavunor AI.</p>
+              <input type="password" placeholder="Nova senha (mínimo 8 caracteres)" minLength={8} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
+              {authError && <p className="error">{authError}</p>}
+              {authNotice && <p className="notice">{authNotice}</p>}
+              <button className="primary" type="submit">Salvar nova senha</button>
+            </form>
+          ) : (
+            <>
+              <form onSubmit={login} className="stack">
+                <input type="email" placeholder={t('Seu e-mail')} required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+                <input type="password" placeholder={t('Senha (mínimo 6 caracteres)')} minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={register ? "new-password" : "current-password"} />
+                {register && <label className="check"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> {t('Aceito a política de privacidade')}</label>}
+                {authError && <p className="error">{authError}</p>}
+                {authNotice && <p className="notice">{authNotice}</p>}
+                <button className="primary" type="submit">{register ? t('Criar minha conta') : t('Entrar')}</button>
+              </form>
+              {!register && <button className="link" type="button" onClick={requestPasswordReset}>Esqueci minha senha</button>}
+              {supabase && register && <button className="secondary" type="button" onClick={resendConfirmation}>{t('Reenviar confirmação por e-mail')}</button>}
+              {!supabase && auth && <button className="secondary" type="button" onClick={() => { if (auth) signInWithPopup(auth, googleProvider).catch((e) => setAuthError(e.message)); }}>{t('Continuar com Google')}</button>}
+              {DEMO_ENABLED && <button className="ghost" type="button" onClick={demoLogin}>{t('Entrar em modo de demonstração')}</button>}
+              <button className="link" type="button" onClick={() => { setRegister(!register); setAuthError(''); setAuthNotice(''); }}>{register ? t('Já tenho conta? Entrar') : t('Criar conta gratuita')}</button>
+            </>
+          )}
           <p className="tiny muted">Sua central de criação: inteligência, voz, vídeos, sites, SaaS e aplicativos.</p>
         </div>
       </div>

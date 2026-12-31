@@ -491,7 +491,7 @@ export async function getPublicConfig() {
 
 export async function createPayment(_uid: string, _email: string, _payerCpf = '', _planId: PaidPlanId | 'VIDEO_PRO' = 'DIAMOND') {
   throw Object.assign(
-    new Error('Os meios de pagamento dos clientes ainda estão sendo integrados por país. Cada cliente poderá pagar usando seu próprio banco ou meio disponível; o Sicoob é exclusivo do painel privado do proprietário e não é requisito para clientes.'),
+    new Error('Os meios de pagamento ainda estão sendo integrados por país. Cada cliente poderá pagar usando seu próprio banco ou meio de pagamento compatível.'),
     { status: 503, code: 'CUSTOMER_PAYMENT_NOT_CONFIGURED' },
   );
 }

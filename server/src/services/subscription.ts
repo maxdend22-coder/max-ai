@@ -247,15 +247,26 @@ export async function assertPlanUsageAvailable(user: AuthUser, metric: 'interact
 }
 
 export async function consumePlanUsage(user: AuthUser, metric: 'interactions' | 'videos', idempotencyKey: string) {
-  const available = await assertPlanUsageAvailable(user, metric);
-  if (user.role === 'owner' || available.limit === null) return { ...available, consumed: false };
-  const result = await consumeStoredPlanUsage(user.uid, metric, available.limit!, idempotencyKey);
+  const state = await getSubscription(user);
+  if (user.role === 'owner' || state.subscription.status === 'owner') {
+    return { allowed: true, used: 0, limit: null as number | null, plan: state.plan, consumed: false };
+  }
+  if (!['trial', 'active'].includes(String(state.subscription.status))) {
+    throw Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
+  }
+  const limit = metric === 'interactions' ? state.plan.interactionLimit : state.plan.videoLimit;
+  if (limit === null) {
+    return { allowed: true, used: 0, limit: null as number | null, plan: state.plan, consumed: false };
+  }
+  // Let the atomic storage/RPC check the idempotency ledger before enforcing the quota.
+  // A retry of an already-counted task must not consume another slot or fail at the limit.
+  const result = await consumeStoredPlanUsage(user.uid, metric, limit, idempotencyKey);
   if (!result.allowed) {
-    throw Object.assign(new Error(`Você atingiu o limite de ${metric === 'videos' ? 'vídeos' : 'interações'} do plano ${available.plan.name}. Escolha um plano com mais recursos para continuar.`), {
+    throw Object.assign(new Error(`Você atingiu o limite de ${metric === 'videos' ? 'vídeos' : 'interações'} do plano ${state.plan.name}. Escolha um plano com mais recursos para continuar.`), {
       status: 402, code: 'PLAN_QUOTA_EXCEEDED', metric, used: result.used, limit: result.limit,
     });
   }
-  return { ...result, plan: available.plan, consumed: !result.duplicate };
+  return { ...result, plan: state.plan, consumed: !result.duplicate };
 }
 
 export async function activatePaidPlan(uid: string, paymentId: string, planId: PaidPlanId = 'DIAMOND') {

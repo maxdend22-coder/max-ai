@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 import { firebaseAdminReady } from '../config/firebaseAdmin.js';
-import { activatePaidSubscription, getRecord, listRecords, setRecord, storeMode } from '../store.js';
+import { activatePaidSubscription, consumeStoredPlanUsage, getRecord, listRecords, setRecord, storeMode } from '../store.js';
 import type { AuthUser, FeatureMode, PlanId } from '../types.js';
 
 export const HOUR_MS = 60 * 60 * 1000;
@@ -67,7 +67,7 @@ export function isPaidPlanId(planId: unknown): planId is PaidPlanId | 'VIDEO_PRO
   return planId === 'BRONZE' || planId === 'SILVER' || planId === 'GOLD' || planId === 'DIAMOND' || planId === 'VIDEO_PRO';
 }
 
-export async function ensureUserAccount(user: AuthUser) {export async function ensureUserAccount(user: AuthUser) {
+export async function ensureUserAccount(user: AuthUser) {
   const existing = await getRecord('users', user.uid);
   const existingSubscription = existing?.subscription || {};
   if (existing && existingSubscription.planId) return existing;
@@ -255,11 +255,10 @@ export async function consumePlanUsage(user: AuthUser, metric: 'interactions' | 
   return { ...result, plan: available.plan, consumed: !result.duplicate };
 }
 
-export async function activatePaidPlanexport async function activatePaidPlan(uid: string, paymentId: string, planId: PaidPlanId = 'DIAMOND') {
-  const plan = publicPlans[planId];
+export async function activatePaidPlan(uid: string, paymentId: string, planId: PaidPlanId = 'DIAMOND') {
   return activatePaidSubscription(uid, paymentId, env.paidPlanDurationHours, planId);
 }
-export async function markPaidSubscriptionForReviewexport async function markPaidSubscriptionForReview(uid: string, paymentId: string) {
+export async function markPaidSubscriptionForReview(uid: string, paymentId: string) {
   const user = await getRecord('users', uid);
   const current = user?.subscription || {};
   if (!isPaidPlanId(current.planId) || current.lastPaymentId !== paymentId) return false;

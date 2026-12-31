@@ -37,11 +37,11 @@ Pix Automático é um produto de adesão e deve ser habilitado pelo Sicoob para 
 
 ## Segurança e armazenamento
 
-- Os campos de empresa e recebimento (razão social, CNPJ, agência/cooperativa, número de conta e chave Pix) são criptografados no backend com **AES-256-GCM** antes de serem persistidos. O registro no banco contém apenas um envelope com versão, IV, tag de autenticação e texto cifrado.
+- Os dados de recebimento cadastrados pelo Owner (agência/cooperativa, número de conta e, quando informada, chave Pix) são criptografados no backend com **AES-256-GCM** antes de serem persistidos. O formulário da MAX AI não solicita razão social nem CNPJ. Se o Sicoob exigir documentos ou dados adicionais para habilitar algum produto, o proprietário os tratará diretamente com a cooperativa, fora do painel. O registro no banco contém apenas um envelope com versão, IV, tag de autenticação e texto cifrado.
 - A descriptografia acontece apenas nas rotas `/owner/receiving-account-config`, protegidas simultaneamente por `requireAuth` e `requireOwner`, e a resposta usa `Cache-Control: private, no-store`.
 - A API pública e o app Cliente não recebem os dados bancários do proprietário. O endpoint de leitura exige papel Owner validado pelo servidor e não é exposto pelo Cliente.
 - A chave `SICOOB_CONFIG_ENCRYPTION_KEY` deve ser uma chave aleatória de 32 bytes, armazenada como **Secret** no ambiente Vercel do backend (Preview e Production); nunca usar prefixo `VITE_`, nunca commitar, nunca colocar no painel Owner ou no app Cliente. Perder ou substituir essa chave sem migração torna os dados cifrados irrecuperáveis.
-- O backend bloqueia gravação e descriptografia se a chave estiver ausente ou inválida. Dados bancários antigos em texto puro são migrados para o envelope cifrado durante a primeira leitura autenticada do Owner; a substituição é feita sem merge para apagar cópias antigas no registro.
+- O backend bloqueia gravação e descriptografia se a chave estiver ausente ou inválida. Dados bancários antigos em texto puro são migrados para o envelope cifrado durante a primeira leitura autenticada do Owner; a substituição é feita sem merge. Cadastros criptografados antigos também são regravados sem razão social, CNPJ ou sinalizador de elegibilidade empresarial legado.
 - Client Secret, certificado, chave privada e senha do certificado serão configurados somente como Secrets do backend.
 - Não enviar esses dados pelo ChatGPT, navegador, formulário público ou commit Git.
 - Não armazenar certificado/chave em `apps/client`, `apps/owner` nem em variáveis `VITE_*`.
@@ -65,7 +65,7 @@ Pix Automático é um produto de adesão e deve ser habilitado pelo Sicoob para 
 O Sicoob documenta um caminho oficial para começar a receber Pix Automático sem integrar uma API: o proprietário cria e administra os contratos diretamente pelo Internet Banking Empresarial. O guia oficial indica o menu **Pix → Pix Automático**, onde o recebedor contrata a modalidade, cria um contrato, gera QR Code/Pix Copia e Cola e acompanha autorizações e cobranças. O cliente autoriza a recorrência no aplicativo do próprio banco. Consulte o [guia oficial do Pix Automático no Internet Banking (PDF)](https://www.sicoob.com.br/documents/20128/263767294/Guia%2Bdo%2BPix%2BAutom%C3%A1tico.pdf/a3495011-e838-8d29-9503-34ca58384c47?download=true&t=1756901551161&version=1.0).
 
 Fluxo operacional inicial:
-1. O proprietário preenche razão social, CNPJ, cooperativa/agência, conta e chave Pix no painel Owner para registrar a conta recebedora.
+1. O proprietário informa no painel Owner somente a cooperativa/agência e o número da conta; a chave Pix é opcional. Não há campo de CNPJ ou razão social.
 2. O proprietário contrata Pix Automático no Internet Banking PJ do Sicoob.
 3. No Internet Banking, cria um contrato de cobrança para o cliente, com o valor e a periodicidade acordados.
 4. Envia ao cliente o QR Code ou código Copia e Cola criado pelo próprio Sicoob.
@@ -76,7 +76,7 @@ Fluxo operacional inicial:
 
 ## Estado atual do projeto
 
-O painel Owner agora concentra o onboarding do Sicoob em uma única tela. **A tela e a API de cadastro bancário existem somente para o Proprietário; nada de agência, conta ou chave Pix da MAX AI aparece no app Cliente.** **razão social, CNPJ, cooperativa/agência, conta corrente PJ, chave Pix, confirmação de conta empresarial, registro de solicitação à cooperativa e contratação do Pix Automático**. A tela separa três etapas: (1) cadastrar e identificar a conta; (2) solicitar ao Sicoob a habilitação da API Pix Recebimentos; (3) instalar a configuração técnica autorizada nos Secrets do backend e validar a conexão. Os dados não são exibidos no app Cliente. Salvar ou marcar que a solicitação foi enviada **não conecta a API, não cria contrato e não confirma pagamento**. A UI só poderá exibir conexão validada depois de existir uma implementação real de autenticação/teste e conciliação no backend.
+O painel Owner concentra o cadastro do recebimento em uma única tela. **A tela e a API existem somente para o Proprietário; o app Cliente não recebe, consulta nem exibe os dados da conta recebedora.** O formulário solicita apenas: (1) agência/cooperativa Sicoob; (2) número da conta corrente; (3) chave Pix opcional e seu tipo. Não solicita CNPJ, razão social nem confirmação de conta PJ. Se o banco exigir documentação ou identificação adicional para habilitar a API ou o Pix Automático, essa etapa será tratada diretamente com o Sicoob. A tela separa três etapas: (1) cadastrar a conta; (2) consultar/solicitar ao Sicoob a habilitação do canal disponível; (3) instalar a configuração técnica autorizada nos Secrets do backend e validar a conexão. Os dados ficam criptografados com AES-256-GCM. Salvar ou marcar que a solicitação foi enviada **não conecta a API, não cria contrato e não confirma pagamento**. A UI só poderá exibir conexão validada depois de existir uma implementação real de autenticação/teste e conciliação no backend.
 
 O app Cliente permanece sem emissão de cobrança integrada até existir um fluxo seguro que vincule cada contrato à conta do cliente e permita conciliação. Portanto, ainda não se deve anunciar o checkout automático dentro da MAX AI como ativo.
 

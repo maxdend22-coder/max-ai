@@ -10,12 +10,12 @@ const ALL_PAID_MODES: FeatureMode[] = ['general', 'video', 'programming', 'creat
 
 export const publicPlans = {
   TRIAL: {
-    id: 'TRIAL', name: 'Teste grátis', tier: 'trial', priceBRL: 0,
-    durationHours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds,
+    id: 'TRIAL', name: 'Oferta de lançamento', tier: 'launch', badge: 'GRÁTIS · 5 HORAS', priceBRL: 0,
+    durationHours: env.freeTrialHours, videoMaxSeconds: env.paidVideoMaxSeconds,
     interactionLimit: null as number | null, videoLimit: null as number | null,
-    maxActiveProjects: 1 as number | null,
+    maxActiveProjects: null as number | null,
     allowedModes: ALL_PAID_MODES,
-    features: ['Chat com IA e comandos por voz', 'Programação e projetos', 'Geração local de vídeo durante o teste'],
+    features: ['Acesso completo aos modos de IA disponíveis', 'Chat, voz e programação', 'Fábrica de sites, SaaS e aplicativos', 'Geração local de vídeos', 'Sem limite de interações, vídeos ou projetos durante o teste', 'Sem cartão e sem cobrança'],
   },
   BRONZE: {
     id: 'BRONZE', name: 'Bronze', tier: 'bronze', priceBRL: 39.90,
@@ -463,12 +463,13 @@ export async function getPublicConfig() {
     plans: publicPlans,
     trial: { hours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds },
     paid: { priceBRL: env.paidPriceBrl, durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds },
+    launchOffer: { enabled: true, hours: env.freeTrialHours, requiresPaymentMethod: false, limits: { interactions: null, videos: null, projects: null } },
     videoMode: 'wan21-webgpu-local',
     aiMode: 'local-only',
   };
 }
 
-export async function createPayment(_uid: string, _email: string, _payerCpf = '') {
+export async function createPayment(_uid: string, _email: string, _payerCpf = '', _planId: PaidPlanId = 'DIAMOND') {
   throw Object.assign(
     new Error('A integração Pix do Sicoob ainda não foi implementada e homologada. Nenhuma cobrança pode ser emitida neste momento.'),
     { status: 503, code: 'SICOOB_PIX_NOT_READY' },

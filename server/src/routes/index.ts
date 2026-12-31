@@ -482,13 +482,13 @@ apiRouter.get('/owner/overview', requireAuth, requireOwner, async (_req, res) =>
   ]);
   const config = await getPublicConfig();
   const integrations = getIntegrationsStatus();
-  const activeProUsers = users.filter((u) => u.subscription?.planId === 'VIDEO_PRO' && u.subscription?.status === 'active').length;
+  const activePaidUsers = users.filter((u) => ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO'].includes(u.subscription?.planId) && u.subscription?.status === 'active').length;
   const suspendedUsers = users.filter((u) => u.disabled === true).length;
   res.json({
     config,
     stats: {
       users: users.length,
-      activeProUsers,
+      activePaidUsers,
       suspendedUsers,
       projects: projects.length,
       softwareProjects: softwareProjects.length,
@@ -531,7 +531,7 @@ apiRouter.patch('/owner/users/:uid', requireAuth, requireOwner, async (req, res)
     const updates: { role?: 'owner' | 'client'; disabled?: boolean; planId?: PlanId; durationHours?: number } = {};
     if (role === 'owner' || role === 'client') updates.role = role;
     if (typeof disabled === 'boolean') updates.disabled = disabled;
-    if (planId === 'TRIAL' || planId === 'VIDEO_PRO' || planId === 'FREE_EXPIRED') updates.planId = planId;
+    if (['TRIAL', 'BRONZE', 'SILVER', 'GOLD', 'DIAMOND', 'VIDEO_PRO', 'FREE_EXPIRED'].includes(String(planId))) updates.planId = planId as PlanId;
     if (durationHours !== undefined) updates.durationHours = Number(durationHours);
     const updated = await adminUpdateUser(targetUid, updates, actor.uid);
     res.json({ ok: true, user: updated });

@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 import { firebaseAdminReady } from '../config/firebaseAdmin.js';
-import { activatePaidSubscription, consumeStoredPlanUsage, getRecord, listRecords, setRecord, storeMode } from '../store.js';
+import { activatePaidSubscription, consumeStoredPlanUsage, getRecord, listRecords, setRecord, storeMode, supabaseStoreReady } from '../store.js';
 import type { AuthUser, FeatureMode, PlanId } from '../types.js';
 
 export const HOUR_MS = 60 * 60 * 1000;
@@ -404,12 +404,12 @@ export function getIntegrationsStatus() {
         id: 'supabase',
         name: 'Supabase PostgreSQL (armazenamento)',
         category: 'Banco de Dados',
-        configured: Boolean(env.supabaseUrl && env.supabaseSecretKey),
-        mode: env.supabaseUrl && env.supabaseSecretKey ? 'postgresql-brasil' : 'missing',
+        configured: supabaseStoreReady(),
+        mode: supabaseStoreReady() ? 'postgresql-brasil' : 'missing',
         requiredEnv: ['SUPABASE_URL', 'SUPABASE_SECRET_KEY (ou SUPABASE_SERVICE_ROLE_KEY legado)'],
-        note: env.supabaseUrl && env.supabaseSecretKey
-          ? 'Banco PostgreSQL no Brasil conectado pelo backend; acesso protegido por chave secreta.'
-          : 'Banco criado no Brasil. Falta configurar URL e chave secreta de serviço no backend para ativar a persistência.',
+        note: supabaseStoreReady()
+          ? 'Banco PostgreSQL no Brasil conectado por canal privado autenticado do backend; nenhuma credencial administrativa é enviada ao Cliente.'
+          : 'Banco criado no Brasil. Falta configurar o canal privado de armazenamento do backend para ativar a persistência.',
       },
       {
         id: 'owner',

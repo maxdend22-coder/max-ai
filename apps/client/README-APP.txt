@@ -1,9 +1,9 @@
-Tavunor — Aplicativo Cliente
+Tavunor AI — Aplicativo Cliente
 
 Este aplicativo é distribuído como PWA instalável a partir de um endereço HTTPS. O cliente não precisa baixar o repositório GitHub nem instalar modelos de IA.
 
 Recursos atuais:
-- Chat e programação processados pelos serviços de IA na nuvem da Tavunor.
+- Chat e programação processados pelos serviços de IA na nuvem da Tavunor AI.
 - Histórico de conversas e memória sob controle do usuário.
 - Fábrica de Projetos para desenvolver e exportar projetos de software.
 - Atualização do aplicativo com aviso na tela quando uma versão nova estiver disponível.

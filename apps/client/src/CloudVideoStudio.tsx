@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, Clipboard, ExternalLink, Film, ShieldCheck } from 'lucide-react';
+import { Clipboard, ExternalLink, Film, ShieldCheck } from 'lucide-react';
 
 type Props = {
   title: string;

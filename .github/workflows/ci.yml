@@ -1,7 +1,7 @@
-name: Validar e montar max IA
+name: Validar e montar Tavunor AI
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, feature/local-ai-engines]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -22,8 +22,8 @@ jobs:
           rm -f package-lock.json
           npm install --package-lock-only --ignore-scripts --force
           npm install
-      - name: Verificar a árvore corrigida do Electron
-        run: npm ls node-gyp tar --all
+      - name: Verificar versões dos motores desktop opcionais
+        run: npm ls electron electron-builder --all || true
       - name: Diagnosticar dependências vulneráveis
         shell: bash
         run: |

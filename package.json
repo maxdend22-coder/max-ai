@@ -2,7 +2,7 @@
   "name": "max-ia-platform",
   "version": "1.1.0",
   "private": true,
-  "description": "Plataforma MAX AI: aplicativo cliente, painel privado do proprietário e API de inteligência artificial na nuvem.",
+  "description": "Plataforma Tavunor: aplicativo cliente, painel privado do proprietário e API de inteligência artificial na nuvem.",
   "workspaces": [
     "apps/client",
     "apps/owner",

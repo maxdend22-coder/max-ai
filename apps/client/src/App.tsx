@@ -395,6 +395,10 @@ export default function App() {
           throw new Error('Pareie este computador na seção “IA deste computador” para usar o Qwen local.');
         }
 
+        // Check the paid tier quota before running the local model. This lookup does not consume usage
+        // and does not start the launch trial; the server counts the turn after the answer is completed.
+        await request('/billing/usage/check?metric=interactions', session);
+
         const healthResponse = await fetch('http://127.0.0.1:4317/health', {
           signal: AbortSignal.timeout(5000),
         });

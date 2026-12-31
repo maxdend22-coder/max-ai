@@ -4,8 +4,9 @@ import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { requireAuth, requireOwner } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
-import type { AuthedRequest, PlanId } from '../types.js';
+import type { AuthedRequest, PlanId, FeatureMode } from '../types.js';
 import { env } from '../config/env.js';
+import { runCloudChat } from '../services/cloudAI.js';
 import { decryptSicoobConfig, encryptSicoobConfig } from '../services/secureConfig.js';
 import { deleteRecord, getRecord, listRecords, listUserChatSessions, listUserSoftwareProjects, setRecord } from '../store.js';
 import {
@@ -124,25 +125,60 @@ apiRouter.delete('/chat/sessions/:sessionId', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (req, res) => {
+apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (_req, res) => {
+  return res.status(410).json({
+    error: 'LOCAL_AI_DISABLED',
+    message: 'A MAX AI processa as respostas exclusivamente na nuvem. Atualize o aplicativo para a versão online.',
+  });
+});
+
+apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user!;
     const prompt = String(req.body?.message || '').trim();
-    const answer = String(req.body?.answer || '').trim();
-    if (!prompt || prompt.length > 30000 || !answer || answer.length > 50000) {
-      return res.status(400).json({ error: 'INVALID_LOCAL_CHAT_TURN', message: 'A mensagem ou a resposta local está vazia ou excede o limite permitido.' });
+    if (!prompt || prompt.length > 30000) {
+      return res.status(400).json({ error: 'INVALID_CHAT_MESSAGE', message: 'Escreva uma mensagem de até 30.000 caracteres.' });
     }
-    await assertModeAccess(user, 'general');
+    const requestedMode = String(req.body?.mode || 'general');
+    const allowedModes: FeatureMode[] = ['general', 'programming', 'creative', 'master', 'video'];
+    const mode: FeatureMode = allowedModes.includes(requestedMode as FeatureMode)
+      ? requestedMode as FeatureMode
+      : 'general';
+    if (mode === 'video') {
+      return res.status(400).json({ error: 'USE_VIDEO_STUDIO', message: 'Use o Estúdio de Vídeos para gerar vídeos.' });
+    }
+    await assertModeAccess(user, mode, false);
+    await assertPlanUsageAvailable(user, 'interactions');
+
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history.slice(-16).map((entry: any) => ({
+          role: entry?.role === 'assistant' ? 'assistant' as const : 'user' as const,
+          content: String(entry?.content || '').slice(0, 6000),
+        })).filter((entry: { content: string }) => entry.content.trim())
+      : [];
+    const language = String(req.body?.locale || 'pt-BR').slice(0, 16);
+    const memoryContext = req.body?.useMemory && Array.isArray(req.body?.memoryContext)
+      ? req.body.memoryContext.slice(0, 12).map((item: unknown) => String(item || '').slice(0, 500)).join('\n')
+      : '';
+    const result = await runCloudChat({
+      prompt,
+      mode: mode === 'programming' ? 'programming' : 'general',
+      history,
+      system: [
+        `Responda no idioma/locale solicitado: ${language}.`,
+        'Você é a MAX AI, uma assistente online. O processamento acontece nos servidores da plataforma.',
+        'Não solicite ao cliente chaves de API, downloads de modelos, Ollama, ComfyUI ou agentes locais.',
+        memoryContext ? `Memórias que o usuário autorizou nesta solicitação:\n${memoryContext}` : '',
+      ].filter(Boolean).join('\n\n'),
+    });
+
+    // Start the free-trial clock and debit only after the cloud provider has returned a valid answer.
+    await assertModeAccess(user, mode);
     await consumePlanUsage(user, 'interactions', `chat_${randomUUID()}`);
 
-    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20).map((entry: any) => ({
-      role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const,
-      content: String(entry.content || '').slice(0, 10000),
-    })) : [];
     const now = Date.now();
     let sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim().slice(0, 80) : '';
     let existing: any = null;
-
     if (sessionId) {
       existing = await getRecord('chatSessions', sessionId);
       if (!existing || existing.uid !== user.uid) {
@@ -150,39 +186,30 @@ apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (re
         existing = null;
       }
     }
-
-    const turn = [
+    const previousMessages = existing && Array.isArray(existing.messages)
+      ? existing.messages
+      : history;
+    const messages = [
+      ...previousMessages.slice(-96),
       { role: 'user', content: prompt, at: now },
-      { role: 'assistant', content: answer, provider: 'ollama-local', model: 'qwen2.5-coder:7b', at: Date.now() },
-    ];
-    if (existing && sessionId) {
-      const previousMessages = Array.isArray(existing.messages) ? existing.messages : [];
-      const updatedMessages = [...previousMessages, ...turn].slice(-100);
-      const title = existing.title === 'Nova conversa' || !existing.title ? prompt.slice(0, 60) : existing.title;
-      await setRecord('chatSessions', sessionId, { title, messages: updatedMessages, updatedAt: Date.now() }, true);
-    } else {
-      sessionId = randomUUID();
-      const title = prompt.slice(0, 60) || 'Conversa local';
-      const messages = [
-        ...history,
-        ...turn,
-      ].slice(-100);
-      await setRecord('chatSessions', sessionId, {
-        sessionId, uid: user.uid, title, messages, createdAt: now, updatedAt: Date.now(),
-      }, false);
-    }
+      { role: 'assistant', content: result.text, provider: result.provider, model: result.model, at: Date.now() },
+    ].slice(-100);
+    if (!sessionId) sessionId = randomUUID();
+    const title = existing?.title && existing.title !== 'Nova conversa'
+      ? existing.title
+      : prompt.slice(0, 60) || 'Nova conversa';
+    await setRecord('chatSessions', sessionId, {
+      sessionId, uid: user.uid, title, messages,
+      createdAt: existing?.createdAt || now, updatedAt: Date.now(),
+    }, Boolean(existing));
 
-    res.json({ sessionId, provider: 'ollama-local', model: 'qwen2.5-coder:7b', text: answer });
+    return res.json({ sessionId, text: result.text, provider: result.provider, model: result.model });
   } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_CHAT_PERSIST_ERROR', message: error.message || 'Não foi possível salvar a resposta da IA local.' });
+    return res.status(error.status || 500).json({
+      error: error.code || 'CLOUD_CHAT_ERROR',
+      message: error.message || 'Não foi possível concluir sua solicitação na nuvem.',
+    });
   }
-});
-
-apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (_req, res) => {
-  return res.status(410).json({
-    error: 'CLOUD_AI_REMOVED',
-    message: 'A MAX AI não usa provedores de IA em nuvem. Conecte o MAX AI Local e use Qwen (Ollama) neste computador.',
-  });
 });
 
 /* ---------------- Software Builder / Project Factory ---------------- */
@@ -203,20 +230,11 @@ apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, re
   }
 });
 
-apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (req, res) => {
-  try {
-    const user = (req as AuthedRequest).user!;
-    validateLocalSoftwareProjectRequest(req.body || {});
-    await assertModeAccess(user, 'programming', false);
-    await assertPlanUsageAvailable(user, 'interactions');
-    await assertActiveProjectSlot(user);
-    const project = await importLocalSoftwareProject(user, req.body || {});
-    await assertModeAccess(user, 'programming');
-    await consumePlanUsage(user, 'interactions', `project_${project.projectId}`);
-    res.status(201).json(project);
-  } catch (error: any) {
-    res.status(error.status || 500).json({ error: error.code || 'LOCAL_SOFTWARE_IMPORT_ERROR', message: error.message || 'Falha ao importar o projeto gerado localmente.' });
-  }
+apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (_req, res) => {
+  return res.status(410).json({
+    error: 'LOCAL_AI_DISABLED',
+    message: 'A Fábrica de Projetos gera e valida o código diretamente na nuvem da MAX AI.',
+  });
 });
 
 apiRouter.get('/software/projects', requireAuth, async (req, res) => {

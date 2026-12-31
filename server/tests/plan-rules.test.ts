@@ -104,7 +104,7 @@ test('Bronze respeita franquia de interações e retry idempotente não consome 
   }
 });
 
-test('login e leituras de status não iniciam o teste; a rota antiga de vídeo cloud permanece bloqueada', async () => {
+test('login e leituras de status não iniciam o teste; vídeo só gera após configuração do provedor cloud', async () => {
   const user = { uid: `test-client-${Date.now()}`, email: 'teste@local.invalid', role: 'client' as const };
   try {
     const account = await ensureUserAccount(user);
@@ -121,7 +121,7 @@ test('login e leituras de status não iniciam o teste; a rota antiga de vídeo c
 
     await assert.rejects(
       () => createVideoProject(user, { title: 'Teste', prompt: 'Cena local', targetDurationSeconds: 2 }),
-      (error: any) => error.status === 410 && error.code === 'LOCAL_VIDEO_REQUIRED',
+      (error: any) => error.status === 503 && error.code === 'CLOUD_AI_NOT_CONFIGURED',
     );
     const afterBlockedCloudVideo = await getSubscription(user);
     assert.equal(afterBlockedCloudVideo.subscription.status, 'not_started');
@@ -226,7 +226,7 @@ test('limite de geração local publicado é um clipe de aproximadamente dois se
   assert.equal(publicPlans.DIAMOND.videoMaxSeconds, 2);
 });
 
-test('assinatura paga mantém acesso ao motor local e não reativa geração em nuvem', async () => {
+test('assinatura paga mantém acesso ao modo vídeo cloud quando o provedor está configurado', async () => {
   const user = { uid: `test-paid-local-video-${Date.now()}`, email: 'pago@local.invalid', role: 'client' as const };
   try {
     await ensureUserAccount(user);

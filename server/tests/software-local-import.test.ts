@@ -5,7 +5,7 @@ import { createCloudSoftwareProject } from '../src/services/softwareBuilder.js';
 import { getRecord } from '../src/store.js';
 
 test('Cloud AI: importa projeto estruturado e persiste os arquivos na conta', async () => {
-  const uid = `local-qwen-${randomUUID()}`;
+  const uid = `cloud-ai-${randomUUID()}`;
   const user = { uid, email: 'local-qwen@teste.invalid', role: 'client' as const };
   const generated = JSON.stringify({
     summary: 'Site responsivo gerado no computador do cliente.',
@@ -14,7 +14,7 @@ test('Cloud AI: importa projeto estruturado e persiste os arquivos na conta', as
     files: [
       { path: 'index.html', content: '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Teste local</title></head><body><h1>Olá</h1><script src="app.js"></script></body></html>' },
       { path: 'styles.css', content: 'body { font-family: sans-serif; }' },
-      { path: 'app.js', content: 'console.log("Qwen local");' },
+      { path: 'app.js', content: 'console.log("IA cloud");' },
       { path: 'README.md', content: '# Projeto gerado localmente\\n' }
     ],
     runInstructions: ['Abra index.html no navegador.'],
@@ -40,13 +40,13 @@ test('Cloud AI: importa projeto estruturado e persiste os arquivos na conta', as
 
   const saved = await getRecord('softwareProjects', project.projectId);
   assert.equal(saved?.uid, uid);
-  assert.equal(saved?.generationMode, 'local-qwen');
+  assert.equal(saved?.generationMode, 'cloud-ai');
   assert.equal(saved?.files?.length, 4);
 });
 
 test('Cloud AI: rejeita saída sem arquivos válidos ou com caminho fora do projeto', async () => {
   const user = { uid: `local-qwen-invalid-${randomUUID()}`, email: 'invalid@teste.invalid', role: 'client' as const };
-  await assert.rejects(() => importLocalSoftwareProject(user, {
+  await assert.rejects(() => createCloudSoftwareProject(user, {
     title: 'Projeto inválido',
     projectType: 'website',
     objective: 'Este projeto existe apenas para testar a validação de caminhos.',

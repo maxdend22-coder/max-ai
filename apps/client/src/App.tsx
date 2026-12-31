@@ -689,8 +689,8 @@ export default function App() {
           </div>
           <div className="launch-offer-card auth-launch-offer">
             <div className="launch-offer-kicker"><Sparkles size={13} /> OFERTA DE LANÇAMENTO</div>
-            <b>5 HORAS GRÁTIS · ACESSO COMPLETO</b>
-            <p>Teste a Tavunor AI como no plano Diamante, sem cartão, sem cobrança e sem limite de interações, vídeos ou projetos durante o período de avaliação.</p>
+            <b>5 HORAS GRÁTIS · CHAT E PROGRAMAÇÃO</b>
+            <p>Teste o assistente e a Fábrica de Projetos da Tavunor AI, sem cartão e sem cobrança. O período começa apenas após a primeira tarefa real concluída.</p>
             <small>Uma oferta por conta elegível. O relógio só começa na primeira tarefa real concluída.</small>
           </div>
           {recoveryMode ? (
@@ -1140,7 +1140,7 @@ export default function App() {
                 </div>
                 <div className="current-plan-usage">
                   <span><b>Interações:</b> {billing?.subscription?.usage?.interactions || 0}{billing?.plan?.interactionLimit === null ? ' · ilimitado' : ' / ' + (billing?.plan?.interactionLimit ?? 0)}</span>
-                  <span><b>Vídeos:</b> {billing?.subscription?.usage?.videos || 0}{billing?.plan?.videoLimit === null ? ' · ilimitado' : ' / ' + (billing?.plan?.videoLimit ?? 0)}</span>
+                  {cloudVideoEnabled && <span><b>Vídeos:</b> {billing?.subscription?.usage?.videos || 0}{billing?.plan?.videoLimit === null ? ' · ilimitado' : ' / ' + (billing?.plan?.videoLimit ?? 0)}</span>}
                   <span><b>Projetos ativos:</b> {billing?.plan?.maxActiveProjects === null ? 'ilimitados' : billing?.plan?.maxActiveProjects ?? '—'}</span>
                 </div>
               </div>
@@ -1153,8 +1153,8 @@ export default function App() {
                 </div>
                 <div className="launch-offer-benefits">
                   <span><Check size={15} /> Chat e programação completos</span>
-                  <span><Check size={15} /> Geração local de vídeos</span>
-                  <span><Check size={15} /> Interações, vídeos e projetos sem franquia</span>
+                  <span><Check size={15} /> Fábrica de sites, SaaS e aplicativos</span>
+                  <span><Check size={15} /> Chat e programação sem limite de interações durante o teste</span>
                   <span><Check size={15} /> Sem cartão e sem cobrança</span>
                 </div>
                 <small>
@@ -1169,7 +1169,7 @@ export default function App() {
               <section className="paid-plans-section">
                 <div className="plans-section-heading">
                   <div><div className="eyebrow">PLANOS PAGOS · 30 DIAS</div><h3>Escolha o nível ideal para você</h3></div>
-                  <span>Todos incluem chat, programação e geração local de vídeo.</span>
+                  <span>Todos incluem chat e programação na nuvem. Vídeos aparecem quando o motor for ativado.</span>
                 </div>
                 <div className="paid-plans-grid">
                   {availablePlans.map((plan: any) => (
@@ -1182,11 +1182,11 @@ export default function App() {
                       </div>
                       <div className="paid-plan-limits">
                         <span><b>Interações:</b> {plan.interactionLimit?.toLocaleString('pt-BR') ?? 'Ilimitadas'}</span>
-                        <span><b>Vídeos:</b> {plan.videoLimit ?? 'Ilimitados'}</span>
+                        {cloudVideoEnabled && <span><b>Vídeos:</b> {plan.videoLimit ?? 'Ilimitados'}</span>}
                         <span><b>Projetos ativos:</b> {plan.maxActiveProjects ?? 'Ilimitados'}</span>
                       </div>
                       <ul>
-                        {(plan.features || []).map((feature: string) => <li key={feature}><Check size={14} /> {feature}</li>)}
+                        {(plan.features || []).filter((feature: string) => cloudVideoEnabled || !/vídeo/i.test(feature)).map((feature: string) => <li key={feature}><Check size={14} /> {feature}</li>)}
                       </ul>
                       <button
                         className="primary"
@@ -1196,7 +1196,7 @@ export default function App() {
                       >
                         <Wallet size={15} /> {paymentBusy ? 'Preparando...' : 'Escolher ' + plan.name}
                       </button>
-                      {paymentMethod?.available !== true && <small className="plan-payment-note">Pagamento Sicoob em homologação. Nenhuma cobrança será iniciada agora.</small>}
+                      {paymentMethod?.available !== true && <small className="plan-payment-note">Os meios de pagamento estão em integração por país. Nenhuma cobrança será iniciada agora.</small>}
                     </article>
                   ))}
                 </div>
@@ -1223,8 +1223,9 @@ export default function App() {
                 <div className="icon-tile"><CreditCard size={20} /></div>
                 <h3>Como funciona</h3>
                 <p>O teste grátis de lançamento dura cinco horas e libera as funções e franquias do Diamante. Criar conta, entrar ou consultar seu plano não inicia nem consome esse período.</p>
-                <p>As assinaturas pagas duram 30 dias. Cada plano mantém acesso ao chat, à programação e ao vídeo; o que muda são as franquias e o número de projetos ativos.</p>
-                <p>Os pagamentos Sicoob ainda estão em homologação. Os botões de assinatura permanecem desativados até o banco estar integrado, testado e confirmado.</p>
+                <p>As assinaturas previstas duram 30 dias. Os planos e limites serão ativados somente para os recursos efetivamente disponíveis.</p>
+                {!cloudVideoEnabled && <p>O motor de vídeo ainda está desativado. Não há geração de vídeo disponível neste momento.</p>}
+                <p>Os meios de pagamento ainda estão sendo integrados por país. Os botões de assinatura permanecem desativados até que o processamento seja testado e confirmado.</p>
               </div>
             </div>
           )}

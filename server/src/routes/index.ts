@@ -399,7 +399,7 @@ apiRouter.get('/billing/payment-method', requireAuth, async (_req, res) => {
     available: false,
     ready: false,
     requiresPayerIdentification: false,
-    message: 'Os meios de pagamento dos clientes serão disponibilizados conforme país e região. Cada cliente poderá usar o próprio banco ou meio compatível; o Sicoob é exclusivo do painel privado do proprietário.',
+    message: 'Os meios de pagamento serão disponibilizados conforme país e região. Você poderá usar seu próprio banco ou meio de pagamento compatível.',
   });
 });
 

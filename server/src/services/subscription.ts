@@ -15,7 +15,7 @@ export const publicPlans = {
     interactionLimit: null as number | null, videoLimit: null as number | null,
     maxActiveProjects: null as number | null,
     allowedModes: ALL_PAID_MODES,
-    features: ['Acesso completo aos modos de IA disponíveis', 'Chat, voz e programação', 'Fábrica de sites, SaaS e aplicativos', 'Geração de vídeos online pela infraestrutura da Tavunor', 'Sem limite de interações, vídeos ou projetos durante o teste', 'Sem cartão e sem cobrança'],
+    features: ['Acesso completo aos modos de IA disponíveis', 'Chat, voz e programação', 'Fábrica de sites, SaaS e aplicativos', 'Geração de vídeos online pela infraestrutura da Tavunor AI', 'Sem limite de interações, vídeos ou projetos durante o teste', 'Sem cartão e sem cobrança'],
   },
   BRONZE: {
     id: 'BRONZE', name: 'Bronze', tier: 'bronze', priceBRL: 39.90,
@@ -43,7 +43,7 @@ export const publicPlans = {
     durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds,
     interactionLimit: 3500, videoLimit: 60, maxActiveProjects: null as number | null,
     allowedModes: ALL_PAID_MODES,
-    features: ['Todos os modos e recursos da Tavunor', 'Até 3.500 interações por ciclo', 'Até 60 vídeos curtos por ciclo', 'Projetos ativos sem limite comercial fixo, sujeito a uso justo'],
+    features: ['Todos os modos e recursos da Tavunor AI', 'Até 3.500 interações por ciclo', 'Até 60 vídeos curtos por ciclo', 'Projetos ativos sem limite comercial fixo, sujeito a uso justo'],
   },
   FREE_EXPIRED: {
     id: 'FREE_EXPIRED', name: 'Plano expirado', tier: 'expired', priceBRL: 0,
@@ -424,7 +424,7 @@ export function getIntegrationsStatus() {
       },
       {
         id: 'cloud-ai',
-        name: 'Tavunor Cloud Inference',
+        name: 'Tavunor AI Cloud Inference',
         category: 'Inteligência Artificial',
         configured: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
         mode: env.maxAiInferenceUrl && env.maxAiInferenceToken ? 'server-side-cloud' : 'missing',
@@ -467,7 +467,7 @@ export async function getPublicConfig() {
   const saved = await getRecord('appConfig', 'public');
   const savedBrandName = String(saved?.brand?.name || '').trim();
   const savedPrimaryColor = String(saved?.brand?.primaryColor || '').trim();
-  const brandName = !savedBrandName || ['max ia', 'max ai'].includes(savedBrandName.toLowerCase()) ? 'Tavunor' : savedBrandName;
+  const brandName = !savedBrandName || ['max ia', 'max ai'].includes(savedBrandName.toLowerCase()) ? 'Tavunor AI' : savedBrandName;
   const primaryColor = !savedPrimaryColor || /^#06b6d4$/i.test(savedPrimaryColor) ? '#315B91' : savedPrimaryColor;
   return {
     brand: {

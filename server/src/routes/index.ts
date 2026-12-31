@@ -153,7 +153,8 @@ apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
     const history = Array.isArray(req.body?.history)
       ? req.body.history.slice(-16).map((entry: any) => ({
           role: entry?.role === 'assistant' ? 'assistant' as const : 'user' as const,
-          content: String(entry?.content || '').slice(0, 6000),
+          content: String(entry?.content || '').slice(0, 6000).replace(/\bMAX\s+AI\b/gi, entry?.role === 'assistant' ? 'Tavunor AI' : '          role: entry?.role === 'assistant' ? 'assistant' as const : 'user' as const,
+          content: String(entry?.content || '').slice(0, 6000),'),
         })).filter((entry: { content: string }) => entry.content.trim())
       : [];
     const language = String(req.body?.locale || 'pt-BR').slice(0, 16);
@@ -167,6 +168,7 @@ apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
       system: [
         `Responda no idioma/locale solicitado: ${language}.`,
         'Você é a Tavunor AI, uma assistente online. O processamento acontece nos servidores da plataforma.',
+        'Identidade pública obrigatória: seu nome é Tavunor AI. MAX AI é apenas o nome antigo do projeto; nunca se apresente como MAX AI nem diga que é assistente da MAX AI. Use sempre Tavunor AI para nomear a assistente e a plataforma.',
         'Não solicite ao cliente chaves de API, downloads de modelos, Ollama, ComfyUI ou agentes locais.',
         memoryContext ? `Memórias que o usuário autorizou nesta solicitação:\n${memoryContext}` : '',
       ].filter(Boolean).join('\n\n'),

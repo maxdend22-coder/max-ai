@@ -243,7 +243,7 @@ test('assinatura paga mantém acesso ao modo vídeo cloud quando o provedor est�
     assert.ok(state.plan.allowedModes.includes('video'));
     await assert.rejects(
       () => createVideoProject(user, { title: 'Vídeo', prompt: 'Cena local curta', targetDurationSeconds: 2 }),
-      (error: any) => error.status === 410 && error.code === 'LOCAL_VIDEO_REQUIRED',
+      (error: any) => error.status === 503 && error.code === 'CLOUD_AI_NOT_CONFIGURED',
     );
     assert.equal((await getSubscription(user)).subscription.status, 'active');
   } finally {

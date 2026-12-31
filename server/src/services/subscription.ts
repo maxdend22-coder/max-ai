@@ -6,24 +6,68 @@ import type { AuthUser, FeatureMode, PlanId } from '../types.js';
 export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
 
+const ALL_PAID_MODES: FeatureMode[] = ['general', 'video', 'programming', 'creative', 'master'];
+
 export const publicPlans = {
   TRIAL: {
-    id: 'TRIAL', name: 'Teste grátis', priceBRL: 0,
+    id: 'TRIAL', name: 'Teste grátis', tier: 'trial', priceBRL: 0,
     durationHours: env.freeTrialHours, videoMaxSeconds: env.freeTrialVideoMaxSeconds,
-    allowedModes: ['general', 'video', 'programming'] as FeatureMode[],
+    interactionLimit: null as number | null, videoLimit: null as number | null,
+    maxActiveProjects: 1 as number | null,
+    allowedModes: ALL_PAID_MODES,
+    features: ['Chat com IA e comandos por voz', 'Programação e projetos', 'Geração local de vídeo durante o teste'],
   },
-  VIDEO_PRO: {
-    id: 'VIDEO_PRO', name: 'MAX AI Completo', priceBRL: env.paidPriceBrl,
+  BRONZE: {
+    id: 'BRONZE', name: 'Bronze', tier: 'bronze', priceBRL: 39.90,
+    durationHours: 720, videoMaxSeconds: 2,
+    interactionLimit: 300, videoLimit: 5, maxActiveProjects: 1,
+    allowedModes: ALL_PAID_MODES,
+    features: ['Chat com IA e comandos por voz', 'Programação e exportação de projetos', 'Até 5 vídeos curtos por ciclo'],
+  },
+  SILVER: {
+    id: 'SILVER', name: 'Prata', tier: 'silver', priceBRL: 69.90,
+    durationHours: 720, videoMaxSeconds: 2,
+    interactionLimit: 800, videoLimit: 15, maxActiveProjects: 3,
+    allowedModes: ALL_PAID_MODES,
+    features: ['Tudo do Bronze', 'Até 3 projetos ativos', 'Até 15 vídeos curtos por ciclo'],
+  },
+  GOLD: {
+    id: 'GOLD', name: 'Ouro', tier: 'gold', priceBRL: 119.90,
+    durationHours: 720, videoMaxSeconds: 2,
+    interactionLimit: 1800, videoLimit: 35, maxActiveProjects: 10,
+    allowedModes: ALL_PAID_MODES,
+    features: ['Tudo do Prata', 'Até 10 projetos ativos', 'Até 35 vídeos curtos por ciclo'],
+  },
+  DIAMOND: {
+    id: 'DIAMOND', name: 'Diamante', tier: 'diamond', priceBRL: 180,
     durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.paidVideoMaxSeconds,
-    allowedModes: ['general', 'video', 'programming', 'creative', 'master'] as FeatureMode[],
+    interactionLimit: 3500, videoLimit: 60, maxActiveProjects: null as number | null,
+    allowedModes: ALL_PAID_MODES,
+    features: ['Todos os modos e recursos da MAX AI', 'Até 3.500 interações por ciclo', 'Até 60 vídeos curtos por ciclo', 'Projetos ativos sem limite comercial fixo, sujeito a uso justo'],
   },
   FREE_EXPIRED: {
-    id: 'FREE_EXPIRED', name: 'Plano expirado', priceBRL: 0,
-    durationHours: 0, videoMaxSeconds: 0, allowedModes: [] as FeatureMode[],
+    id: 'FREE_EXPIRED', name: 'Plano expirado', tier: 'expired', priceBRL: 0,
+    durationHours: 0, videoMaxSeconds: 0, interactionLimit: 0,
+    videoLimit: 0, maxActiveProjects: 0, allowedModes: [] as FeatureMode[], features: [],
   },
 };
 
-export async function ensureUserAccount(user: AuthUser) {
+const PAID_PLAN_IDS = ['BRONZE', 'SILVER', 'GOLD', 'DIAMOND'] as const;
+export type PaidPlanId = typeof PAID_PLAN_IDS[number];
+
+export function normalizePlanId(planId: unknown): keyof typeof publicPlans {
+  if (planId === 'VIDEO_PRO') return 'DIAMOND';
+  if (typeof planId === 'string' && Object.prototype.hasOwnProperty.call(publicPlans, planId)) {
+    return planId as keyof typeof publicPlans;
+  }
+  return 'FREE_EXPIRED';
+}
+
+export function isPaidPlanId(planId: unknown): planId is PaidPlanId | 'VIDEO_PRO' {
+  return planId === 'BRONZE' || planId === 'SILVER' || planId === 'GOLD' || planId === 'DIAMOND' || planId === 'VIDEO_PRO';
+}
+
+export async function ensureUserAccount(user: AuthUser) {export async function ensureUserAccount(user: AuthUser) {
   const existing = await getRecord('users', user.uid);
   const existingSubscription = existing?.subscription || {};
   if (existing && existingSubscription.planId) return existing;
@@ -106,8 +150,15 @@ export async function getSubscription(user: AuthUser) {
   const account = await ensureUserAccount(user);
   let subscription = account?.subscription || {};
   const now = Date.now();
+  const canonicalPlanId = normalizePlanId(subscription.planId);
 
-  if (subscription.planId === 'VIDEO_PRO' && subscription.expiresAt && now >= subscription.expiresAt) {
+  // Preserve existing Diamond subscribers created under the legacy VIDEO_PRO ID.
+  if (subscription.planId === 'VIDEO_PRO') {
+    subscription = { ...subscription, planId: 'DIAMOND', usage: subscription.usage || { interactions: 0, videos: 0 } };
+    await setRecord('users', user.uid, { subscription }, true);
+  }
+
+  if (isPaidPlanId(canonicalPlanId) && subscription.expiresAt && now >= subscription.expiresAt) {
     subscription = {
       ...subscription,
       planId: 'FREE_EXPIRED',
@@ -124,24 +175,27 @@ export async function getSubscription(user: AuthUser) {
     }, true);
   }
 
-  const plan = publicPlans[subscription.planId as keyof typeof publicPlans] || publicPlans.FREE_EXPIRED;
-  return { account, subscription, plan };
+  const plan = publicPlans[normalizePlanId(subscription.planId)];
+  const usage = {
+    interactions: Math.max(0, Number(subscription.usage?.interactions || 0)),
+    videos: Math.max(0, Number(subscription.usage?.videos || 0)),
+  };
+  return { account, subscription: { ...subscription, usage }, plan };
 }
 
 export async function assertModeAccess(user: AuthUser, mode: FeatureMode, startTrial = true) {
-  if (user.role === 'owner') return { plan: publicPlans.VIDEO_PRO, subscription: { planId: 'VIDEO_PRO', status: 'owner' } };
+  if (user.role === 'owner') {
+    return { plan: publicPlans.DIAMOND, subscription: { planId: 'DIAMOND', status: 'owner', usage: { interactions: 0, videos: 0 } } };
+  }
 
   let state = await getSubscription(user);
   let subscription = state.subscription || {};
 
-  // A disallowed mode or invalid task must never start a trial.
-  if (!state.plan.allowedModes.includes(mode) && subscription.status !== 'expired') {
+  if (!state.plan.allowedModes.includes(mode)) {
     const error = Object.assign(new Error(`O modo ${mode} não está disponível no seu plano atual.`), { status: 402, code: 'PLAN_UPGRADE_REQUIRED' });
     throw error;
   }
 
-  // Callers may check eligibility first (e.g. a video provider that is currently offline)
-  // without starting the clock. Valid task endpoints use the default startTrial=true.
   if (subscription.planId === 'TRIAL' && subscription.status === 'not_started' && startTrial) {
     const now = Date.now();
     const latest = await getRecord('users', user.uid);
@@ -163,33 +217,52 @@ export async function assertModeAccess(user: AuthUser, mode: FeatureMode, startT
     subscription = state.subscription || {};
   }
 
-  if (subscription.status === 'not_started' && !startTrial) {
-    if (!state.plan.allowedModes.includes(mode)) {
-      const error = Object.assign(new Error(`O modo ${mode} não está disponível no seu plano atual.`), { status: 402, code: 'PLAN_UPGRADE_REQUIRED' });
-      throw error;
-    }
-    return state;
-  }
-
-  if (!['trial', 'active'].includes(String(subscription.status)) || state.plan.allowedModes.length === 0) {
+  if (subscription.status === 'not_started' && !startTrial) return state;
+  if (!['trial', 'active', 'owner'].includes(String(subscription.status)) || state.plan.allowedModes.length === 0) {
     const error = Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
-    throw error;
-  }
-  if (!state.plan.allowedModes.includes(mode)) {
-    const error = Object.assign(new Error(`O modo ${mode} não está disponível no seu plano atual.`), { status: 402, code: 'PLAN_UPGRADE_REQUIRED' });
     throw error;
   }
   return state;
 }
 
-export async function activatePaidPlan(uid: string, paymentId: string) {
-  return activatePaidSubscription(uid, paymentId, env.paidPlanDurationHours);
+export async function assertPlanUsageAvailable(user: AuthUser, metric: 'interactions' | 'videos') {
+  const state = await getSubscription(user);
+  if (user.role === 'owner' || state.subscription.status === 'owner') {
+    return { allowed: true, used: 0, limit: null as number | null, plan: state.plan };
+  }
+  if (!['trial', 'active'].includes(String(state.subscription.status))) {
+    throw Object.assign(new Error('Seu período de teste/assinatura terminou. Escolha um plano para continuar.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED' });
+  }
+  const limit = metric === 'interactions' ? state.plan.interactionLimit : state.plan.videoLimit;
+  const used = Math.max(0, Number(state.subscription.usage?.[metric] || 0));
+  if (limit !== null && used >= limit) {
+    throw Object.assign(new Error(`Você atingiu o limite de ${metric === 'videos' ? 'vídeos' : 'interações'} do plano ${state.plan.name}. Escolha um plano com mais recursos para continuar.`), {
+      status: 402, code: 'PLAN_QUOTA_EXCEEDED', metric, used, limit, planId: state.subscription.planId,
+    });
+  }
+  return { allowed: true, used, limit, plan: state.plan };
 }
 
-export async function markPaidSubscriptionForReview(uid: string, paymentId: string) {
+export async function consumePlanUsage(user: AuthUser, metric: 'interactions' | 'videos', idempotencyKey: string) {
+  const available = await assertPlanUsageAvailable(user, metric);
+  if (user.role === 'owner' || available.limit === null) return { ...available, consumed: false };
+  const result = await consumeStoredPlanUsage(user.uid, metric, available.limit!, idempotencyKey);
+  if (!result.allowed) {
+    throw Object.assign(new Error(`Você atingiu o limite de ${metric === 'videos' ? 'vídeos' : 'interações'} do plano ${available.plan.name}. Escolha um plano com mais recursos para continuar.`), {
+      status: 402, code: 'PLAN_QUOTA_EXCEEDED', metric, used: result.used, limit: result.limit,
+    });
+  }
+  return { ...result, plan: available.plan, consumed: !result.duplicate };
+}
+
+export async function activatePaidPlanexport async function activatePaidPlan(uid: string, paymentId: string, planId: PaidPlanId = 'DIAMOND') {
+  const plan = publicPlans[planId];
+  return activatePaidSubscription(uid, paymentId, env.paidPlanDurationHours, planId);
+}
+export async function markPaidSubscriptionForReviewexport async function markPaidSubscriptionForReview(uid: string, paymentId: string) {
   const user = await getRecord('users', uid);
   const current = user?.subscription || {};
-  if (current.planId !== 'VIDEO_PRO' || current.lastPaymentId !== paymentId) return false;
+  if (!isPaidPlanId(current.planId) || current.lastPaymentId !== paymentId) return false;
   const now = Date.now();
   await setRecord('users', uid, {
     subscription: {
@@ -237,17 +310,19 @@ export async function adminUpdateUser(
 
   if (updates.planId) {
     const oldSub = existing.subscription || {};
-    if (updates.planId === 'VIDEO_PRO') {
+    if (isPaidPlanId(updates.planId)) {
+      const planId = normalizePlanId(updates.planId) as PaidPlanId;
       const hours = Number.isFinite(updates.durationHours) && Number(updates.durationHours) > 0
         ? Math.min(Number(updates.durationHours), 8760)
-        : env.paidPlanDurationHours;
+        : publicPlans[planId].durationHours;
       patch.subscription = {
-        planId: 'VIDEO_PRO',
+        planId,
         status: 'active',
         startedAt: now,
         expiresAt: now + hours * HOUR_MS,
         lastPaymentId: oldSub.lastPaymentId || 'OWNER_MANUAL',
-        cycle: Number(oldSub.cycle || 0),
+        cycle: Number(oldSub.cycle || 0) + 1,
+        usage: { interactions: 0, videos: 0 },
       };
     } else if (updates.planId === 'TRIAL') {
       const hours = Number.isFinite(updates.durationHours) && Number(updates.durationHours) > 0
@@ -260,6 +335,7 @@ export async function adminUpdateUser(
         trialEndsAt: now + hours * HOUR_MS,
         expiresAt: null,
         cycle: Number(oldSub.cycle || 0),
+        usage: { interactions: 0, videos: 0 },
       };
     } else if (updates.planId === 'FREE_EXPIRED') {
       patch.subscription = {

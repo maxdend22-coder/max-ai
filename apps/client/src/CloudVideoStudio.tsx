@@ -54,7 +54,7 @@ export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, v
     <section className="panel video-studio">
       <div className="panel-heading">
         <div className="icon-tile"><Film size={20} /></div>
-        <div><b>{t('Estúdio de vídeos na nuvem').toUpperCase()}</b><small>{t('A MAX AI processa a geração em servidores online.')}</small></div>
+        <div><b>{t('Estúdio de vídeos na nuvem').toUpperCase()}</b><small>{t('A Tavunor AI processa a geração em servidores online.')}</small></div>
       </div>
       <label>{t('Nome do vídeo')}<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('Ex.: Campanha de lançamento')} /></label>
       <label>{t('Descreva o vídeo que deseja criar')}<textarea rows={5} maxLength={8000} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={t('Descreva a cena, personagens, ação, ambiente, iluminação e movimento de câmera...')} /></label>

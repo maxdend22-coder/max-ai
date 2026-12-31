@@ -6,7 +6,8 @@
   "workspaces": [
     "apps/client",
     "apps/owner",
-    "server"
+    "server",
+    "apps/local-agent"
   ],
   "scripts": {
     "dev": "concurrently -k -n API,CLIENTE,DONO -c blue,cyan,magenta \"npm run dev --workspace @max-ia/server\" \"npm run dev --workspace @max-ia/client\" \"npm run dev --workspace @max-ia/owner\"",

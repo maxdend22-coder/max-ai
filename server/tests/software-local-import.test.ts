@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { importLocalSoftwareProject } from '../src/services/softwareBuilder.js';
+import { createCloudSoftwareProject } from '../src/services/softwareBuilder.js';
 import { getRecord } from '../src/store.js';
 
-test('Qwen local: importa projeto validado e persiste os arquivos na conta', async () => {
+test('Cloud AI: importa projeto estruturado e persiste os arquivos na conta', async () => {
   const uid = `local-qwen-${randomUUID()}`;
   const user = { uid, email: 'local-qwen@teste.invalid', role: 'client' as const };
   const generated = JSON.stringify({
@@ -22,8 +22,8 @@ test('Qwen local: importa projeto validado e persiste os arquivos na conta', asy
     limitations: ['Revise e teste antes de produção.']
   });
 
-  const project = await importLocalSoftwareProject(user, {
-    title: 'Site de teste local',
+  const project = await createCloudSoftwareProject(user, {
+    title: 'Site de teste cloud',
     projectType: 'website',
     objective: 'Criar um site responsivo simples para validar a integração local.',
     audience: 'Usuários de teste',
@@ -33,7 +33,7 @@ test('Qwen local: importa projeto validado e persiste os arquivos na conta', asy
   });
 
   assert.equal(project.uid, uid);
-  assert.equal(project.generationMode, 'local-qwen');
+  assert.equal(project.generationMode, 'cloud-ai');
   assert.equal(project.status, 'generated');
   assert.ok(project.files.some((file) => file.path === 'index.html'));
   assert.ok(project.files.some((file) => file.path === 'README.md'));
@@ -44,7 +44,7 @@ test('Qwen local: importa projeto validado e persiste os arquivos na conta', asy
   assert.equal(saved?.files?.length, 4);
 });
 
-test('Qwen local: rejeita saída sem arquivos válidos ou com caminho fora do projeto', async () => {
+test('Cloud AI: rejeita saída sem arquivos válidos ou com caminho fora do projeto', async () => {
   const user = { uid: `local-qwen-invalid-${randomUUID()}`, email: 'invalid@teste.invalid', role: 'client' as const };
   await assert.rejects(() => importLocalSoftwareProject(user, {
     title: 'Projeto inválido',

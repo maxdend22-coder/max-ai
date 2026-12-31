@@ -1,5 +1,11 @@
-const CACHE = 'max-ai-client-v5';
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/logo-max-ia.svg', '/icon-192.png', '/icon-512.png', '/icon-512-maskable.png', '/apple-touch-icon.png', '/favicon.ico'];
+const CACHE = 'tavunor-ai-client-v7';
+const SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/brand-preview.svg',
+  '/icon.svg',
+  '/logo-max-ia.svg'
+];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));

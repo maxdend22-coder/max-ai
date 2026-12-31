@@ -47,6 +47,9 @@ export default function App() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadErrorCode, setLoadErrorCode] = useState('');
   const loadInFlight = useRef(false);
+  // A atualização periódica do painel não pode sobrescrever os campos que o proprietário está editando.
+  const receivingAccountDirtyRef = useRef(false);
+  const receivingAccountRevisionRef = useRef(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [error, setError] = useState('');
@@ -64,6 +67,12 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [receivingAccount, setReceivingAccount] = useState<ReceivingAccount>({ agency: '', accountNumber: '', accountType: 'corrente', pixKey: '', pixKeyType: 'aleatoria', pixAutomaticContracted: false, pixApiRequested: false });
+
+  function updateReceivingAccount(patch: Partial<ReceivingAccount>) {
+    receivingAccountDirtyRef.current = true;
+    receivingAccountRevisionRef.current += 1;
+    setReceivingAccount((current) => ({ ...current, ...patch }));
+  }
 
   useEffect(() => {
     const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
@@ -145,6 +154,7 @@ export default function App() {
   async function load() {
     if (!session || loadInFlight.current) return;
     loadInFlight.current = true;
+    const receivingAccountRevisionAtStart = receivingAccountRevisionRef.current;
     setLoading(true);
     setError('');
     setLoadErrorCode('');
@@ -156,17 +166,23 @@ export default function App() {
       ]);
       setData(overview);
       setUsers(userList);
-      setReceivingAccount({
-        agency: receiving.agency || '',
-        accountNumber: receiving.accountNumber || '',
-        accountType: 'corrente',
-        pixKey: receiving.pixKey || '',
-        pixKeyType: receiving.pixKeyType || 'aleatoria',
-        pixAutomaticContracted: receiving.pixAutomaticContracted === true,
-        pixApiRequested: receiving.pixApiRequested === true,
-        updatedAt: receiving.updatedAt,
-        connected: receiving.connected === true,
-      });
+      // Só sincroniza o formulário quando ninguém começou a editar durante esta consulta.
+      if (
+        !receivingAccountDirtyRef.current &&
+        receivingAccountRevisionRef.current === receivingAccountRevisionAtStart
+      ) {
+        setReceivingAccount({
+          agency: receiving.agency || '',
+          accountNumber: receiving.accountNumber || '',
+          accountType: 'corrente',
+          pixKey: receiving.pixKey || '',
+          pixKeyType: receiving.pixKeyType || 'aleatoria',
+          pixAutomaticContracted: receiving.pixAutomaticContracted === true,
+          pixApiRequested: receiving.pixApiRequested === true,
+          updatedAt: receiving.updatedAt,
+          connected: receiving.connected === true,
+        });
+      }
       setName(overview.config.brand.name);
       setTagline(overview.config.brand.tagline);
       setPrimaryColor(overview.config.brand.primaryColor || '#06b6d4');
@@ -262,6 +278,9 @@ export default function App() {
         pixKey: saved.pixKey ?? current.pixKey,
         pixKeyType: saved.pixKeyType || current.pixKeyType,
       }));
+      // A gravação foi confirmada; invalida consultas antigas e libera futuras sincronizações.
+      receivingAccountRevisionRef.current += 1;
+      receivingAccountDirtyRef.current = false;
       setNotice('Cadastro da conta Sicoob salvo com segurança. A conexão técnica só ficará ativa depois da habilitação e validação da API pelo Sicoob.');
     } catch (e: any) {
       setError(e.message || 'Não foi possível salvar o cadastro Sicoob. Os dados digitados foram mantidos nesta tela; tente novamente.');
@@ -550,18 +569,18 @@ export default function App() {
                 <p className="tiny muted">Esta área existe somente no Console do Proprietário. Os dados da conta são criptografados no backend com AES-256-GCM antes de serem gravados e só são descriptografados em rotas autenticadas do Owner. O app Cliente não recebe nem consulta agência, conta ou chave Pix. A Tavunor AI nunca recebe sua senha bancária.</p>
                 <div className="sicoob-fields-grid">
                   <label>Agência / cooperativa Sicoob
-                    <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => setReceivingAccount((old) => ({ ...old, agency: e.target.value }))} placeholder="Código da agência/cooperativa" />
+                    <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => updateReceivingAccount({ agency: e.target.value })} placeholder="Código da agência/cooperativa" />
                   </label>
                   <label>Número da conta corrente
-                    <input required maxLength={30} value={receivingAccount.accountNumber} onChange={(e) => setReceivingAccount((old) => ({ ...old, accountNumber: e.target.value }))} placeholder="Conta que receberá os pagamentos" />
+                    <input required maxLength={30} value={receivingAccount.accountNumber} onChange={(e) => updateReceivingAccount({ accountNumber: e.target.value })} placeholder="Conta que receberá os pagamentos" />
                   </label>
                 </div>
                 <div className="sicoob-fields-grid">
                   <label>Chave Pix da conta recebedora
-                    <input maxLength={140} value={receivingAccount.pixKey} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKey: e.target.value }))} placeholder="Chave vinculada à conta Sicoob" />
+                    <input maxLength={140} value={receivingAccount.pixKey} onChange={(e) => updateReceivingAccount({ pixKey: e.target.value })} placeholder="Chave vinculada à conta Sicoob" />
                   </label>
                   <label>Tipo da chave Pix
-                    <select value={receivingAccount.pixKeyType} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixKeyType: e.target.value as ReceivingAccount['pixKeyType'] }))}>
+                    <select value={receivingAccount.pixKeyType} onChange={(e) => updateReceivingAccount({ pixKeyType: e.target.value as ReceivingAccount['pixKeyType'] })}>
                       <option value="aleatoria">Chave aleatória</option><option value="cpf">CPF</option><option value="email">E-mail</option><option value="telefone">Telefone</option>
                     </select>
                   </label>
@@ -578,7 +597,7 @@ export default function App() {
                     <p className="tiny muted">Abra o Portal Developers e consulte com o Sicoob se a API Pix Recebimentos está disponível para sua conta. O banco informará diretamente se exige algum cadastro ou documento adicional e quais credenciais e etapas de homologação são necessárias.</p>
                   </div>
                   <a className="sicoob-external-link" href="https://developers.sicoob.com.br/portal/" target="_blank" rel="noreferrer">Abrir Portal Developers Sicoob ↗</a>
-                  <label className="check"><input type="checkbox" checked={receivingAccount.pixApiRequested} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixApiRequested: e.target.checked }))} /> Já solicitei à minha cooperativa a habilitação da API Pix Recebimentos para esta conta.</label>
+                  <label className="check"><input type="checkbox" checked={receivingAccount.pixApiRequested} onChange={(e) => updateReceivingAccount({ pixApiRequested: e.target.checked })} /> Já solicitei à minha cooperativa a habilitação da API Pix Recebimentos para esta conta.</label>
                 </div>
 
                 <div className="sicoob-next-step">
@@ -593,7 +612,7 @@ export default function App() {
                 <div className="sicoob-alternative">
                   <b>Quer começar pelo Pix Automático sem integração de API?</b>
                   <p className="tiny muted">O Sicoob também permite aderir, criar contratos, gerar QR Code/Pix Copia e Cola e acompanhar cobranças pelo Internet Banking PJ, sem integração técnica adicional. Nesse caminho, a conferência da liquidação e a ativação do plano na Tavunor AI continuam manuais.</p>
-                  <label className="check"><input type="checkbox" checked={receivingAccount.pixAutomaticContracted} onChange={(e) => setReceivingAccount((old) => ({ ...old, pixAutomaticContracted: e.target.checked }))} /> Já contratei/ativei o Pix Automático no Internet Banking para esta conta.</label>
+                  <label className="check"><input type="checkbox" checked={receivingAccount.pixAutomaticContracted} onChange={(e) => updateReceivingAccount({ pixAutomaticContracted: e.target.checked })} /> Já contratei/ativei o Pix Automático no Internet Banking para esta conta.</label>
                   <a className="sicoob-external-link" href="https://www.sicoob.com.br/sicoobnet/login" target="_blank" rel="noreferrer">Abrir Internet Banking Sicoob ↗</a>
                   <a className="sicoob-external-link" href="https://www.sicoob.com.br/documents/20128/263767294/Guia%2Bdo%2BPix%2BAutom%C3%A1tico.pdf/a3495011-e838-8d29-9503-34ca58384c47?download=true&t=1756901551161&version=1.0" target="_blank" rel="noreferrer">Consultar guia oficial do Pix Automático ↗</a>
                 </div>

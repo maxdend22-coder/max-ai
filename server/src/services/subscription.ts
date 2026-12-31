@@ -423,22 +423,26 @@ export function getIntegrationsStatus() {
           : 'Cadastre seu e-mail em OWNER_EMAILS para proteger o acesso administrativo em produção.',
       },
       {
-        id: 'local-ai',
-        name: 'Qwen local (Ollama)',
+        id: 'cloud-ai',
+        name: 'MAX AI Cloud Inference',
         category: 'Inteligência Artificial',
-        configured: false,
-        mode: 'per-device',
-        requiredEnv: [],
-        note: 'A MAX AI não usa chaves de API para inteligência artificial. Cada cliente conecta o MAX AI Local e executa Qwen no próprio computador; o painel não vê modelos instalados nos dispositivos dos clientes.',
+        configured: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
+        mode: env.maxAiInferenceUrl && env.maxAiInferenceToken ? 'server-side-cloud' : 'missing',
+        requiredEnv: ['MAX_AI_INFERENCE_URL (backend)', 'MAX_AI_INFERENCE_TOKEN (secret do backend)'],
+        note: env.maxAiInferenceUrl && env.maxAiInferenceToken
+          ? 'Chat geral e programação são processados por modelos hospedados na nuvem. Nenhum cliente precisa instalar modelos, conectar chaves ou executar agente local.'
+          : 'Configure o endpoint e o segredo privado de inferência no backend. Nunca disponibilize essas variáveis no aplicativo Cliente.',
       },
       {
-        id: 'wan21-webgpu-local',
-        name: 'Wan 2.1 (WebGPU no navegador)',
+        id: 'cloud-video',
+        name: 'Geração de vídeo na nuvem',
         category: 'Geração de vídeo',
-        configured: true,
-        mode: 'browser-local-webgpu',
-        requiredEnv: [],
-        note: 'O Estúdio de Vídeos já inclui o motor Wan 2.1 T2V no navegador e exporta MP4 no aparelho, sem ComfyUI, Ollama, agente desktop ou chave de API. Cada cliente ainda precisa de WebGPU, codificação compatível e espaço/memória para baixar o modelo (~6,7 GB); a validação final em aparelhos físicos permanece obrigatória.',
+        configured: env.maxAiVideoEnabled,
+        mode: env.maxAiVideoEnabled ? 'cloud-provider-enabled' : 'awaiting-owner-billing',
+        requiredEnv: ['Créditos Cloudflare AI Gateway e forma de pagamento do proprietário', 'MAX_AI_VIDEO_ENABLED=true (backend após ativação)'],
+        note: env.maxAiVideoEnabled
+          ? 'Geração em nuvem habilitada no backend, sem download de modelos ou chaves por cliente.'
+          : 'Integração cloud está preparada, mas permanece bloqueada até o proprietário provisionar créditos da infraestrutura. A tentativa do cliente não gera cobrança nem consome franquia enquanto estiver bloqueada.',
       },
       {
         id: 'sicoob',
@@ -482,7 +486,7 @@ export async function getPublicConfig() {
 
 export async function createPayment(_uid: string, _email: string, _payerCpf = '', _planId: PaidPlanId | 'VIDEO_PRO' = 'DIAMOND') {
   throw Object.assign(
-    new Error('A integração Pix do Sicoob ainda não foi implementada e homologada. Nenhuma cobrança pode ser emitida neste momento.'),
-    { status: 503, code: 'SICOOB_PIX_NOT_READY' },
+    new Error('Os meios de pagamento dos clientes ainda estão sendo integrados por país. Cada cliente poderá pagar usando seu próprio banco ou meio disponível; o Sicoob é exclusivo do painel privado do proprietário e não é requisito para clientes.'),
+    { status: 503, code: 'CUSTOMER_PAYMENT_NOT_CONFIGURED' },
   );
 }

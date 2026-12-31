@@ -128,7 +128,7 @@ apiRouter.delete('/chat/sessions/:sessionId', requireAuth, async (req, res) => {
 apiRouter.post('/chat/sessions/local-message', requireAuth, aiLimiter, async (_req, res) => {
   return res.status(410).json({
     error: 'LOCAL_AI_DISABLED',
-    message: 'A Tavunor processa as respostas exclusivamente na nuvem. Atualize o aplicativo para a versão online.',
+    message: 'A Tavunor AI processa as respostas exclusivamente na nuvem. Atualize o aplicativo para a versão online.',
   });
 });
 
@@ -166,7 +166,7 @@ apiRouter.post('/ai/chat', requireAuth, aiLimiter, async (req, res) => {
       history,
       system: [
         `Responda no idioma/locale solicitado: ${language}.`,
-        'Você é a Tavunor, uma assistente online. O processamento acontece nos servidores da plataforma.',
+        'Você é a Tavunor AI, uma assistente online. O processamento acontece nos servidores da plataforma.',
         'Não solicite ao cliente chaves de API, downloads de modelos, Ollama, ComfyUI ou agentes locais.',
         memoryContext ? `Memórias que o usuário autorizou nesta solicitação:\n${memoryContext}` : '',
       ].filter(Boolean).join('\n\n'),
@@ -233,7 +233,7 @@ apiRouter.post('/software/projects', requireAuth, factoryLimiter, async (req, re
 apiRouter.post('/software/projects/import-local', requireAuth, factoryLimiter, async (_req, res) => {
   return res.status(410).json({
     error: 'LOCAL_AI_DISABLED',
-    message: 'A Fábrica de Projetos gera e valida o código diretamente na nuvem da Tavunor.',
+    message: 'A Fábrica de Projetos gera e valida o código diretamente na nuvem da Tavunor AI.',
   });
 });
 
@@ -344,7 +344,7 @@ apiRouter.get('/video/projects', requireAuth, async (req, res) => {
 });
 
 apiRouter.post('/video/local/authorize', requireAuth, async (_req, res) => {
-  return res.status(410).json({ error: 'LOCAL_VIDEO_DISABLED', message: 'A Tavunor gera vídeos pela nuvem; o cliente não baixa modelos nem processa vídeo no aparelho.' });
+  return res.status(410).json({ error: 'LOCAL_VIDEO_DISABLED', message: 'A Tavunor AI gera vídeos pela nuvem; o cliente não baixa modelos nem processa vídeo no aparelho.' });
 });
 apiRouter.post('/video/local/complete', requireAuth, async (_req, res) => {
   return res.status(410).json({ error: 'LOCAL_VIDEO_DISABLED', message: 'A geração local de vídeo foi desativada.' });
@@ -647,7 +647,7 @@ apiRouter.put('/owner/receiving-account-config', requireAuth, requireOwner, asyn
 apiRouter.post('/owner/payments/:paymentId/verify', requireAuth, requireOwner, async (_req, res) => {
   return res.status(409).json({
     error: 'AUTOMATIC_PAYMENT_ONLY',
-    message: 'A Tavunor não aprova comprovantes manualmente. O plano só será ativado após conciliação automática e confirmação bancária do Sicoob.',
+    message: 'A Tavunor AI não aprova comprovantes manualmente. O plano só será ativado após conciliação automática e confirmação bancária do Sicoob.',
   });
 });
 

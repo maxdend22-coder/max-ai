@@ -240,17 +240,34 @@ export default function App() {
   async function saveReceivingAccount(e: FormEvent) {
     e.preventDefault();
     if (!session) return;
+    if (!receivingAccount.agency.trim() || !receivingAccount.accountNumber.trim()) {
+      setError('Preencha a agência/cooperativa e o número da conta corrente antes de salvar.');
+      setNotice('');
+      return;
+    }
     setSaving(true); setError(''); setNotice('');
     try {
-      const result = await request<{ ok: boolean; connected: boolean; config: ReceivingAccount }>('/owner/receiving-account-config', session, {
+      const result = await request<{ ok: boolean; connected: boolean; config?: ReceivingAccount }>('/owner/receiving-account-config', session, {
         method: 'PUT',
         body: JSON.stringify(receivingAccount),
       });
-      setReceivingAccount(result.config);
-      setNotice('Cadastro da conta Sicoob salvo. A conexão técnica só ficará ativa depois da habilitação e validação da API pelo Sicoob.');
-      await load();
-    } catch (e: any) { setError(e.message); }
-    finally { setSaving(false); }
+      if (result.ok !== true) throw new Error('O servidor não confirmou a gravação dos dados bancários.');
+      const saved = result.config || receivingAccount;
+      setReceivingAccount((current) => ({
+        ...current,
+        ...saved,
+        agency: saved.agency || current.agency,
+        accountNumber: saved.accountNumber || current.accountNumber,
+        accountType: 'corrente',
+        pixKey: saved.pixKey ?? current.pixKey,
+        pixKeyType: saved.pixKeyType || current.pixKeyType,
+      }));
+      setNotice('Cadastro da conta Sicoob salvo com segurança. A conexão técnica só ficará ativa depois da habilitação e validação da API pelo Sicoob.');
+    } catch (e: any) {
+      setError(e.message || 'Não foi possível salvar o cadastro Sicoob. Os dados digitados foram mantidos nesta tela; tente novamente.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function copySicoobRequest() {
@@ -550,7 +567,7 @@ export default function App() {
                   </label>
                 </div>
                 <div className="sicoob-action-row">
-                  <button className="primary" disabled={saving || !sicoobAccountComplete}><Banknote size={16} /> Salvar cadastro da minha conta</button>
+                  <button className="primary" disabled={saving}><Banknote size={16} /> {saving ? 'Salvando cadastro...' : 'Salvar cadastro da minha conta'}</button>
                   <button className="secondary" type="button" disabled={saving} onClick={copySicoobRequest}>Copiar solicitação para minha cooperativa</button>
                 </div>
 

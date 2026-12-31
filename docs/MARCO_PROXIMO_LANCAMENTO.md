@@ -23,7 +23,7 @@ Já concluído:
 - [x] Preparar no Vercel Production a URL/chave publicável do Supabase novo, URL/token privado do bridge e as demais variáveis de ambiente necessárias.
 
 Ainda pendente:
-- [ ] Corrigir o deployment Production da API, que no último estado verificado estava em `ERROR`.
+- [ ] Corrigir o deployment Production da API, que no último estado verificado estava em `ERROR`. Diagnóstico do log: o Vercel executou `npm install` e depois `tsc -p tsconfig.json`, mas retornou `sh: tsc: command not found` (código 127); revisar a configuração do comando de instalação para incluir dependências de desenvolvimento (`npm install --include=dev`) antes de tentar novo deploy.
 - [ ] Implantar o código revisado na API Production e confirmar estado `READY`.
 - [ ] Validar `/health` no domínio Production e confirmar Supabase Auth e armazenamento Postgres persistente no projeto `max-ai-production`.
 - [ ] Fazer testes autenticados reais de cadastro/login, leitura/gravação/exclusão pelo bridge, isolamento entre contas, permissões Owner e rejeição de token inválido.

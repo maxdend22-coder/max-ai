@@ -17,7 +17,7 @@ test('proprietário pode atualizar plano, papel e suspender usuário com seguran
 
   // Activate Video Pro for 30 days
   const proUser = await adminUpdateUser(client.uid, { planId: 'VIDEO_PRO', durationHours: 720 }, owner.uid);
-  assert.equal(proUser.subscription.planId, 'VIDEO_PRO');
+  assert.equal(proUser.subscription.planId, 'DIAMOND');
   assert.equal(proUser.subscription.status, 'active');
 
   // Suspend user

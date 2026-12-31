@@ -6,7 +6,7 @@ import { detectBrowserLocale, detectBrowserRegion, getLocalePreference, getRegio
 import {
   Bot, Brain, Check, Clock3, Code2, Copy, CreditCard, Download, Eye, Film, FileCode2,
   Globe, Layers3, LogOut, MessageSquare, Mic, MicOff, Plus, Rocket, Save, Search,
-  Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, Wallet, X, ChevronDown, Languages,
+  Send, ShieldCheck, Smartphone, Sparkles, Square, Trash2, UploadCloud, Volume2, Wallet, X, ChevronDown, Languages, RefreshCw,
 } from 'lucide-react';
 
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
@@ -104,6 +104,7 @@ export default function App() {
   const [activeChatId, setActiveChatId] = useState<string>('');
   const [chatSearch, setChatSearch] = useState('');
   const chatSearchRef = useRef<HTMLInputElement | null>(null);
+  const refreshDataRef = useRef<(() => Promise<void>) | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [listening, setListening] = useState(false);
@@ -357,9 +358,14 @@ export default function App() {
         }
       } catch (e: any) { if (active) setError(e.message); }
     };
-    refresh();
-    const timer = window.setInterval(refresh, 8000);
-    return () => { active = false; window.clearInterval(timer); };
+    // Sincroniza uma vez ao entrar. Nada busca dados em segundo plano enquanto
+    // a pessoa escreve no chat ou preenche qualquer formulário.
+    refreshDataRef.current = refresh;
+    void refresh();
+    return () => {
+      active = false;
+      if (refreshDataRef.current === refresh) refreshDataRef.current = null;
+    };
   }, [session]);
 
   function toggleVoiceInput() {
@@ -814,6 +820,7 @@ export default function App() {
             <ChevronDown size={14} />
           </button>
           <div className="top-actions">
+            <button className="install-button" onClick={() => void refreshDataRef.current?.()} title={t('Atualizar dados')}><RefreshCw size={15} /> {t('Atualizar dados')}</button>
             <button className="install-button" onClick={installApp}><UploadCloud size={15} /> {t('Instalar aplicativo')}</button>
             <label className="region-picker" title={t('Localização detectada pelo fuso horário e idioma do dispositivo. Sem GPS.')}>
               <Globe size={15} />

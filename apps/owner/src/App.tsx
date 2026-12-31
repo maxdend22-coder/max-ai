@@ -204,14 +204,10 @@ export default function App() {
   }
   useEffect(() => {
     if (!session || loadFailed) return;
+    // Carrega ao entrar; atualizações posteriores só ocorrem por ação explícita
+    // do proprietário ou após uma operação administrativa.
     void load();
-    const t = window.setInterval(() => {
-      // Não faça polling enquanto o proprietário estiver no formulário de Integrações.
-      // Isso evita qualquer concorrência entre atualização de dados e digitação.
-      if (view !== 'integrations' && !receivingAccountDirtyRef.current) void load();
-    }, 15000);
-    return () => window.clearInterval(t);
-  }, [session, loadFailed, view]);
+  }, [session, loadFailed]);
 
   async function updateUser(uid: string, payload: Record<string, any>, successMessage: string) {
     if (!session) return;

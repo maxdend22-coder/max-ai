@@ -25,7 +25,12 @@ async function request<T>(path: string, session: Session, init: RequestInit = {}
   if (session.demo) { headers['x-demo-user'] = session.uid; headers['x-demo-role'] = 'owner'; }
   const response = await fetch(`${API}/api${path}`, { ...init, headers });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || `Erro HTTP ${response.status}`);
+  if (!response.ok) {
+    const apiError = new Error(body.message || `Erro HTTP ${response.status}`) as Error & { status?: number; code?: string };
+    apiError.status = response.status;
+    apiError.code = typeof body.error === 'string' ? body.error : undefined;
+    throw apiError;
+  }
   return body as T;
 }
 
@@ -38,6 +43,10 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
   const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadErrorCode, setLoadErrorCode] = useState('');
+  const loadInFlight = useRef(false);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [error, setError] = useState('');
@@ -48,6 +57,10 @@ export default function App() {
   const [voiceLang, setVoiceLang] = useState('pt-BR');
   const [personality, setPersonality] = useState('Analítica, criativa e em português brasileiro.');
   const [view, setView] = useState<'overview' | 'users' | 'payments' | 'projects' | 'integrations' | 'settings'>('overview');
+
+  useEffect(() => {
+    document.title = 'Tavunor AI — Painel do Proprietário';
+  }, []);
   const [saving, setSaving] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [receivingAccount, setReceivingAccount] = useState<ReceivingAccount>({ agency: '', accountNumber: '', accountType: 'corrente', pixKey: '', pixKeyType: 'aleatoria', pixAutomaticContracted: false, pixApiRequested: false });
@@ -130,8 +143,11 @@ export default function App() {
   function demoLogin() { setSession({ uid: 'demo-owner', email: 'proprietario@demo.local', demo: true }); }
 
   async function load() {
-    if (!session) return;
+    if (!session || loadInFlight.current) return;
+    loadInFlight.current = true;
+    setLoading(true);
     setError('');
+    setLoadErrorCode('');
     try {
       const [overview, userList, receiving] = await Promise.all([
         request<any>('/owner/overview', session),
@@ -156,14 +172,26 @@ export default function App() {
       setPrimaryColor(overview.config.brand.primaryColor || '#06b6d4');
       setVoiceLang(overview.config.brand.voiceLang || 'pt-BR');
       setPersonality(overview.config.brand.personality || '');
-    } catch (e: any) { setError(e.message); }
+      setLoadFailed(false);
+    } catch (e: any) {
+      setError(e.message || 'Não foi possível carregar os dados do painel.');
+      setLoadErrorCode(e.code || '');
+      setLoadFailed(true);
+      if (e.status === 401) {
+        setData(null);
+        setSession(null);
+      }
+    } finally {
+      setLoading(false);
+      loadInFlight.current = false;
+    }
   }
   useEffect(() => {
-    if (!session) return;
-    load();
-    const t = window.setInterval(load, 15000);
+    if (!session || loadFailed) return;
+    void load();
+    const t = window.setInterval(() => void load(), 15000);
     return () => window.clearInterval(t);
-  }, [session]);
+  }, [session, loadFailed]);
 
   async function updateUser(uid: string, payload: Record<string, any>, successMessage: string) {
     if (!session) return;
@@ -333,12 +361,25 @@ export default function App() {
               </h2>
               <p>Console interno privado do proprietário. Não distribuir nem publicar para clientes.</p>
             </div>
-            <div className="owner-status"><Activity size={15} /> {data ? 'API conectada' : 'Conectando API'}</div>
+            <div className="owner-status"><Activity size={15} /> {data ? 'API conectada' : loading ? 'Conectando API' : 'Falha ao carregar'}</div>
           </div>
 
           {error && <div className="alert"><span>{error}</span><button onClick={() => setError('')}><X size={15} /></button></div>}
           {notice && <div className="notice"><Check size={15} />{notice}<button onClick={() => setNotice('')}><X size={14} /></button></div>}
-          {!data && <div className="owner-panel loading">Carregando dados do painel... {error && <button onClick={load}>Tentar novamente</button>}</div>}
+          {!data && (
+            <div className="owner-panel loading" role="status" aria-live="polite">
+              {loading ? (
+                <p>Carregando dados do painel...</p>
+              ) : (
+                <>
+                  <h3>{loadErrorCode === 'OWNER_ONLY' ? 'Acesso do proprietário não sincronizado' : loadErrorCode === 'INVALID_AUTH' ? 'Sua sessão expirou' : 'Não foi possível abrir o painel'}</h3>
+                  <p>{error || 'Verifique sua conexão e tente novamente.'}</p>
+                  {loadErrorCode === 'OWNER_ONLY' && <p className="tiny muted">A sessão foi autenticada, mas a API ainda não reconheceu esta conta como proprietária. A proteção administrativa continua ativa.</p>}
+                  <button onClick={() => { setLoadFailed(false); void load(); }}>Tentar novamente</button>
+                </>
+              )}
+            </div>
+          )}
 
           {data && view === 'overview' && (
             <>

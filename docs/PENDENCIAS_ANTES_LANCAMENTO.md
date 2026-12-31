@@ -4,54 +4,77 @@ O único produto destinado ao público é o **Aplicativo Cliente**. O Console do
 
 ## Segurança do proprietário — bloqueador obrigatório
 
-- [ ] Tornar o repositório GitHub max-ai privado. A conexão GitHub usada nesta sessão não oferece a operação de mudança de visibilidade; o proprietário precisa alterar em https://github.com/maxdend22-coder/max-ai/settings (Danger Zone → Change repository visibility → Make private).
-- [x] Configurar Cloudflare Zero Trust/Access para proteger max-ai-owner.pages.dev e *.max-ai-owner.pages.dev.
-- [x] Criar identidade Cloudflare e política Allow restrita ao e-mail/conta do proprietário; sessão de 4 horas.
-- [x] Retirar a criação de ZIP/Release do Owner do workflow principal.
-- [x] Proteger o backend: allowlist OWNER_EMAILS em Supabase/Firebase, requireOwner nas rotas administrativas e bloqueio de bundle Owner em Production.
-- [x] Fazer o smoke test de CORS também validar a origem Owner protegida por Access, necessária para o painel chamar a API.
-- [ ] Tornar o repositório GitHub max-ai privado. O proprietário precisa alterar em https://github.com/maxdend22-coder/max-ai/settings (Danger Zone → Change repository visibility → Make private).
-- [ ] Depois de tornar o repositório privado, confirmar que Cloudflare Pages Cliente e o fluxo de build ainda conseguem acessar o Git.
-- [ ] Auditar e restringir artifacts históricos do Owner criados antes da mudança do workflow.
-- [ ] Revalidar login no Owner via Cloudflare Access com a conta do proprietário em navegador real.
+- [x] Cloudflare Zero Trust/Access configurado para `max-ai-owner-panel.pages.dev` e subdomínios de Preview.
+- [x] Política Allow restrita ao e-mail autorizado do proprietário; sessão de 4 horas.
+- [x] Backend verifica `OWNER_EMAILS`; perfil persistido, metadata e claims antigos não podem conceder papel Owner.
+- [x] Rotas administrativas exigem `requireAuth` e `requireOwner`.
+- [x] Workflow público empacota apenas o Cliente; bundle Owner não é incluído no PWA/Release público.
+- [ ] Tornar o repositório GitHub `max-ai` privado em Settings → Danger Zone → Change repository visibility → Make private. A conexão GitHub usada aqui não tem operação de mudança de visibilidade.
+- [ ] Depois de privatizar o repo, confirmar que Cloudflare Pages e CI mantêm permissão de leitura/deploy para o Cliente.
+- [ ] Auditar e restringir artifacts históricos do Owner criados antes da mudança de workflow.
+- [ ] Confirmar o login do Owner em navegador real usando a conta autorizada e testar as rotas autenticadas.
+
+## Ambientes e dados — Production separado
+
+- [x] Criado o Supabase `max-ai-production`, projeto `xjgsziffsjqmpyeedkax`, região `sa-east-1`, separado do Supabase de Desenvolvimento `max-ai` (`jxdpeogdasoddurynvcz`).
+- [x] Nenhum usuário, assinatura ou dado de teste foi copiado para Production.
+- [x] Migrado o esquema `max_ai_records`, RLS deny-by-default, RPCs de armazenamento, ativação de plano e consumo idempotente para Desenvolvimento e Production.
+- [x] Restrição de coleções atualizada para incluir `ownerIntegrations` e `videoLocalAttempts`.
+- [x] Edge Function `max-ai-store-bridge` implantada no projeto Production com autenticação Bearer própria, allowlist de recursos/RPCs e acesso service-role exclusivamente no servidor da função.
+- [x] Vercel Production recebeu URL do bridge, token sensível, URL/chave publicável Supabase, `AUTH_PROVIDER=supabase`, `OWNER_EMAILS`, origens, chave AES-256-GCM do Sicoob, trial de 5h e flags de dev desligadas.
+- [ ] Fazer deployment da API usando este código revisado e variáveis Production; confirmar `/health` com Supabase Auth e armazenamento PostgreSQL persistente.
+- [ ] Confirmar via teste autenticado que a API Production cria/lê/remove registros usando o bridge e que sem token o bridge retorna 401.
+- [ ] Configurar as variáveis de build Production do Cloudflare Pages Cliente: `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`; hoje o projeto Cliente Production ainda só tem `NODE_VERSION`.
+- [ ] Atualizar as variáveis Vite do Owner Production para a API e o Supabase Production (não deixar a interface Owner apontando para Preview/Desenvolvimento).
+- [ ] Fazer novos builds/deploys Pages somente depois da API Production estar READY e das variáveis terem sido conferidas.
+- [ ] Validar cadastro, confirmação de e-mail, login, recuperação de conta, suspensão, papéis, expiração de plano e isolamento entre usuários em Production.
+
+## Oferta de lançamento e planos
+
+- [x] Oferta de lançamento gratuita de 5 horas com acesso completo; sem cartão/cobrança e sem limites de interação, vídeo ou projetos durante a janela.
+- [x] Timer não começa ao criar conta, entrar ou consultar o status; começa após a primeira tarefa concluída.
+- [x] Bronze R$ 39,90/30 dias: 300 interações, 5 vídeos, 1 projeto ativo.
+- [x] Prata R$ 69,90/30 dias: 800 interações, 15 vídeos, 3 projetos ativos.
+- [x] Ouro R$ 119,90/30 dias: 1.800 interações, 35 vídeos, 10 projetos ativos.
+- [x] Diamante R$ 180/30 dias: 3.500 interações, 60 vídeos e projetos de software sem limite comercial fixo, sujeito a uso justo.
+- [x] Quotas verificadas no backend, com ledger/idempotência para retries.
+- [x] Painel Owner permite atribuição manual dos quatro planos após confirmação bancária.
+- [ ] Concluir testes de ponta a ponta da franquia no fluxo Cliente real e confirmar contadores visíveis/renovação.
+- [ ] Definir política final de uso justo e comunicar os limites técnicos de vídeo local antes de anunciar os planos.
 
 ## Inteligência artificial local
 
-- O chat e a Fábrica devem usar Qwen via Ollama no MAX AI Local, sem provedor de IA em nuvem e sem fallback silencioso.
+- A conversa e a Fábrica usam Qwen via Ollama no MAX AI Local, sem provedor de IA em nuvem e sem fallback silencioso.
 - [ ] Testar pareamento, instalação do Qwen, conversa, criação de software, persistência por usuário, desconexão e computador offline.
 - [ ] Testar permissões locais, encerramento e remoção do companheiro, incluindo Windows físico limpo.
 - [ ] Validar exportação ZIP e prévia dos projetos gerados.
 
 ## Geração de vídeo local (WebGPU)
 
-- O Estúdio usa Diffusers.js no navegador e Wan 2.1 T2V 1.3B (Apache 2.0), inferência local por WebGPU. Não exige ComfyUI, Ollama, agente desktop nem chave de API de IA.
-- O download inicial é de aproximadamente 6,7 GB e exige consentimento. O processamento e MP4 ficam no dispositivo.
+- O Estúdio usa Diffusers.js no navegador e Wan 2.1 T2V 1.3B, inferência local por WebGPU. Não exige ComfyUI, Ollama, agente desktop nem chave de API de IA.
+- O download inicial é de aproximadamente 6,7 GB e exige consentimento. Processamento e MP4 ficam no dispositivo.
 - [ ] Testar consentimento, espaço, cache, cancelamento, retomada e novo download.
 - [ ] Testar WebGPU e WebCodecs/H.264 em Android, iOS/Safari compatível, Chrome/Edge, notebooks e desktops físicos.
 - [ ] Medir tempo, memória, falhas GPU, estabilidade, bateria/aquecimento e exportação MP4.
 - [ ] Confirmar que dispositivos incompatíveis recebem explicação e só abrem IMA Video mediante ação explícita e aviso de privacidade.
-- O teste inicial de disponibilidade não garante que a memória do aparelho seja suficiente. Não prometer funcionamento em todo celular/PC.
+- Não prometer funcionamento em todo celular/PC; a memória disponível varia por dispositivo.
 
 ## Sicoob e mensalidades
 
-- O plano comercial desejado é MAX AI Completo por R$ 180/30 dias, incluindo programação e geração de vídeo.
-- [ ] Confirmar conta Sicoob PJ elegível e contratação/adesão ao Pix Automático no Internet Banking Empresarial.
-- [ ] Para o início manual: criar um contrato no Internet Banking Sicoob para cada cliente, gerar QR Code/Pix Copia e Cola e enviar ao cliente para consentimento.
-- [ ] Conferir a liquidação diretamente no Internet Banking e só então ativar/renovar 30 dias no painel Owner.
-- [ ] Para automatizar a MAX AI: escolher API Pix Recebimentos ou CNAB 750 conforme o canal liberado ao cooperado; obter os layouts/contratos oficiais correspondentes.
-- [ ] Implementar conciliação idempotente, assinatura/segurança de eventos e atualização de plano apenas após liquidação confirmada.
-- [ ] Depois de homologar, configurar secrets de Production e validar cobrança controlada.
-- Até o checkout automático da MAX AI estar integrado, não mostrar como disponível no Cliente e não declarar cobrança automática ativa.
+- [x] Formulário bancário exclusivo do Owner: agência/cooperativa e número da conta; chave Pix opcional; sem CNPJ e sem razão social.
+- [x] Dados bancários cifrados no backend com AES-256-GCM; app Cliente não recebe agência, conta ou chave Pix.
+- [ ] Confirmar elegibilidade da conta e habilitação do Pix Automático/API junto à cooperativa Sicoob.
+- [ ] Escolher o canal oficial liberado (API Pix Recebimentos ou CNAB 750) e obter contratos, credenciais, certificado/mTLS e escopos necessários.
+- [ ] Implementar integração real de cobrança, confirmação de liquidação, webhook/importação CNAB e conciliação idempotente.
+- [ ] Homologar cobrança controlada no ambiente de teste antes de ativar checkout.
+- Até a homologação, o backend mantém `SICOOB_PIX_NOT_READY` e os botões de assinatura permanecem indisponíveis. Não ativar plano com base apenas em captura de tela do pagador.
 
-## Produção, autenticação e qualidade
+## Documentos e lançamento
 
-- [ ] Obter deployment Production READY da API (o registro atual de Production está em ERROR).
-- [ ] Configurar Supabase Auth e armazenamento persistente no ambiente Production.
-- [ ] Configurar VITE_API_BASE_URL, VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no build Production do Cliente; hoje as variáveis Production do Pages não estão configuradas.
-- [ ] Validar CORS do Cliente e do Owner protegido por Access, redirects de autenticação e recuperação de conta.
-- [ ] Testar cadastro público como cliente, primeiro login, suspensão, expiração de trial, plano pago e separação de dados.
-- [ ] Executar suíte completa, smoke tests, auditoria de dependências e testes de segurança.
-- [ ] Validar termos, política de privacidade, suporte, cobrança e política de uso justo.
+- [ ] Concluir termos de uso, política de privacidade, suporte, reembolso/cancelamento e política de uso justo.
+- [ ] Revisar preços, franquias, validade e apresentação comercial dos planos.
+- [ ] Fazer auditoria de segurança e dependências final.
+- [ ] Não mesclar o PR Draft nem publicar em Production até que os bloqueadores acima sejam verificados.
 
 ## Critério de liberação
 

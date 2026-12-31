@@ -2,7 +2,7 @@ const CACHE = 'tavunor-ai-owner-v9';
 const SHELL = [
   './',
   './manifest.webmanifest',
-  './brand-banner.webp', './brand-preview.svg',
+   './apple-touch-icon.png', './brand-banner.webp', './brand-preview.svg',
   './icon.svg',
   './logo-max-ia.svg'
 ];

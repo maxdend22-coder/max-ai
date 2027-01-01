@@ -71,6 +71,14 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: npm run build
+      - name: Validar build isolado do Cliente e da API Netlify
+        run: npm run build:netlify
+      - name: Validar inicialização do entrypoint Netlify sem credenciais de produção
+        env:
+          NETLIFY: "true"
+          NODE_ENV: production
+          AUTH_PROVIDER: supabase
+        run: node --input-type=module -e "await import('./netlify/server/index.mjs'); console.log('Netlify Server entrypoint carregado.');"
       - name: Smoke test da API de Produção
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/local-ai-engines'
         env:

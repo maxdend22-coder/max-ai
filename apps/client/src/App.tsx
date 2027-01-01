@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 
 type Session = { uid: string; email: string; token?: string; demo?: boolean };
-type Project = { projectId: string; title: string; style?: string; targetDurationSeconds: number; status: string; progress: number; videoUrl?: string; providerWarning?: string; errorMessage?: string; createdAt: number };
+type Project = { projectId: string; title: string; style?: string; targetDurationSeconds: number; status: string; progress: number; videoUrl?: string; externalUrl?: string; provider?: string; providerWarning?: string; errorMessage?: string; createdAt: number };
+type ImaVideoModel = { id: string; name: string; priceLabel: string };
+type ImaVideoStatus = { connected: boolean; freeVideoModels: ImaVideoModel[]; billing?: 'zero-cost-only'; canvasReady?: boolean };
 type SoftwareFile = { path: string; content: string };
 type SoftwareProject = { projectId: string; title: string; projectType: 'website' | 'saas' | 'app'; summary: string; architecture: string[]; steps: Array<{ title: string; description: string }>; files?: SoftwareFile[]; fileCount?: number; runInstructions: string[]; deployInstructions: string[]; limitations: string[]; generationMode: string; createdAt: number };
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -97,7 +99,9 @@ export default function App() {
   const [recoveryEmailSent, setRecoveryEmailSent] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
-  const [view, setView] = useState<'chat' | 'video' | 'software' | 'memory' | 'plans'>('chat');
+  const [view, setView] = useState<'chat' | 'video' | 'software' | 'memory' | 'plans'>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'video' ? 'video' : 'chat'
+  );
   const [billing, setBilling] = useState<any>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatSessions, setChatSessions] = useState<ChatSessionMeta[]>([]);
@@ -114,6 +118,11 @@ export default function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [projects, setProjects] = useState<Project[]>([]);
+  const [imaStatus, setImaStatus] = useState<ImaVideoStatus>({ connected: false, freeVideoModels: [] });
+  const [imaBusy, setImaBusy] = useState(false);
+  const [imaAction, setImaAction] = useState<'connect' | 'generate' | ''>('');
+  const [imaNotice, setImaNotice] = useState('');
+  const [selectedImaModelId, setSelectedImaModelId] = useState('');
   const [title, setTitle] = useState('');
   const [prompt, setPrompt] = useState('');
   const [videoStyle, setVideoStyle] = useState('cinematic');
@@ -151,6 +160,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const imaResult = params.get('ima');
+    if (imaResult) {
+      setView('video');
+      setImaNotice(imaResult === 'connected' ? 'Conta IMA conectada. Consultando os modelos de vídeo com custo zero.' : 'Não foi possível concluir a conexão IMA. Tente novamente pelo Estúdio de vídeos.');
+      params.delete('ima');
+      const query = params.toString();
+      window.history.replaceState({}, document.title, query ? `${window.location.pathname}?${query}` : window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'ar-SA' ? 'rtl' : 'ltr';
     try {
@@ -173,7 +194,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((cfg) => {
         if (cfg?.brand?.name) setBrand(cfg.brand);
-        setCloudVideoEnabled(Boolean(cfg?.capabilities?.video));
+        setCloudVideoEnabled(Boolean(cfg?.capabilities?.video || cfg?.capabilities?.externalVideo));
       })
       .catch(() => undefined);
   }, []);
@@ -340,18 +361,21 @@ export default function App() {
     let active = true;
     const refresh = async () => {
       try {
-        const [status, list, savedMemories, softwareList, chats, method] = await Promise.all([
+        const [status, list, savedMemories, softwareList, chats, method, ima] = await Promise.all([
           request<any>('/billing/status', session),
           request<Project[]>('/video/projects', session),
           request<any[]>('/memory', session),
           request<SoftwareProject[]>('/software/projects', session),
           request<ChatSessionMeta[]>('/chat/sessions', session),
           request<any>('/billing/payment-method', session),
+          request<ImaVideoStatus>('/video/ima/status', session).catch(() => ({ connected: false, freeVideoModels: [] })),
         ]);
         if (active) {
           setBilling(status);
           setPaymentMethod(method);
           setProjects(list);
+          setImaStatus(ima);
+          setSelectedImaModelId((current) => ima.freeVideoModels?.some((model) => model.id === current) ? current : ima.freeVideoModels?.[0]?.id || '');
           setMemories(savedMemories);
           setSoftwareProjects(softwareList);
           setChatSessions(chats);
@@ -490,6 +514,67 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  async function refreshImaStatus() {
+    if (!session) return;
+    const status = await request<ImaVideoStatus>('/video/ima/status', session);
+    setImaStatus(status);
+    setSelectedImaModelId((current) => status.freeVideoModels.some((model) => model.id === current) ? current : status.freeVideoModels[0]?.id || '');
+    return status;
+  }
+
+  async function connectImaAccount() {
+    if (!session || imaBusy) return;
+    setImaBusy(true); setImaAction('connect'); setError('');
+    setImaNotice('Abrindo a autorização segura do IMA...');
+    try {
+      const result = await request<{ connected: boolean; authorizationUrl?: string }>('/integrations/ima/connect', session, { method: 'POST' });
+      if (result.authorizationUrl) { window.location.assign(result.authorizationUrl); return; }
+      const status = await refreshImaStatus();
+      setImaNotice(status?.connected ? 'Conta IMA conectada. Modelos gratuitos carregados.' : 'O IMA não retornou um endereço de autorização.');
+    } catch (e: any) { setImaNotice(''); setError(e.message || 'Não foi possível conectar ao IMA Studio.'); }
+    finally { setImaBusy(false); setImaAction(''); }
+  }
+
+  async function disconnectImaAccount() {
+    if (!session || imaBusy) return;
+    if (!window.confirm('Desconectar sua conta IMA desta conta Tavunor? Os vídeos no IMA Canvas não serão apagados.')) return;
+    setImaBusy(true); setImaAction('connect');
+    try {
+      await request('/video/ima/connection', session, { method: 'DELETE' });
+      setImaStatus({ connected: false, freeVideoModels: [] }); setSelectedImaModelId('');
+      setImaNotice('Sua conta IMA foi desconectada da Tavunor.');
+    } catch (e: any) { setError(e.message || 'Não foi possível desconectar a conta IMA.'); }
+    finally { setImaBusy(false); setImaAction(''); }
+  }
+
+  async function generateImaVideo(input: { title: string; prompt: string; style: string; aspectRatio: string; duration: number; modelId: string }) {
+    if (!session || imaBusy) return;
+    if (!imaStatus.connected) { setImaNotice('Conecte sua conta IMA antes de gerar.'); return; }
+    if (!imaStatus.freeVideoModels.some((model) => model.id === input.modelId)) { setImaNotice('Este modelo não foi confirmado como gratuito. A Tavunor bloqueou o envio.'); return; }
+    setImaBusy(true); setImaAction('generate'); setError(''); setImaNotice('Enviando a solicitação ao IMA...');
+    try {
+      const project = await request<Project>('/video/ima/projects', session, { method: 'POST', body: JSON.stringify(input) });
+      setProjects((current) => [project, ...current.filter((item) => item.projectId !== project.projectId)]);
+      setImaNotice(project.status === 'completed' ? 'Vídeo concluído e salvo no histórico desta conta.' : 'Pedido enviado. O andamento será atualizado no histórico desta conta.');
+    } catch (e: any) { setImaNotice(''); setError(e.message || 'Não foi possível gerar o vídeo pelo IMA.'); await refreshImaStatus().catch(() => undefined); }
+    finally { setImaBusy(false); setImaAction(''); }
+  }
+
+  useEffect(() => {
+    if (!session || view !== 'video') return;
+    const pending = projects.filter((project) => project.provider === 'IMA Studio • MCP' && ['queued', 'processing'].includes(project.status));
+    if (!pending.length) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      for (const project of pending) {
+        void request<Project>(`/video/ima/projects/${encodeURIComponent(project.projectId)}/status`, session)
+          .then((updated) => { if (active) setProjects((current) => current.map((item) => item.projectId === updated.projectId ? updated : item)); })
+          .catch((e: any) => { if (active) setImaNotice(e.message || 'O vídeo continua em processamento.'); });
+      }
+    }, 12000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session, view, projects]);
 
   async function deleteVideoProject(projectId: string) {
     if (!session) return;
@@ -998,6 +1083,16 @@ export default function App() {
                 videoStyle={videoStyle}
                 setVideoStyle={setVideoStyle}
                 t={t}
+                imaConnected={imaStatus.connected}
+                imaConnecting={imaBusy && imaAction === 'connect'}
+                imaGenerating={imaBusy && imaAction === 'generate'}
+                imaModels={imaStatus.freeVideoModels}
+                selectedImaModelId={selectedImaModelId}
+                setSelectedImaModelId={setSelectedImaModelId}
+                imaNotice={imaNotice}
+                onConnectIma={connectImaAccount}
+                onDisconnectIma={disconnectImaAccount}
+                onGenerateIma={generateImaVideo}
               />
 
               <div className="panel projects-panel">
@@ -1008,8 +1103,8 @@ export default function App() {
                 {projects.length === 0 ? (
                   <div className="empty-small">
                     <Film size={26} />
-                    <p>{t('IMA videos stay at IMA')}</p>
-                    <small>{t('No automatic upload to IMA')}</small>
+                    <p>{t('Your videos appear here')}</p>
+                    <small>{t('Connect IMA and generate from this studio to save videos to this account.')}</small>
                   </div>
                 ) : (
                   projects.map((p) => (
@@ -1030,6 +1125,7 @@ export default function App() {
                       {p.providerWarning && <p className="tiny warning">{p.providerWarning}</p>}
                       {p.errorMessage && <p className="tiny error">{p.errorMessage}</p>}
                       {p.videoUrl && <><video className="project-video-preview" controls playsInline preload="metadata" src={p.videoUrl} /><button className="download-video" type="button" onClick={() => downloadProject(p)}><Download size={14} /> {t('Abrir / baixar vídeo')}</button></>}
+                      {p.externalUrl && <a className="download-video" href={p.externalUrl} target="_blank" rel="noopener noreferrer">{t('Open IMA Canvas')}</a>}
                     </article>
                   ))
                 )}
@@ -1300,7 +1396,7 @@ export default function App() {
                 <h3>Como funciona</h3>
                 <p>O teste grátis de lançamento dura cinco horas e libera as funções e franquias do Diamante. Criar conta, entrar ou consultar seu plano não inicia nem consome esse período.</p>
                 <p>As assinaturas previstas duram 30 dias. Os planos e limites serão ativados somente para os recursos efetivamente disponíveis.</p>
-                {!cloudVideoEnabled && <p>O Estúdio oferece uma solicitação gratuita por meio de um gerador externo. Isso não é geração nativa da Tavunor AI: confirme custo zero no serviço externo antes de enviar. A disponibilidade e a fila dependem desse provedor.</p>}
+                <p>Os vídeos são solicitados dentro da Tavunor AI. Cada cliente conecta a própria conta IMA; a plataforma só inicia modelos explicitamente listados com custo zero e salva o andamento no histórico desta conta. Se o IMA não apresentar modelo gratuito, a geração fica bloqueada.</p>
                 <p>As mensalidades podem ser pagas por transferência bancária para a conta Sicoob. Não há cobrança automática: o cliente transfere a cada renovação e o proprietário confirma o crédito no extrato para liberar 30 dias.</p>
               </div>
             </div>

@@ -87,6 +87,7 @@ function argsFor(tool:any,values:Record<string,unknown>) {
     else if(k.includes('prompt')||k==='description'||k==='text') args[key]=values.prompt;
     else if(k==='canvas_id'||k==='canvasid') args[key]=values.canvasId;
     else if(k==='node_id'||k==='nodeid') args[key]=values.nodeId;
+    else if(k==='node_ids'||k==='nodeids') args[key]=values.nodeIds??(values.nodeId?[values.nodeId]:[]);
     else if(k==='task_id'||k==='taskid'||k==='generation_id') args[key]=values.taskId;
     else if(k.includes('aspect')) args[key]=values.aspectRatio??'16:9';
     else if(k.includes('duration')||k==='seconds') args[key]=values.duration??5;
@@ -135,7 +136,7 @@ function freeModels(result:any):FreeModel[]{
   return out;
 }
 function findString(value:any,keys:string[]):string|undefined{let found:string|undefined;visit(value,o=>{if(found)return;for(const k of keys){if(typeof o[k]==='string'&&o[k].trim()){found=o[k].trim();return;}}});return found;}
-function findVideoUrl(value:any):string|undefined{return findStringByUrl(value,['video_url','videoUrl','download_url','downloadUrl','asset_url','assetUrl','file_url','fileUrl']);}
+function findVideoUrl(value:any):string|undefined{return findStringByUrl(value,['video_url','videoUrl','download_url','downloadUrl','asset_url','assetUrl','file_url','fileUrl','media_url','mediaUrl','output_url','outputUrl','generated_video_url','generatedVideoUrl']);}
 function findStringByUrl(value:any,keys:string[]):string|undefined{let found:string|undefined;visit(value,o=>{if(found)return;for(const k of keys)if(typeof o[k]==='string'&&/^https:\/\//i.test(o[k])){found=o[k];return;}});return found;}
 function statusOf(value:any){return (findString(value,['status','state','task_status','taskStatus'])||'').toLowerCase();}
 function idOf(value:any){return findString(value,['node_id','nodeId','task_id','taskId','generation_id','generationId','id']);}
@@ -202,8 +203,27 @@ export async function refreshImaVideoProject(uid:string,projectId:string):Promis
   try{
     await client.connect(transport);
     const result=await callTool(client,'media_task_status',{canvasId:stored.canvasId,nodeId:stored.nodeId,taskId:stored.taskId,waitSeconds:3});
-    const data=dataOf(result),videoUrl=findVideoUrl(data),status=statusOf(data),done=Boolean(videoUrl)||['completed','complete','succeeded','success','done','finished'].includes(status),failed=['failed','error','cancelled','canceled'].includes(status);
-    const updated:VideoProject={...(stored as VideoProject),status:done?'completed':failed?'failed':'processing',progress:done?100:failed?0:progressOf(data),videoUrl:videoUrl||stored.videoUrl,externalUrl:findString(data,['canvas_url','canvasUrl','share_url','shareUrl'])||stored.externalUrl,updatedAt:Date.now(),providerWarning:done&&!videoUrl?'IMA concluiu e salvou no canvas, mas não retornou URL direta do arquivo. Abra seu canvas no IMA para baixar.':failed?'IMA informou que a geração não foi concluída.':'Vídeo em processamento pela IMA.',errorMessage:failed?'A geração foi interrompida no IMA.':''};
+    const data=dataOf(result);
+    const status=statusOf(data);
+    const doneFromStatus=['completed','complete','succeeded','success','done','finished'].includes(status);
+    let videoUrl=findVideoUrl(data);
+    let externalUrl=findString(data,['canvas_url','canvasUrl','share_url','shareUrl'])||stored.externalUrl;
+    const failed=['failed','error','cancelled','canceled'].includes(status);
+    const done=Boolean(videoUrl)||doneFromStatus;
+
+    // IMA documents canvas_read as the way to retrieve full media URLs from a finished node.
+    // This reads only the node owned by this customer; failure to read its preview does not fail the job.
+    if(done&&!videoUrl&&stored.canvasId&&stored.nodeId){
+      try{
+        const canvasResult=await callTool(client,'canvas_read',{canvasId:stored.canvasId,nodeIds:[stored.nodeId]});
+        const canvasData=dataOf(canvasResult);
+        videoUrl=findVideoUrl(canvasData);
+        externalUrl=findString(canvasData,['canvas_url','canvasUrl','share_url','shareUrl'])||externalUrl;
+      }catch{
+        // Keep the completed job even if IMA does not expose a direct media URL.
+      }
+    }
+    const updated:VideoProject={...(stored as VideoProject),status:done?'completed':failed?'failed':'processing',progress:done?100:failed?0:progressOf(data),videoUrl:videoUrl||stored.videoUrl,externalUrl,updatedAt:Date.now(),providerWarning:done&&!videoUrl?'IMA concluiu e salvou no canvas, mas não retornou URL direta do arquivo. Abra o Canvas do IMA para baixar.':failed?'IMA informou que a geração não foi concluída.':'Vídeo em processamento pela IMA.',errorMessage:failed?'A geração foi interrompida no IMA.':''};
     await setRecord('videoProjects',projectId,updated as any,true);return updated;
   }finally{await client.close().catch(()=>undefined);}
 }

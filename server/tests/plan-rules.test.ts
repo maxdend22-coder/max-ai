@@ -232,7 +232,7 @@ test('gerador externo gratuito IMA fica disponível sem habilitar o motor nativo
   const video = integrations.items.find((item) => item.id === 'cloud-video');
   assert.ok(video);
   assert.equal(video.configured, true);
-  assert.equal(video.mode, 'external-free-ima');
+  assert.equal(video.mode, 'ima-oauth-zero-credit-only');
   assert.deepEqual(video.requiredEnv, []);
   assert.equal(publicPlans.TRIAL.videoMaxSeconds, 0);
   assert.equal(env.maxAiVideoEnabled, false);

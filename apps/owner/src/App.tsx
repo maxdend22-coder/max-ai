@@ -322,12 +322,12 @@ export default function App() {
     setSession(null); setData(null); setUsers([]); setError(''); setNotice('');
   }
 
-  const sicoobAccountComplete = Boolean(
-    receivingAccount.agency.trim()
-    && receivingAccount.accountNumber.trim()
-    && receivingAccount.accountHolderName.trim()
+  const sicoobBankAccountPresent = Boolean(receivingAccount.agency.trim() && receivingAccount.accountNumber.trim());
+  const sicoobAccountHolderComplete = Boolean(
+    receivingAccount.accountHolderName.trim()
     && [11, 14].includes(receivingAccount.accountHolderDocument.replace(/\D/g, '').length)
   );
+  const sicoobAccountComplete = sicoobBankAccountPresent && sicoobAccountHolderComplete;
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -558,8 +558,8 @@ export default function App() {
                     <b>CONECTAR MINHA CONTA · SICOOB</b>
                     <small>Centralize aqui os dados da sua empresa, a habilitação bancária e o estado da integração.</small>
                   </div>
-                  <span className={receivingAccount.connected ? 'state completed' : sicoobAccountComplete ? 'state proof_sent' : 'state rejected'}>
-                    {receivingAccount.connected ? 'Conexão técnica validada' : sicoobAccountComplete ? 'Conta cadastrada • API pendente' : 'Cadastro incompleto'}
+                  <span className={receivingAccount.connected ? 'state completed' : sicoobAccountComplete ? 'state proof_sent' : sicoobBankAccountPresent ? 'state proof_sent' : 'state rejected'}>
+                    {receivingAccount.connected ? 'Conexão técnica validada' : sicoobAccountComplete ? 'Pronta para TED manual' : sicoobBankAccountPresent ? 'Agência e conta salvas • falta titular' : 'Cadastro incompleto'}
                   </span>
                 </div>
 
@@ -572,7 +572,7 @@ export default function App() {
                   <article className={sicoobAccountComplete ? 'sicoob-progress done' : 'sicoob-progress current'}>
                     <span>ETAPA 01</span>
                     <b>Dados completos da conta</b>
-                    <small>{sicoobAccountComplete ? 'Agência, conta e titular cadastrados.' : 'Informe agência, conta, nome e CPF/CNPJ do titular.'}</small>
+                    <small>{sicoobAccountComplete ? 'Agência, conta e titular cadastrados.' : sicoobBankAccountPresent ? 'Agência e conta já estão salvas. Complete somente nome e CPF/CNPJ do titular.' : 'Informe agência, conta, nome e CPF/CNPJ do titular.'}</small>
                   </article>
                   <article className={sicoobAccountComplete ? 'sicoob-progress done' : 'sicoob-progress'}>
                     <span>ETAPA 02</span>
@@ -586,7 +586,7 @@ export default function App() {
                   </article>
                 </div>
 
-                <p className="tiny muted">Esta área é exclusiva do Painel do Proprietário. Os dados do titular e da conta ficam criptografados no backend. A Tavunor AI não recebe senha bancária. Para este método, não é necessário cadastrar chave Pix, número de celular, Client ID, certificado digital ou API bancária.</p>
+                <p className="tiny muted">Esta área é exclusiva do Painel do Proprietário. Os dados do titular e da conta ficam criptografados no backend. {sicoobBankAccountPresent ? 'A agência e a conta que você já cadastrou serão preservadas; não precisa digitá-las novamente. Complete apenas o nome e o CPF/CNPJ do titular abaixo.' : 'Preencha os quatro campos para cadastrar a conta recebedora.'} A Tavunor AI não recebe senha bancária. Para este método, não é necessário cadastrar chave Pix, número de celular, Client ID, certificado digital ou API bancária.</p>
                 <div className="sicoob-fields-grid">
                   <label>Agência / cooperativa Sicoob
                     <input required maxLength={20} value={receivingAccount.agency} onChange={(e) => updateReceivingAccount({ agency: e.target.value })} placeholder="Código da agência" />
@@ -605,7 +605,7 @@ export default function App() {
                 </div>
                 <div className="sicoob-action-row">
                   <button type="button" className="primary" disabled={saving} onClick={() => void saveReceivingAccount()}>
-                    <Banknote size={16} /> {saving ? 'Salvando dados...' : 'Salvar conta para receber transferências'}
+                    <Banknote size={16} /> {saving ? 'Salvando dados...' : sicoobBankAccountPresent && !sicoobAccountHolderComplete ? 'Completar titular e liberar TED' : sicoobAccountComplete ? 'Atualizar cadastro da conta' : 'Salvar conta para receber transferências'}
                   </button>
                 </div>
 

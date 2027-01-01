@@ -486,14 +486,12 @@ export function getIntegrationsStatus(sicoobBankTransferReady = false) {
       },
       {
         id: 'cloud-video',
-        name: 'Geração de vídeo na nuvem',
+        name: 'Gerador de vídeos na nuvem • IMA Video gratuito',
         category: 'Geração de vídeo',
-        configured: env.maxAiVideoEnabled,
-        mode: env.maxAiVideoEnabled ? 'cloud-provider-enabled' : 'awaiting-owner-billing',
-        requiredEnv: ['Créditos Cloudflare AI Gateway e forma de pagamento do proprietário', 'MAX_AI_VIDEO_ENABLED=true (backend após ativação)'],
-        note: env.maxAiVideoEnabled
-          ? 'Geração em nuvem habilitada no backend, sem download de modelos ou chaves por cliente.'
-          : 'Integração de vídeo permanece independente e bloqueada até o proprietário provisionar créditos. Isso não bloqueia planos, transferências bancárias nem assinaturas.',
+        configured: true,
+        mode: 'external-free-ima',
+        requiredEnv: [],
+        note: 'O Estúdio da Tavunor AI abre o modo gratuito IMA Video em uma nova aba e copia o prompt. O IMA anuncia geração sem cartão, assinatura ou cobrança e sem limite diário; pode haver fila. Modelos premium do site externo usam créditos e não devem ser selecionados. A geração e o download acontecem no IMA, não no backend da Tavunor.',
       },
       {
         id: 'sicoob-bank-transfer',
@@ -526,12 +524,13 @@ export async function getPublicConfig() {
     trial: { hours: env.freeTrialHours, videoMaxSeconds: env.maxAiVideoEnabled ? env.freeTrialVideoMaxSeconds : 0 },
     paid: { priceBRL: env.paidPriceBrl, durationHours: env.paidPlanDurationHours, videoMaxSeconds: env.maxAiVideoEnabled ? env.paidVideoMaxSeconds : 0 },
     launchOffer: { enabled: true, hours: env.freeTrialHours, requiresPaymentMethod: false, limits: { interactions: null, videos: null, projects: null } },
-    videoMode: env.maxAiVideoEnabled ? 'cloud-ltx-2-3-fast' : 'cloud-provider-awaiting-owner-billing',
+    videoMode: env.maxAiVideoEnabled ? 'cloud-ltx-2-3-fast' : 'external-free-ima',
     aiMode: env.maxAiInferenceUrl && env.maxAiInferenceToken ? 'cloud-server' : 'cloud-not-configured',
     capabilities: {
       chat: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
       programming: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
       video: env.maxAiVideoEnabled,
+      externalVideo: true,
     },
   };
 }

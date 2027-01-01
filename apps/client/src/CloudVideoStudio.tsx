@@ -43,6 +43,17 @@ export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, v
     }
   }
 
+  function openImaVideo() {
+    if (prompt.trim().length < 8) return;
+    // Open synchronously from the click so the browser does not block the new tab.
+    window.open(IMA_VIDEO_URL, '_blank', 'noopener,noreferrer');
+    void navigator.clipboard.writeText(preparedPrompt).then(() => {
+      setNotice(t('IMA opened and prompt copied'));
+    }).catch(() => {
+      setNotice(t('IMA opened; copy prompt manually'));
+    });
+  }
+
   return (
     <section className="panel video-studio">
       <div className="panel-heading">
@@ -92,18 +103,14 @@ export default function CloudVideoStudio({ title, setTitle, prompt, setPrompt, v
         <button type="button" className="secondary" onClick={copyPrompt} disabled={prompt.trim().length < 8}>
           <Clipboard size={16} /> {t('Copy prompt')}
         </button>
-        <a
-          className={`primary ${prompt.trim().length < 8 ? 'disabled' : ''}`}
-          href={IMA_VIDEO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-disabled={prompt.trim().length < 8}
-          onClick={(event) => {
-            if (prompt.trim().length < 8) event.preventDefault();
-          }}
+        <button
+          type="button"
+          className="primary"
+          disabled={prompt.trim().length < 8}
+          onClick={openImaVideo}
         >
           <ExternalLink size={16} /> {t('Open IMA Video')}
-        </a>
+        </button>
       </div>
 
       {notice && <div className="tiny muted" role="status">{notice}</div>}

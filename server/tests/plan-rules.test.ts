@@ -227,6 +227,17 @@ test('limite de geração de vídeo na nuvem é um clipe de até dois segundos',
   assert.equal(publicPlans.DIAMOND.videoMaxSeconds, env.maxAiVideoEnabled ? 2 : 0);
 });
 
+test('gerador externo gratuito IMA fica disponível sem habilitar o motor nativo pago', () => {
+  const integrations = getIntegrationsStatus(false);
+  const video = integrations.items.find((item) => item.id === 'cloud-video');
+  assert.ok(video);
+  assert.equal(video.configured, true);
+  assert.equal(video.mode, 'external-free-ima');
+  assert.deepEqual(video.requiredEnv, []);
+  assert.equal(publicPlans.TRIAL.videoMaxSeconds, 0);
+  assert.equal(env.maxAiVideoEnabled, false);
+});
+
 test('assinatura paga não libera vídeo cloud enquanto o proprietário não provisionar créditos', async () => {
   const user = { uid: `test-paid-local-video-${Date.now()}`, email: 'pago@local.invalid', role: 'client' as const };
   try {

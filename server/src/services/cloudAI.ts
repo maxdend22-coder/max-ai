@@ -59,7 +59,7 @@ export async function runCloudVideo(input: {
 }) {
   const baseUrl = env.maxAiInferenceUrl.replace(/\/+$/, '');
   if (!env.maxAiVideoEnabled) {
-    throw providerError(503, 'CLOUD_VIDEO_BILLING_REQUIRED', 'A geração de vídeo na nuvem está preparada, mas aguarda créditos de infraestrutura do proprietário. Nenhuma cobrança foi iniciada.');
+    throw providerError(503, 'CLOUD_VIDEO_BILLING_REQUIRED', 'A API nativa de vídeo está desativada para evitar cobranças de infraestrutura. Use o Estúdio de vídeos da Tavunor AI, que abre o modo gratuito IMA Video em uma nova aba.');
   }
   if (!baseUrl || !env.maxAiInferenceToken) {
     throw providerError(503, 'CLOUD_VIDEO_NOT_CONFIGURED', 'O serviço de vídeo na nuvem ainda não está configurado.');

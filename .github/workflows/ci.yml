@@ -1,23 +1,69 @@
-name: Validar e montar max IA
+name: Validar e montar Tavunor AI
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, feature/local-ai-engines]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref || github.sha }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - run: npm install
+          node-version: 24
+      - name: Regenerar lockfile respeitando overrides de segurança
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --force
+          npm install
+      - name: Verificar versões dos motores desktop opcionais
+        run: npm ls electron electron-builder --all || true
+      - name: Diagnosticar dependências vulneráveis
+        shell: bash
+        run: |
+          npm audit --json > /tmp/max-ai-npm-audit.json || true
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('/tmp/max-ai-npm-audit.json', 'utf8'));
+          const entries = Object.entries(report.vulnerabilities || {}).map(([name, item]) => ({
+            name,
+            severity: item.severity,
+            direct: item.isDirect,
+            range: item.range,
+            fixAvailable: item.fixAvailable,
+            via: (item.via || []).map((entry) => typeof entry === 'string' ? entry : {
+              name: entry.name,
+              title: entry.title,
+              range: entry.range,
+              url: entry.url,
+            }),
+          }));
+          console.log(JSON.stringify({
+            metadata: report.metadata?.vulnerabilities || {},
+            vulnerabilities: entries,
+          }, null, 2));
+          NODE
+      - name: Sincronizar package-lock para npm ci no Cloudflare
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: sincronizar package-lock dos workspaces"
+            git push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi
       - run: npm test
-      - name: Compilar aplicativos Cliente e Proprietário
+      - name: Compilar Cliente, console interno e API para validação
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
@@ -25,19 +71,84 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: npm run build
-      - name: Empacotar aplicativo Cliente e Proprietário
+      - name: Smoke test da API de Produção
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/local-ai-engines'
+        env:
+          API_BASE_URL: https://max-ai-api-jarvis-a327.vercel.app
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const base = process.env.API_BASE_URL.replace(/\/$/, '');
+          const healthResponse = await fetch(`${base}/health`, { signal: AbortSignal.timeout(15000) });
+          assert.equal(healthResponse.status, 200, 'API /health precisa responder HTTP 200');
+          const health = await healthResponse.json();
+          assert.equal(health.ok, true, 'API não declarou estado saudável');
+          assert.equal(health.capabilities?.chat, true, 'Chat precisa estar disponível');
+          assert.equal(health.capabilities?.programming, true, 'Programação precisa estar disponível');
+          assert.equal(health.capabilities?.video, false, 'Vídeo não deve ser anunciado sem provedor habilitado');
+          const configResponse = await fetch(`${base}/api/public-config`, { signal: AbortSignal.timeout(15000) });
+          assert.equal(configResponse.status, 200, 'Configuração pública precisa responder HTTP 200');
+          const ownerResponse = await fetch(`${base}/api/owner/overview`, { signal: AbortSignal.timeout(15000) });
+          assert.equal(ownerResponse.status, 401, 'Painel do Proprietário precisa exigir autenticação');
+          console.log(JSON.stringify({ health: health.ok, chat: health.capabilities.chat, programming: health.capabilities.programming, video: health.capabilities.video, publicConfig: configResponse.status, ownerWithoutSession: ownerResponse.status }, null, 2));
+          NODE
+      - name: Empacotar somente o aplicativo Cliente para distribuição pública
         run: |
           mkdir -p release
           cd apps/client && zip -r ../../release/max-ia-cliente-pwa-web.zip dist README-APP.txt
-          cd ../../apps/owner && zip -r ../../release/max-ia-proprietario-pwa-web.zip dist README-APP.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: max-ia-pwa-apps
-          path: release/*.zip
+          name: max-ai-client-pwa
+          path: release/max-ia-cliente-pwa-web.zip
           if-no-files-found: error
       - name: Criar release no GitHub quando houver tag v*
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: release/*.zip
+          files: release/max-ia-cliente-pwa-web.zip
+
+  cleanup-legacy-artifacts:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/local-ai-engines'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Remover apenas pacotes antigos que podem conter o painel do proprietário
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const legacyNames = new Set([
+              'max-ia-pwa-apps',
+              'max-ai-local-windows-installer'
+            ]);
+            const artifacts = [];
+            for (let page = 1; ; page += 1) {
+              const { data } = await github.rest.actions.listArtifactsForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                per_page: 100,
+                page
+              });
+              artifacts.push(...data.artifacts);
+              if (data.artifacts.length < 100) break;
+            }
+            const legacy = artifacts.filter((artifact) => legacyNames.has(artifact.name));
+            core.info(`Encontrados ${legacy.length} artefatos legados.`);
+            for (let i = 0; i < legacy.length; i += 10) {
+              const batch = legacy.slice(i, i + 10);
+              const results = await Promise.allSettled(batch.map((artifact) =>
+                github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: artifact.id
+                })
+              ));
+              results.forEach((result, index) => {
+                if (result.status === 'fulfilled') {
+                  core.info(`Excluído: ${batch[index].name} (ID ${batch[index].id})`);
+                } else {
+                  core.warning(`Falha ao excluir ID ${batch[index].id}: ${result.reason}`);
+                }
+              });
+            }

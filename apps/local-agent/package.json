@@ -1,0 +1,53 @@
+{
+  "name": "@max-ia/local-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agente local complementar da MAX AI para motores de IA no computador do cliente.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "check": "node --check src/server.mjs && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/renderer.js",
+    "test": "node --test",
+    "desktop:dev": "electron .",
+    "desktop:build:win": "electron-builder --win nsis --x64"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "desktop/main.cjs",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "27.0.0-alpha.18"
+  },
+  "build": {
+    "appId": "com.maxai.localagent",
+    "productName": "MAX AI Local",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "desktop/**/*",
+      "workflows/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

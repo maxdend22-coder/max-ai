@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Tavunor AI">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06182f"/><stop offset="1" stop-color="#0b2b50"/></linearGradient>
+<linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4c7fb7"/><stop offset=".48" stop-color="#2e6097"/><stop offset="1" stop-color="#173b6b"/></linearGradient>
+<linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4b77a8"/><stop offset="1" stop-color="#315c8b"/></linearGradient>
+<pattern id="lines" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(-42)"><path d="M0 0V20" stroke="#35618e" stroke-width="1" opacity=".38"/></pattern>
+</defs>
+<rect width="512" height="512" rx="92" fill="url(#bg)"/><rect width="512" height="512" rx="92" fill="url(#lines)"/>
+<path d="M124 116H420L380 176H280L220 372L158 396L206 176H88Z" fill="url(#t)"/>
+<path d="M124 116H420L380 176H280L296 146H148L120 176H88Z" fill="url(#cap)"/>
+<path d="M280 176H380L220 372L158 396L206 176Z" fill="#102f58" opacity=".28"/><path d="M206 176L158 396" stroke="#6992bd" stroke-width="2" opacity=".24"/>
+</svg>

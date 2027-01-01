@@ -1,44 +1,54 @@
 import { randomUUID } from 'node:crypto';
-import { env } from '../config/env.js';
-import { setRecord, listUserProjects } from '../store.js';
-import { assertModeAccess } from './subscription.js';
+import { listUserProjects, setRecord } from '../store.js';
 import type { AuthUser } from '../types.js';
+import { runCloudVideo } from './cloudAI.js';
+
+export type CloudVideoProject = {
+  projectId: string;
+  uid: string;
+  title: string;
+  prompt: string;
+  style: string;
+  targetDurationSeconds: number;
+  status: 'completed';
+  progress: 100;
+  provider: string;
+  videoUrl: string;
+  resolution: string;
+  createdAt: number;
+  updatedAt: number;
+};
 
 export async function createVideoProject(user: AuthUser, input: {
-  title?: string; prompt?: string; style?: string; targetDurationSeconds?: number;
-}) {
-  const title = String(input.title || '').trim().slice(0, 120);
-  const prompt = String(input.prompt || '').trim().slice(0, 12000);
-  const duration = Number(input.targetDurationSeconds || 60);
-  if (!title || !prompt) throw Object.assign(new Error('Informe o título e a descrição do vídeo.'), { status: 400, code: 'INVALID_VIDEO_INPUT' });
-  if (!Number.isInteger(duration) || duration < 5 || duration > 86400) {
-    throw Object.assign(new Error('A duração deve ser um número inteiro entre 5 segundos e 24 horas.'), { status: 400, code: 'INVALID_VIDEO_DURATION' });
+  title?: string; prompt?: string; style?: string; targetDurationSeconds?: number; aspectRatio?: string;
+}): Promise<CloudVideoProject> {
+  const title = String(input.title || 'Meu vídeo').trim().slice(0, 100) || 'Meu vídeo';
+  const prompt = String(input.prompt || '').trim().slice(0, 8000);
+  if (prompt.length < 8) {
+    throw Object.assign(new Error('Descreva o vídeo com pelo menos 8 caracteres.'), {
+      status: 400, code: 'VIDEO_PROMPT_TOO_SHORT',
+    });
   }
-  const state = await assertModeAccess(user, 'video');
-  if (env.videoProviderMode === 'mock' && duration > env.mockVideoMaxSeconds) {
-    throw Object.assign(new Error(`O modo de demonstração só aceita vídeos de até ${env.mockVideoMaxSeconds} segundos. Configure um provedor real para testes maiores.`), { status: 400, code: 'MOCK_DURATION_LIMIT' });
-  }
-  const maxSeconds = user.role === 'owner' ? 86400 : state.plan.videoMaxSeconds;
-  if (duration > maxSeconds) {
-    throw Object.assign(new Error(`Seu plano permite vídeos de até ${Math.floor(maxSeconds / 60)} minutos.`), { status: 402, code: 'VIDEO_DURATION_LIMIT' });
-  }
-
-  const projectId = randomUUID();
-  const segmentSeconds = env.videoSegmentSeconds;
-  const segmentCount = Math.ceil(duration / segmentSeconds);
-  const providerConfigured = env.videoProviderMode !== 'disabled';
-  const project = {
-    projectId, uid: user.uid, email: user.email,
-    title, prompt, style: input.style || 'cinematic',
-    targetDurationSeconds: duration, segmentSeconds, segmentCount,
-    status: providerConfigured ? 'queued' : 'waiting_provider',
-    progress: 0, createdAt: Date.now(), updatedAt: Date.now(),
-    providerMode: env.videoProviderMode,
-    providerWarning: providerConfigured
-      ? (env.videoProviderMode === 'mock' ? 'Modo de teste: será criado um vídeo sintético, sem conteúdo gerado por IA.' : null)
-      : 'O projeto foi salvo. Para iniciar a geração real, configure um provedor de vídeo e reinicie o worker.',
+  const duration = Math.max(1, Math.min(2, Math.floor(Number(input.targetDurationSeconds) || 2)));
+  const style = String(input.style || 'cinematic').trim().slice(0, 40);
+  const generated = await runCloudVideo({ prompt, duration, aspectRatio: input.aspectRatio });
+  const now = Date.now();
+  const project: CloudVideoProject = {
+    projectId: randomUUID(),
+    uid: user.uid,
+    title,
+    prompt,
+    style,
+    targetDurationSeconds: generated.duration,
+    status: 'completed',
+    progress: 100,
+    provider: generated.provider,
+    videoUrl: generated.videoUrl,
+    resolution: generated.resolution,
+    createdAt: now,
+    updatedAt: now,
   };
-  await setRecord('videoProjects', projectId, project, false);
+  await setRecord('videoProjects', project.projectId, project as any, false);
   return project;
 }
 

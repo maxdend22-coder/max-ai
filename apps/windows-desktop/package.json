@@ -1,0 +1,12 @@
+{
+  "name": "tavunor-ai-windows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicativo Windows da Tavunor AI usando a plataforma em nuvem.",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

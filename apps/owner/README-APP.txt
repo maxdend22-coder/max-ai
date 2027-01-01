@@ -1,13 +1,9 @@
-max IA — painel do Proprietário
+Tavunor AI — Console privado do Proprietário
 
-A logo oficial max IA está aplicada à tela de acesso, à navegação e ao ícone de instalação.
+Este painel é exclusivamente administrativo e não faz parte do produto público Tavunor AI Cliente.
 
-Painel separado para consultar contas, analisar pagamentos, ver projetos de vídeo e acompanhar sites, SaaS e aplicativos criados pelos clientes.
+NUNCA publicar apps/owner/dist em hospedagem pública, GitHub Release ou artefato de distribuição do Cliente. Nunca entregar o bundle a clientes.
 
-Para instalar como PWA:
-1. Gere o build de produção e publique apps/owner/dist em HTTPS, em endereço separado do cliente.
-2. Configure VITE_API_BASE_URL e VITE_FIREBASE_* antes do build.
-3. Cadastre o e-mail de proprietário em OWNER_EMAILS no backend.
-4. Abra a URL HTTPS no Chrome e escolha “Instalar aplicativo”.
+O projeto Cloudflare do Proprietário permanece separado do Cliente e protegido pelo Cloudflare Access. O backend também exige autenticação e a allowlist OWNER_EMAILS para conceder acesso administrativo.
 
-O pacote de código-fonte não é um APK nem um instalador .exe. Depende da API e das credenciais Firebase em produção.
+O aplicativo pode ser instalado pelo endereço HTTPS privado do Proprietário. As novas versões são sinalizadas no painel por um aviso de atualização.

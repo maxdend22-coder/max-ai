@@ -1,40 +1,25 @@
-# max IA — plataforma completa (v1.1.0)
+# Tavunor AI — plataforma de inteligência artificial
 
-![Logo oficial max IA](branding/logo-max-ia-original.webp)
+A Tavunor AI possui duas áreas com níveis de acesso separados:
 
-A logo oficial enviada pelo proprietário está integrada ao ícone instalável, favicon, tela de login e identidade visual dos PWAs Cliente e Proprietário.
+- **Aplicativo Cliente (`apps/client`):** produto público, distribuído como PWA instalável por HTTPS.
+- **Console do Proprietário (`apps/owner`):** painel administrativo privado, protegido pelo Cloudflare Access e pela autenticação/autorização do backend. Não é distribuído a clientes e não entra em Releases públicos.
 
-Projeto preservado e evoluído a partir do material original em `docs/original/`. A arquitetura separa:
+O repositório contém também a API e a documentação. Ele deve permanecer **privado**. Os clientes acessam o aplicativo pelo endereço HTTPS da Tavunor AI, sem precisar entrar no GitHub ou baixar o código-fonte.
 
-- `apps/client`: aplicativo/PWA dos clientes (Chat IA + Voz, Histórico persistente, Estúdio de Vídeos, Fábrica de Projetos com editor/prévia/ZIP, Memória autorizada e Planos);
-- `apps/owner`: painel administrativo/PWA exclusivo do proprietário (Visão geral, Usuários/Permissões/Planos, Pagamentos Pix, Projetos com exportação ZIP/MP4, Status de Integrações e Identidade da Marca);
-- `server`: API Express 5, autenticação Firebase Admin, regras de plano, rate limiting, worker de vídeo, construtor de software e modo opcional de porta única (`SERVE_STATIC=true`, `EMBEDDED_WORKER=true`) para Replit;
-- `docs`: arquitetura, deploy genérico, deploy no Replit (`docs/REPLIT_DEPLOY.md`), contrato do provedor de vídeo e pendências pré-lançamento.
+## Recursos e estado atual
 
-## Novidades da versão 1.1.0
+- Chat e programação usam a API de nuvem da Tavunor AI. O backend encaminha as solicitações ao Worker de inferência privado; o Cliente não recebe tokens de acesso ao provedor.
+- A Fábrica de Projetos permite criar, persistir, pré-visualizar e exportar projetos de software. A exportação ZIP e os fluxos de execução ainda precisam de homologação em dispositivos reais.
+- O Estúdio de Vídeo é integrado ao IMA Studio por MCP e OAuth individual. Cada cliente conecta a própria conta IMA; credenciais e tokens ficam criptografados no backend e vinculados ao UID do cliente. A Tavunor só permite selecionar modelos que a API IMA informe explicitamente como custo zero e bloqueia a geração quando não consegue confirmar esse custo. O andamento e a mídia final são recuperados da tarefa/Canvas da própria conta do cliente quando o IMA disponibiliza esses dados.
+- A integração IMA depende de autorização e elegibilidade da conta do cliente. A Tavunor não garante modelos gratuitos, créditos, fila, velocidade, disponibilidade nem direitos comerciais que o fornecedor não confirme. Uma conta IMA real ainda precisa ser usada para homologar o fluxo completo.
+- O sistema de atualização dos PWAs avisa quando uma nova versão está disponível e permite aplicar a atualização pelo próprio aplicativo.
+- A autenticação usa Supabase Auth; a permissão do Console do Proprietário é validada no backend por meio da allowlist privada `OWNER_EMAILS`.
+- A API e o banco são separados dos frontends. Segredos ficam somente no ambiente de backend; nunca inclua segredos em `VITE_*`, no Cliente ou no repositório.
 
-- **Comandos por voz reais** via Web Speech API (`pt-BR`) e leitura de respostas em voz alta (`SpeechSynthesis`).
-- **Histórico persistente de conversas** salvo no backend (`/api/chat/sessions`).
-- **Fábrica de Projetos aprimorada**: filtro de projetos, editor de arquivos com salvamento no backend, prévia ao vivo em `iframe` isolado, cópia rápida de código, exclusão de projetos e exportação completa em ZIP.
-- **Estúdio de Vídeos aprimorado**: seleção de estilo visual, exclusão de projetos e fallback seguro do FFmpeg no modo `mock`.
-- **Painel do Proprietário completo**: gestão de usuários/papéis (`client`/`owner`), suspensão/reativação de contas, ativação/alteração manual de planos (`VIDEO_PRO`, `TRIAL`, `FREE_EXPIRED`), download direto de ZIP/MP4 e painel de **Integrações** (diagnóstico sem expor segredos).
-- **Segurança reforçada**: rate limiting nas rotas de IA/fábrica/vídeo/cobrança, trava de escrita concorrente no armazenamento local JSON e regras/índices do Firestore atualizados (`appConfig`, `softwareProjects`, `chatSessions`).
-- **Pronto para Replit**: arquivos `.replit`, `replit.nix` e scripts `npm run build:replit` / `npm run start:replit`.
-- **Correções de compilação TypeScript**: adição de `vite-env.d.ts` nos dois frontends e correção de tipagem do Firebase Auth.
+## Desenvolvimento
 
-## Regras comerciais configuradas
-
-| Regra | Padrão |
-|---|---:|
-| Teste grátis inicial | 5 horas a partir do primeiro login |
-| Vídeo máximo durante o teste | 1 hora por projeto |
-| Plano Video Pro | R$ 100 |
-| Duração da assinatura paga | 720 horas (30 dias exatos) |
-| Vídeo máximo no plano pago | 24 horas por projeto |
-| Tokens | Sem contador artificial próprio; sujeito às cotas e limites do provedor |
-| Após expirar plano pago | Volta a um novo período de teste de 5 horas |
-
-## Comandos principais
+Requisitos: Node.js 24 e npm.
 
 ```bash
 npm install
@@ -42,36 +27,24 @@ cp .env.example .env
 npm run dev
 ```
 
-Endereços locais (modo desenvolvimento):
-- Cliente: `http://localhost:5173`
-- Proprietário: `http://localhost:5174`
-- API / Saúde: `http://localhost:8080/health`
+Endereços locais:
+- Cliente: http://localhost:5173
+- Console do Proprietário: http://localhost:5174 (somente desenvolvimento)
+- API: http://localhost:8080/health
 
 Testes e build:
+
 ```bash
 npm test
 npm run build
 ```
 
-Modo porta única (Replit / HTTPS único):
-```bash
-npm run build:replit
-npm run start:replit
-```
-- Cliente: `/`
-- Proprietário: `/owner/`
-- API: `/api/*`
-- Healthcheck: `/health`
+## Publicação
 
-## Publicação e pendências externas
+- Publique somente `apps/client/dist` para distribuição pública.
+- O Console do Proprietário pode ser publicado apenas no projeto privado próprio, atrás do Cloudflare Access.
+- Nunca inclua `apps/owner/dist`, seu bundle ou seu ZIP em Releases/artefatos de distribuição do Cliente.
+- Mantenha o repositório GitHub privado. O acesso dos clientes é pelo endereço HTTPS do Aplicativo Cliente.
+- Configure API, banco e segredos exclusivamente nos ambientes de backend; nunca inclua segredos no frontend.
 
-- **Deploy no Replit:** siga [`docs/REPLIT_DEPLOY.md`](docs/REPLIT_DEPLOY.md).
-- **Deploy em VPS/Docker ou Firebase Hosting:** siga [`docs/DEPLOY.md`](docs/DEPLOY.md).
-- **Provedor real de vídeo:** siga [`docs/VIDEO_PROVIDER.md`](docs/VIDEO_PROVIDER.md).
-- **Checklist antes de vender:** consulte [`docs/PENDENCIAS_ANTES_LANCAMENTO.md`](docs/PENDENCIAS_ANTES_LANCAMENTO.md).
-
-## Segurança
-
-- Chaves secretas ficam exclusivamente no backend / Replit Secrets.
-- Nunca faça commit de `.env` ou credenciais privadas.
-- `DEV_AUTH_ENABLED=true` é bloqueado automaticamente quando `NODE_ENV=production`.
+Consulte `docs/DEPLOY.md` e `docs/PENDENCIAS_ANTES_LANCAMENTO.md` para os detalhes e critérios de liberação. Build publicado ou workflow verde não substituem homologação real de e-mail, autenticação, pagamentos, vídeo, segurança e dispositivos.

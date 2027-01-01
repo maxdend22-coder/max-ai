@@ -6,20 +6,50 @@ import { resolve, dirname } from 'node:path';
 type Data = Record<string, any>;
 type LocalDatabase = Record<string, Record<string, Data>>;
 const localFile = resolve(process.cwd(), '.data/store.json');
-const supabaseReady = Boolean(env.supabaseUrl && env.supabaseSecretKey);
+const supabaseDirectReady = Boolean(env.supabaseUrl && env.supabaseSecretKey);
+const supabaseBridgeReady = Boolean(env.supabaseUrl && env.supabaseStoreBridgeUrl && env.supabaseStoreBridgeToken);
+const supabaseReady = supabaseDirectReady || supabaseBridgeReady;
 const supabaseBase = env.supabaseUrl.replace(/\/$/, '');
 
 async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!supabaseReady) throw new Error('Supabase não configurado no backend.');
-  const response = await fetch(`${supabaseBase}/rest/v1/${path}`, {
-    ...init,
-    headers: {
-      apikey: env.supabaseSecretKey,
-      authorization: `Bearer ${env.supabaseSecretKey}`,
-      'content-type': 'application/json',
-      ...(init.headers || {}),
-    },
-  });
+  let response: Response;
+  if (supabaseDirectReady) {
+    response = await fetch(`${supabaseBase}/rest/v1/${path}`, {
+      ...init,
+      headers: {
+        apikey: env.supabaseSecretKey,
+        authorization: `Bearer ${env.supabaseSecretKey}`,
+        'content-type': 'application/json',
+        ...(init.headers || {}),
+      },
+    });
+  } else {
+    const requestHeaders = new Headers(init.headers);
+    const forwardedHeaders: Record<string, string> = {};
+    for (const name of ['prefer', 'range', 'range-unit']) {
+      const value = requestHeaders.get(name);
+      if (value) forwardedHeaders[name] = value;
+    }
+    let payload: unknown = undefined;
+    if (typeof init.body === 'string' && init.body) {
+      try { payload = JSON.parse(init.body); }
+      catch { throw new Error('Payload inválido para o canal privado do Supabase.'); }
+    }
+    response = await fetch(env.supabaseStoreBridgeUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${env.supabaseStoreBridgeToken}`,
+      },
+      body: JSON.stringify({
+        path,
+        method: String(init.method || 'GET').toUpperCase(),
+        payload,
+        headers: forwardedHeaders,
+      }),
+    });
+  }
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
     // Do not echo database credentials or raw provider responses to clients/logs.
@@ -88,6 +118,177 @@ export async function setRecord(collection: string, id: string, data: Data, merg
     const old = merge ? database[collection][id] || {} : {};
     database[collection][id] = { ...old, ...data };
     await writeLocal(database);
+  });
+}
+
+function buildNextPaidSubscription(
+  oldSubscription: Data,
+  paymentId: string,
+  durationHours: number,
+  planId: string,
+  now: number,
+): Data | null {
+  const processedPaymentIds = Array.isArray(oldSubscription.processedPaymentIds)
+    ? oldSubscription.processedPaymentIds.map(String)
+    : [];
+  if (processedPaymentIds.includes(paymentId) || oldSubscription.lastPaymentId === paymentId) return null;
+
+  const sameTier = oldSubscription.planId === planId
+    || (planId === 'DIAMOND' && oldSubscription.planId === 'VIDEO_PRO');
+  const priorExpiry = sameTier && oldSubscription.status === 'active'
+    ? Number(oldSubscription.expiresAt || 0)
+    : 0;
+  const baseTime = Math.max(now, Number.isFinite(priorExpiry) ? priorExpiry : 0);
+  return {
+    planId,
+    status: 'active',
+    startedAt: priorExpiry > now ? Number(oldSubscription.startedAt || now) : now,
+    expiresAt: baseTime + durationHours * 60 * 60 * 1000,
+    lastPaymentId: paymentId,
+    processedPaymentIds: [...processedPaymentIds, paymentId],
+    cycle: Number(oldSubscription.cycle || 0) + 1,
+    usage: { interactions: 0, videos: 0 },
+  };
+}
+
+/**
+ * Atomically activates a paid cycle once per provider payment ID.
+ * Supabase uses a Postgres RPC/unique ledger; Firestore uses a transaction;
+ * the local development store serializes writes with its process lock.
+ */
+export async function activatePaidSubscription(
+  uid: string,
+  paymentId: string,
+  durationHours: number,
+  planId = 'DIAMOND',
+): Promise<boolean> {
+  if (!uid || !paymentId || !Number.isInteger(durationHours) || durationHours < 1 || durationHours > 8760
+      || !['BRONZE','SILVER','GOLD','DIAMOND','VIDEO_PRO'].includes(planId)) {
+    throw new Error('Dados inválidos para ativar a assinatura paga.');
+  }
+
+  const normalizedPlanId = planId === 'VIDEO_PRO' ? 'DIAMOND' : planId;
+
+  if (supabaseReady) {
+    return supabaseRequest<boolean>('rpc/max_ai_activate_plan', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_uid: uid,
+        p_payment_id: paymentId,
+        p_plan_id: normalizedPlanId,
+        p_duration_hours: durationHours,
+      }),
+      headers: { prefer: 'return=representation' },
+    });
+  }
+
+  const now = Date.now();
+  const activationRecordId = 'payment_activation_' + paymentId;
+  if (firestore) {
+    const userRef = firestore.collection('users').doc(uid);
+    const activationRef = firestore.collection('integrations').doc(activationRecordId);
+    return firestore.runTransaction(async (transaction) => {
+      const [activationSnapshot, userSnapshot] = await Promise.all([
+        transaction.get(activationRef),
+        transaction.get(userRef),
+      ]);
+      if (activationSnapshot.exists) return false;
+      if (!userSnapshot.exists) throw new Error('Conta do usuário não encontrada para ativar a assinatura.');
+      const current = (userSnapshot.data() as Data)?.subscription || {};
+      const next = buildNextPaidSubscription(current, paymentId, durationHours, normalizedPlanId, now);
+      transaction.create(activationRef, { uid, paymentId, planId: normalizedPlanId, activatedAt: now });
+      if (!next) return false;
+      transaction.set(userRef, { subscription: next }, { merge: true });
+      return true;
+    });
+  }
+
+  return withLocalLock(async () => {
+    const database = await readLocal();
+    database.users ||= {};
+    database.integrations ||= {};
+    if (database.integrations[activationRecordId]) return false;
+    const user = database.users[uid];
+    if (!user) throw new Error('Conta do usuário não encontrada para ativar a assinatura.');
+    const current = user.subscription || {};
+    const next = buildNextPaidSubscription(current, paymentId, durationHours, normalizedPlanId, now);
+    database.integrations[activationRecordId] = { uid, paymentId, planId: normalizedPlanId, activatedAt: now };
+    if (next) user.subscription = next;
+    await writeLocal(database);
+    return Boolean(next);
+  });
+}
+
+export async function consumeStoredPlanUsage(
+  uid: string,
+  metric: 'interactions' | 'videos',
+  limit: number,
+  idempotencyKey: string,
+): Promise<{ allowed: boolean; duplicate?: boolean; used?: number; limit?: number; reason?: string }> {
+  if (!uid || !['interactions', 'videos'].includes(metric)
+      || !Number.isInteger(limit) || limit < 1
+      || !idempotencyKey || idempotencyKey.length > 128) {
+    throw new Error('Dados inválidos para consumir a franquia do plano.');
+  }
+
+  if (supabaseReady) {
+    return supabaseRequest<{ allowed: boolean; duplicate?: boolean; used?: number; limit?: number; reason?: string }>(
+      'rpc/max_ai_consume_usage',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          p_uid: uid,
+          p_metric: metric,
+          p_limit: limit,
+          p_idempotency_key: idempotencyKey,
+        }),
+        headers: { prefer: 'return=representation' },
+      },
+    );
+  }
+
+  const ledgerId = 'usage_' + idempotencyKey;
+  if (firestore) {
+    const userRef = firestore.collection('users').doc(uid);
+    const ledgerRef = firestore.collection('integrations').doc(ledgerId);
+    return firestore.runTransaction(async (transaction) => {
+      const [ledgerSnapshot, userSnapshot] = await Promise.all([
+        transaction.get(ledgerRef),
+        transaction.get(userRef),
+      ]);
+      if (!userSnapshot.exists) throw new Error('Conta do usuário não encontrada para consumir a franquia.');
+      const user = userSnapshot.data() as Data;
+      const subscription = user.subscription || {};
+      const usage = subscription.usage || {};
+      const used = Math.max(0, Number(usage[metric] || 0));
+      if (ledgerSnapshot.exists) return { allowed: true, duplicate: true, used, limit };
+      if (used >= limit) return { allowed: false, duplicate: false, used, limit, reason: 'PLAN_QUOTA_EXCEEDED' };
+      transaction.create(ledgerRef, { uid, metric, consumedAt: Date.now() });
+      transaction.set(userRef, {
+        subscription: { ...subscription, usage: { ...usage, [metric]: used + 1 } },
+      }, { merge: true });
+      return { allowed: true, duplicate: false, used: used + 1, limit };
+    });
+  }
+
+  return withLocalLock(async () => {
+    const database = await readLocal();
+    database.users ||= {};
+    database.integrations ||= {};
+    if (database.integrations[ledgerId]) {
+      const used = Math.max(0, Number(database.users[uid]?.subscription?.usage?.[metric] || 0));
+      return { allowed: true, duplicate: true, used, limit };
+    }
+    const user = database.users[uid];
+    if (!user) throw new Error('Conta do usuário não encontrada para consumir a franquia.');
+    const subscription = user.subscription || {};
+    const usage = subscription.usage || {};
+    const used = Math.max(0, Number(usage[metric] || 0));
+    if (used >= limit) return { allowed: false, duplicate: false, used, limit, reason: 'PLAN_QUOTA_EXCEEDED' };
+    database.integrations[ledgerId] = { uid, metric, consumedAt: Date.now() };
+    user.subscription = { ...subscription, usage: { ...usage, [metric]: used + 1 } };
+    await writeLocal(database);
+    return { allowed: true, duplicate: false, used: used + 1, limit };
   });
 }
 
@@ -194,6 +395,8 @@ export async function claimNextVideoProject(): Promise<Data | null> {
     return { id, ...records[id] };
   });
 }
+
+export function supabaseStoreReady() { return supabaseReady; }
 
 export function storeMode() {
   if (supabaseReady) return 'Supabase PostgreSQL (Brasil)';

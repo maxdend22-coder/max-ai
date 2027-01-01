@@ -1,0 +1,163 @@
+name: Tavunor AI production runtime smoke
+
+on:
+  push:
+    branches:
+      - feature/local-ai-engines
+    paths:
+      - "server/**"
+      - "apps/client/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/preview-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-runtime-smoke
+  cancel-in-progress: true
+
+jobs:
+  api-preview:
+    name: Verificar API de Produção, Auth e CORS
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Aguardar e validar API publicada
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const base = 'https://max-ai-api-jarvis-a327.vercel.app';
+          // O Cliente é público; o Owner usa hostname Pages protegido por Cloudflare Access.
+          // Os dois frontends precisam passar CORS para a API, e o backend ainda protege /api/owner/*.
+          const origins = [
+            'https://max-ai-cliente.pages.dev',
+            'https://max-ai-owner-panel.pages.dev',
+          ];
+          const deadline = Date.now() + 240_000;
+          let lastError = 'API ainda não respondeu';
+
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch(`${base}/health`, {
+                headers: { origin: origins[0] },
+                signal: AbortSignal.timeout(10_000),
+              });
+              const health = await response.json();
+              if (!response.ok || health.ok !== true) {
+                throw new Error(`health HTTP ${response.status}: ${JSON.stringify(health)}`);
+              }
+              if (health.capabilities?.chat !== true || health.capabilities?.programming !== true) {
+                throw new Error(`Chat/programação na nuvem indisponíveis: ${JSON.stringify(health.capabilities)}`);
+              }
+              if (health.capabilities?.video !== false
+                || health.videoExecution !== 'server-side-cloud-provider'
+                || health.videoMode !== 'cloud-provider-awaiting-owner-billing') {
+                throw new Error(`Estado de vídeo inesperado: ${JSON.stringify({ capabilities: health.capabilities, videoMode: health.videoMode, videoExecution: health.videoExecution })}`);
+              }
+              if (health.authProvider !== 'supabase' || health.authConfigured !== true) {
+                throw new Error(`Auth Preview não está pronto: ${JSON.stringify({
+                  authProvider: health.authProvider,
+                  authConfigured: health.authConfigured
+                })}`);
+              }
+
+              for (const origin of origins) {
+                const corsResponse = await fetch(`${base}/health`, {
+                  headers: { origin },
+                  signal: AbortSignal.timeout(10_000),
+                });
+                const allowedOrigin = corsResponse.headers.get('access-control-allow-origin');
+                const credentials = corsResponse.headers.get('access-control-allow-credentials');
+                if (!corsResponse.ok || allowedOrigin !== origin || credentials !== 'true') {
+                  throw new Error(`CORS inválido para ${origin}: status=${corsResponse.status}, allow-origin=${allowedOrigin}, credentials=${credentials}`);
+                }
+              }
+
+              const publicConfigResponse = await fetch(`${base}/api/public-config`, {
+                headers: { origin: origins[0] },
+                signal: AbortSignal.timeout(10_000),
+              });
+              const publicConfig = await publicConfigResponse.json();
+              const paidPlan = publicConfig.plans?.DIAMOND || publicConfig.plans?.VIDEO_PRO;
+              const planFeatures = Object.values(publicConfig.plans || {}).flatMap((plan) => Array.isArray(plan.features) ? plan.features : []);
+              const videoFeatures = planFeatures.filter((feature) => /vídeo|video/i.test(String(feature)));
+              if (!publicConfigResponse.ok
+                || publicConfig.paid?.priceBRL !== 180
+                || publicConfig.paid?.durationHours !== 720
+                || publicConfig.paid?.videoMaxSeconds !== 0
+                || publicConfig.trial?.hours !== 5
+                || publicConfig.trial?.videoMaxSeconds !== 0
+                || publicConfig.capabilities?.video !== false
+                || paidPlan?.priceBRL !== 180
+                || !paidPlan.allowedModes?.includes('programming')
+                || videoFeatures.length > 0) {
+                throw new Error(`Catálogo público divergente: ${JSON.stringify(publicConfig)}`);
+              }
+
+              const chatGuard = await fetch(`${base}/api/chat/sessions`, {
+                headers: { origin: origins[0] },
+                signal: AbortSignal.timeout(10_000),
+              });
+              const chatGuardBody = await chatGuard.json().catch(() => ({}));
+              if (chatGuard.status !== 401 || chatGuardBody.error !== 'AUTH_REQUIRED') {
+                throw new Error(`Sessões de chat sem autenticação: HTTP ${chatGuard.status} / ${JSON.stringify(chatGuardBody)}`);
+              }
+
+              const protectedRoutes = [
+            { path: '/api/billing/payment-method', method: 'GET' },
+            { path: '/api/billing/create-charge', method: 'POST', body: { planId: 'VIDEO_PRO' } },
+            { path: '/api/billing/submit-proof', method: 'POST', body: { paymentId: 'smoke', proofReference: 'fake' } },
+            { path: '/api/owner/integrations', method: 'GET' },
+            { path: '/api/owner/overview', method: 'GET' },
+          ];
+          for (const route of protectedRoutes) {
+            const response = await fetch(base + route.path, {
+              method: route.method,
+              headers: { origin: origins[0], 'content-type': 'application/json' },
+              ...(route.body ? { body: JSON.stringify(route.body) } : {}),
+              signal: AbortSignal.timeout(10_000),
+            });
+            const responseBody = await response.json().catch(() => ({}));
+            if (response.status !== 401 || responseBody.error !== 'AUTH_REQUIRED') {
+              throw new Error(`Rota protegida sem autenticação: ${route.method} ${route.path} retornou HTTP ${response.status} / ${JSON.stringify(responseBody)}`);
+            }
+          }
+
+          console.log('API de Produção, Supabase Auth, PostgreSQL, CORS e rotas protegidas validados.');
+              console.log(JSON.stringify({
+                service: health.service,
+                version: health.version,
+                authProvider: health.authProvider,
+                authConfigured: health.authConfigured,
+                persistentStorageConfigured: health.persistentStorageConfigured,
+                persistentStorageReachable: health.persistentStorageReachable,
+                storage: health.storage,
+                videoMode: health.videoMode,
+                videoExecution: health.videoExecution,
+                aiConfigured: health.aiConfigured,
+                plan: {
+                  priceBRL: publicConfig.paid.priceBRL,
+                  durationHours: publicConfig.paid.durationHours,
+                  trialHours: publicConfig.trial.hours,
+                  allowedModes: paidPlan.allowedModes,
+                },
+                corsOriginsVerified: origins,
+              }, null, 2));
+              if (health.persistentStorageConfigured !== true || health.persistentStorageReachable !== true) {
+                throw new Error('PostgreSQL do Supabase configurado, mas sem leitura real confirmada. Verifique SUPABASE_SECRET_KEY e a tabela max_ai_records.');
+              }
+              console.log('Leitura real no Supabase PostgreSQL confirmada.');
+              process.exit(0);
+            } catch (error) {
+              lastError = error instanceof Error ? error.message : String(error);
+              console.log(`Aguardando API de Produção: ${lastError}`);
+              await new Promise(resolve => setTimeout(resolve, 5_000));
+            }
+          }
+
+          console.error(`Falha na validação da API de Produção: ${lastError}`);
+          process.exit(1);
+          NODE

@@ -7,8 +7,8 @@ import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { env } from './config/env.js';
 import { apiRouter } from './routes/index.js';
-import { checkFfmpegAvailable } from './services/subscription.js';
-import { storeMode } from './store.js';
+import { storeMode, getRecord } from './store.js';
+import { firebaseAdminReady } from './config/firebaseAdmin.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -36,15 +36,37 @@ app.use(cors({
 
 app.use(express.json({ limit: '1mb' }));
 
-app.get('/health', (_req, res) => {
+app.get('/health', async (_req, res) => {
+  const storageMode = storeMode();
+  const persistentStorageConfigured = !storageMode.startsWith('arquivo local');
+  let persistentStorageReachable = false;
+  if (persistentStorageConfigured) {
+    try {
+      await getRecord('appConfig', 'public');
+      persistentStorageReachable = true;
+    } catch {
+      // Report readiness without leaking provider/database errors from a public endpoint.
+    }
+  }
   res.json({
     ok: true,
     service: 'max-ia-api',
     version: '1.1.0',
-    storage: storeMode(),
-    videoProviderMode: env.videoProviderMode,
-    aiConfigured: Boolean(env.geminiApiKey),
-    ffmpegAvailable: checkFfmpegAvailable(),
+    storage: storageMode,
+    persistentStorageConfigured,
+    persistentStorageReachable,
+    authProvider: env.authProvider,
+    authConfigured: env.authProvider === 'supabase'
+      ? Boolean(env.supabaseUrl && env.supabasePublishableKey)
+      : firebaseAdminReady,
+    videoMode: env.maxAiVideoEnabled ? 'cloud-ltx-2-3-fast' : 'cloud-provider-awaiting-owner-billing',
+    videoExecution: 'server-side-cloud-provider',
+    aiMode: env.maxAiInferenceUrl && env.maxAiInferenceToken ? 'cloud-server' : 'cloud-not-configured',
+    capabilities: {
+      chat: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
+      programming: Boolean(env.maxAiInferenceUrl && env.maxAiInferenceToken),
+      video: env.maxAiVideoEnabled,
+    },
     time: new Date().toISOString(),
   });
 });
@@ -58,7 +80,9 @@ if (env.serveStatic) {
   const ownerDist = resolve(process.cwd(), env.ownerDistDir);
   const clientDist = resolve(process.cwd(), env.clientDistDir);
 
-  if (existsSync(ownerDist)) {
+  // O Console Owner nunca é servido pelo servidor público em Production.
+  // O bundle administrativo só pode ser acessado em desenvolvimento local.
+  if (env.nodeEnv !== 'production' && existsSync(ownerDist)) {
     app.use('/owner', express.static(ownerDist));
     app.get(/^\/owner(\/.*)?$/, (_req, res) => {
       res.sendFile(join(ownerDist, 'index.html'));

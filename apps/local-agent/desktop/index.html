@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAX AI Local</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,Segoe UI,Arial,sans-serif;background:#080d18;color:#edf3ff}
+    *{box-sizing:border-box}body{margin:0;padding:32px;background:radial-gradient(ellipse at top,#17294a 0%,#080d18 55%)}
+    main{max-width:850px;margin:auto}.eyebrow{color:#7dd3fc;font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+    h1{font-size:32px;margin:8px 0}.muted{color:#a8b6cc;line-height:1.6}.panel{background:#111c2d;border:1px solid #293a55;border-radius:18px;padding:22px;margin-top:18px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.status{padding:16px;border-radius:12px;background:#0b1423;border:1px solid #26364f}
+    .status strong{display:block;margin-bottom:8px}.pill{font-size:12px;color:#fbbf24}.ok{color:#86efac}.bad{color:#fca5a5}
+    code{display:inline-block;background:#07101e;padding:12px 16px;border-radius:10px;font-size:25px;letter-spacing:.22em;color:#fff}
+    button{background:#2563eb;border:0;border-radius:10px;padding:11px 16px;color:white;font-weight:600;cursor:pointer}
+    .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.small{font-size:12px;color:#8fa2bd}
+    @media(max-width:650px){body{padding:18px}.grid{grid-template-columns:1fr}h1{font-size:26px}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">MAX AI · MOTOR LOCAL</div>
+  <h1>Seu computador. Suas IAs.</h1>
+  <p class="muted">Este aplicativo conecta a MAX AI aos modelos executados neste computador. Os modelos não exigem chave de API nem cobrança por chamada. O desempenho depende do hardware disponível.</p>
+  <section class="panel">
+    <div class="eyebrow">PAREAMENTO COM A MAX AI</div>
+    <p class="muted">Digite este código na opção “Conectar IA deste computador” dentro da MAX AI. Ele muda quando o aplicativo é reiniciado.</p>
+    <div class="actions"><code id="pair-code">------</code><button id="copy-code">Copiar código</button></div>
+    <p class="small">Não compartilhe o código. Ele autoriza o pareamento local.</p>
+  </section>
+  <section class="panel">
+    <div class="eyebrow">DIAGNÓSTICO</div>
+    <h2>Estado dos motores</h2>
+    <div class="grid">
+      <div class="status"><strong>Qwen · Ollama</strong><span id="chat-state" class="pill">Verificando…</span><p id="chat-detail" class="small">Motor de conversa e programação.</p></div>
+      <div class="status"><strong>Wan 2.2 · ComfyUI</strong><span id="video-state" class="pill">Verificando…</span><p id="video-detail" class="small">Fábrica local de vídeos.</p></div>
+    </div>
+    <p id="hardware" class="muted">Lendo o hardware…</p>
+    <div class="actions"><button id="refresh">Atualizar diagnóstico</button></div>
+  </section>
+  <section class="panel">
+    <div class="eyebrow">CONFIGURAÇÃO</div>
+    <p class="muted">Ollama e ComfyUI são instalados separadamente nesta versão de prévia. O aplicativo não baixa modelos grandes nem altera drivers sem autorização.</p>
+    <div class="actions">
+      <button id="ollama-docs">Instalar Ollama</button>
+      <button id="comfy-docs">Guia ComfyUI</button>
+      <button id="select-comfy">Selecionar pasta ComfyUI</button>
+      <span id="comfy-folder-state" class="small">Pasta ComfyUI não configurada</span>
+    </div>
+    <p class="small">Wan 2.2 TI2V-5B precisa de aproximadamente 17 GB em arquivos de modelo, além do espaço temporário para geração.</p>
+  </section>
+</main>
+<script src="./renderer.js"></script>
+</body>
+</html>

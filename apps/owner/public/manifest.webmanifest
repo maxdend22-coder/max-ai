@@ -1,12 +1,12 @@
 {
   "id": "/proprietario/",
-  "name": "max IA — Painel do Proprietário",
-  "short_name": "max IA Dono",
-  "description": "Administração protegida da plataforma max IA.",
+  "name": "Tavunor AI — Painel do Proprietário",
+  "short_name": "Tavunor AI",
+  "description": "Painel administrativo privado da Tavunor AI.",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#06101f",
-  "theme_color": "#06101f",
+  "background_color": "#030c1c",
+  "theme_color": "#0b2343",
   "orientation": "any",
   "icons": [
     {
@@ -28,9 +28,9 @@
       "purpose": "maskable"
     },
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

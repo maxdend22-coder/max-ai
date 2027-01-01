@@ -1,65 +1,99 @@
-# Publicação em nuvem e instalação como aplicativo
+# Publicação segura — Tavunor AI
 
-## 1. O GitHub não é o servidor 24/7
+Atualizado em: 1º de janeiro de 2027.
 
-O GitHub guarda o código, executa testes e gera os pacotes PWA no workflow. Ele não mantém este backend e o worker de vídeo processando tarefas continuamente. Para funcionar mesmo com o computador desligado, publique:
+## Separação e segurança
 
-- `apps/client/dist` como site HTTPS do Cliente;
-- `apps/owner/dist` como site HTTPS do Proprietário;
-- `server` como serviço API;
-- `server/src/worker.ts` como processo worker contínuo;
-- armazenamento persistente compartilhado entre API e worker para os MP4s, e Firestore para contas, cobranças e fila. O download é feito pela API autenticada; o diretório local de vídeos não fica público.
+- O único produto público é o **Aplicativo Cliente** (apps/client).
+- O **Console do Proprietário** (apps/owner) é privado e exclusivo do dono. Não distribuir seu bundle em PWA, ZIP, Release ou instalador.
+- O hostname de produção do painel é max-ai-owner-panel.pages.dev, protegido pelo Cloudflare Access e por autenticação/autorização no backend.
+- A política Access verificada autoriza somente o e-mail principal do proprietário; a sessão expira em quatro horas.
+- O endpoint /api/owner/overview, testado sem sessão, retorna 401 AUTH_REQUIRED.
+- O repositório maxdend22-coder/max-ai ainda está público. Ele contém código da API e do painel, portanto a visibilidade precisa ser alterada para Private nas configurações do GitHub pelo proprietário. A conexão atual não fornece permissão administrativa para essa alteração.
+- Depois de privatizar o repositório, testar novamente a integração GitHub do Cloudflare Pages e os workflows antes de qualquer novo deploy.
+- O instalador Windows é construído a partir de apps/windows-desktop, que carrega somente a URL do Cliente. O workflow copia somente o .exe para apps/client/public/downloads; o pacote não inclui o painel do proprietário. O binário atual não possui assinatura de código e pode gerar aviso SmartScreen.
 
-Para a versão atual, o caminho mais simples é uma VM/VPS com Docker Compose e disco persistente: `compose.yaml` monta o mesmo volume nos containers API e worker. Não use disco efêmero. Cloud Run com múltiplas instâncias exige adaptar o armazenamento para Google Cloud Storage/S3; esse adaptador ainda não está incluído nesta entrega.
+## Ambientes em produção verificados
 
-## 2. Firebase
+| Componente | Projeto / endereço | Situação verificada |
+|---|---|---|
+| Cliente | Cloudflare Pages max-ai-cliente — https://max-ai-cliente.pages.dev | Deploy de produção concluído |
+| Painel do Proprietário | Cloudflare Pages max-ai-owner-panel — https://max-ai-owner-panel.pages.dev | Deploy de produção concluído, Access ativo |
+| API | Vercel max-ai-api — https://max-ai-api-jarvis-a327.vercel.app | Deployment READY; plano Hobby |
+| Banco | Supabase max-ai-production, ref xjgsziffsjqmpyeedkax, região sa-east-1 | ACTIVE_HEALTHY; PostgreSQL alcançável |
+| Inferência | Cloudflare Worker max-ai-inference | Chat/programação habilitados; quota gratuita finita |
+| Vídeo | IMA Studio via MCP e OAuth do cliente | Implementado; primeira conta real ainda não autorizada |
 
-1. Crie um projeto Firebase.
-2. Ative Authentication > Email/Password e Google.
-3. Crie o banco Cloud Firestore.
-4. Publique `firebase/firestore.rules`.
-5. Cadastre as credenciais do app web em `VITE_FIREBASE_*`.
-6. Crie uma conta proprietária no Authentication e adicione o e-mail exato a `OWNER_EMAILS` no backend.
-7. Configure service account no segredo `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` e `FIREBASE_PRIVATE_KEY`.
+Os projetos Pages usam a branch feature/local-ai-engines como branch de produção. A configuração atual de ambos tem as variáveis Vite VITE_API_BASE_URL, VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY. O Cliente foi implantado com essas variáveis; não confundir builds anteriores e registros antigos de implantação com o estado atual.
 
-## 3. Variáveis do servidor
+Não existe domínio próprio .com ou .com.br configurado. Os endereços públicos atuais são subdomínios pages.dev e vercel.app.
 
-Copie `.env.example` para `.env` apenas em desenvolvimento. Em produção cadastre cada variável no cofre do serviço de nuvem. Nunca faça commit do `.env`.
+## API, armazenamento e segredos
 
-Variáveis importantes: `NODE_ENV=production`, `DEV_AUTH_ENABLED=false`, `OWNER_EMAILS`, credenciais Firebase, `GEMINI_API_KEY`, `PIX_KEY`, `VIDEO_PROVIDER_MODE=http`, `VIDEO_PROVIDER_URL`, `VIDEO_PROVIDER_API_KEY`, `VIDEO_STORAGE_DIR`.
+A API Express roda atualmente em Node.js 24 na Vercel. O healthcheck de produção respondeu HTTP 200 e confirmou:
+- Supabase Auth configurado;
+- armazenamento PostgreSQL persistente configurado e alcançável;
+- chat e programação habilitados;
+- geração nativa de vídeo desativada.
 
-A configuração HTTP de vídeo usa um contrato genérico descrito em `VIDEO_PROVIDER.md`. O gateway precisa ser implementado/adaptado ao fornecedor escolhido; não basta colar qualquer chave de vídeo. O modo mock é apenas demonstração com FFmpeg.
+O armazenamento persistente usa a Edge Function privada max-ai-store-bridge no Supabase. O backend chama a função com um Bearer token sensível; a chave privilegiada do banco permanece no servidor da função, nunca no browser. O backend também mantém segredos separados para dados bancários Sicoob e integrações OAuth dos clientes, todos somente no ambiente do servidor.
 
-## 4. Subir para GitHub
+O projeto Vercel está no plano Hobby, cuja política não autoriza o uso comercial pretendido. Não mover a API para outra hospedagem gratuita sem validar runtime, CPU, armazenamento, segredos, CORS, callbacks OAuth e testes integrados. Uma adaptação para Cloudflare Workers Free é uma opção técnica a avaliar, não uma migração pronta.
 
-1. Crie um repositório privado ou público no GitHub.
-2. Envie o conteúdo deste projeto para a branch `main`.
-3. O workflow `Validar e montar max IA` executará testes/build e anexará dois ZIPs PWA como artefatos da execução. Quando houver uma tag `v*` (por exemplo `v1.0.0`), o workflow também criará uma Release e anexará os dois ZIPs de arquivos web PWA. Esses ZIPs são arquivos do site compilado, não APKs nem instaladores nativos.
-4. Cadastre secrets/variables de deploy quando escolher o provedor de hospedagem. O arquivo `PUBLICAR_NO_GITHUB.bat` pode enviar o código ao repositório depois que você criar um repositório vazio e autenticar o GitHub. Para criar o primeiro pacote para download na aba Releases, crie uma release/tag `v1.0.0` pela interface do GitHub depois que a validação da branch principal passar. Nenhuma publicação em conta real foi feita por esta entrega.
+## Cadastro e e-mail
 
-## 5. Instalar no Android/Chrome
+A autenticação usa Supabase Auth. Cadastro, login e recuperação de senha utilizam o Supabase; o código não envia e-mails diretamente.
 
-Os aplicativos Cliente e Proprietário são PWAs independentes. Depois de hospedados em HTTPS, os pacotes PWA são instalados pelo navegador (não são APKs).
+O projeto ainda não tem SMTP personalizado configurado. O serviço padrão Supabase limita o envio a dois e-mails por hora para todo o projeto e restringe destinatários à equipe. O SMTP personalizado não está configurado.
 
-1. Abra a URL HTTPS do Cliente no Chrome (Windows ou Android).
-2. Use o botão `Instalar aplicativo` quando aparecer ou o menu do Chrome > `Instalar max IA` / `Adicionar à tela inicial`.
-3. Repita no endereço separado do Proprietário; os dois aplicativos usam a logo oficial enviada pelo proprietário.
-4. No Windows, o Chrome cria um aplicativo independente no menu Iniciar; no Android, cria o ícone na tela inicial.
+A alternativa sem mensalidade em avaliação é Gmail pessoal via SMTP, mas:
+- requer verificação em duas etapas e senha de aplicativo;
+- o Gmail pessoal tem quota máxima própria (até 500 mensagens/dia);
+- não é ilimitado e não é uma garantia de entrega em massa;
+- a senha de aplicativo deve ser inserida somente no campo protegido do Supabase, nunca em chat, GitHub ou frontend.
 
-O GitHub não transforma um ZIP em aplicativo automaticamente, e o arquivo de fonte não deve ser distribuído como se fosse um APK. A instalação PWA usa o recurso de instalação do Chrome. Para publicação na Google Play ou geração de APK assinado, ainda será necessário empacotar com Android/Capacitor, configurar o identificador do app, revisar a política de privacidade e assinar a versão. A logo e os ícones base já estão incluídos.
+A conexão Supabase atual não tem o escopo auth_config_write para alterar configuração SMTP/Auth via Management API. Não desligar a confirmação de e-mail para contornar o limite. Não declarar cadastro de produção homologado até testar recebimento e recuperação com endereços externos reais.
 
-## 6. Construtor de sites, SaaS e aplicativos
+## Banco e segurança
 
-O cliente encontra a área **Criar sites e apps**. O fluxo permite selecionar site, SaaS ou aplicativo web/PWA, informar nome, objetivo, público, funcionalidades e stack. O backend solicita ao provedor Gemini 3.8 Flash (configurável em `GEMINI_SOFTWARE_MODEL`) uma estrutura JSON com resumo, arquitetura, arquivos-fonte, roteiro de execução e implantação. O projeto fica associado ao usuário e pode ser exportado em ZIP.
+- Production é separado do projeto de desenvolvimento.
+- A tabela public.max_ai_records usa RLS ativado e nenhuma política pública, em modelo deny-by-default; o backend acessa pelo bridge autorizado.
+- A consulta do Security Advisor sinaliza proteção contra senhas vazadas desativada. O recurso nativo exige plano pago; como o requisito é custo zero, registrar a limitação em vez de contratar ou simular ativação.
+- Fazer testes com duas contas reais para confirmar isolamento de dados, sessões, projetos, vídeos, cobranças e privilégios.
+- Confirmar backup/recuperação e disponibilidade compatíveis com o plano gratuito antes de abrir cadastros públicos.
 
-Sem `GEMINI_API_KEY`, somente no modo local de desenvolvimento com `DEV_MOCK_AI=true`, o fluxo entrega um starter demonstrativo simples e o marca como `demo-template`; não deve ser apresentado como geração completa de software por IA. O módulo não cria uma IA/modelo de IA. Para SaaS, valide separadamente todos os serviços de backend, segurança, banco, autenticação e cobrança. O tipo aplicativo gera PWA web, não APK.
+## IA e vídeo
 
-## 7. 24 horas por vídeo: realidade operacional
+- Chat e programação usam Cloudflare Workers AI por meio do Worker privado max-ai-inference. A quota gratuita é finita; ao esgotá-la, a operação deve falhar sem fallback automático para serviço pago.
+- Não habilitar geração nativa paga da Cloudflare.
+- O Estúdio de Vídeos usa IMA Studio via MCP e OAuth individual por cliente. Cada cliente conecta a própria conta; os tokens são criptografados e separados por UID.
+- O backend só permite modelos que o IMA informe explicitamente como custo zero. Sem modelo de preço zero, bloqueia o pedido.
+- O status e a recuperação de mídia do Canvas foram implementados, mas ainda faltam autorização de uma conta real, geração, reprodução e download de teste.
+- Não prometer geração gratuita, ilimitada, disponibilidade ou direitos comerciais que o fornecedor externo não confirme.
 
-O sistema aceita um alvo máximo de 86.400 segundos no plano pago e divide o trabalho em segmentos. A geração real depende do limite de duração de cada chamada no provedor escolhido. Um vídeo final de 24 horas pode exigir centenas ou milhares de chamadas, renderização prolongada e grande armazenamento. O provedor pode cobrar por segundo/minuto, limitar concorrência ou rejeitar conteúdo. Portanto, o app não consegue prometer vídeo de 24 horas a custo zero ou tempo ilimitado.
+## Planos, recebimento e vendas
 
-O plano mensal de R$ 100 pode não cobrir os custos de geração. Antes de vender, defina uma política de uso justo, calcule custo por minuto, taxa de falhas, armazenamento e margem. Nenhum limite de tokens é imposto pelo aplicativo, mas o modelo Gemini e os demais provedores têm cotas, limites de contexto e faturamento próprios.
+A configuração pública atual apresenta:
+- Oferta de lançamento gratuita de cinco horas, sem cartão, iniciada após a primeira tarefa concluída;
+- Bronze R$ 39,90/30 dias;
+- Prata R$ 69,90/30 dias;
+- Ouro R$ 119,90/30 dias;
+- Diamante R$ 180/30 dias.
 
-## 8. Local versus nuvem
+A configuração bancária do proprietário para recebimento Sicoob existe e está criptografada no backend. O fluxo de pagamento continua manual: o proprietário confere o crédito no extrato e ativa o plano. Não há checkout global com confirmação automática nem webhook/integração bancária homologada. Nenhum registro de pagamento foi encontrado no banco de produção na última auditoria.
 
-`INICIAR_TESTE.bat` é apenas para teste no Windows. Não precisa ficar com uma janela PowerShell aberta para produção: após publicar API e worker em serviços gerenciados, eles ficam ativos independentemente do seu computador. Para o teste local, as janelas de terminal abertas pelo `.bat` precisam permanecer abertas até você fechar o teste.
+Não ativar vendas ou renovação automática como se o fluxo estivesse homologado. Testar o pagamento manual em ambiente controlado antes de anunciar disponibilidade comercial.
+
+## Bloqueios de lançamento
+
+1. Tornar o repositório GitHub privado.
+2. Definir hospedagem adequada ao uso comercial, respeitando a exigência de custo zero e validando limites reais.
+3. Configurar SMTP/Auth, sem desativar confirmação de e-mail, e testar cadastro/reenvio/recuperação.
+4. Testar o painel do proprietário no navegador com a conta autorizada.
+5. Autorizar uma conta IMA real e testar modelo comprovadamente zero crédito, andamento, histórico e download.
+6. Testar chat, programação, persistência, exportação ZIP e isolamento entre duas contas.
+7. Homologar recebimento bancário manual e manter checkout automático bloqueado até integração oficial.
+8. Publicar Termos de Uso, Política de Privacidade/LGPD, suporte, cancelamento/reembolso e política de uso justo.
+9. Testar PWA, instalador Windows, navegadores e dispositivos reais.
+
+Builds e deploys verdes comprovam a publicação de artefatos; não substituem os testes de autenticação, e-mail, vídeo, pagamentos, segurança e hardware. **Não declarar lançamento comercial pronto enquanto os bloqueios acima permanecerem.**

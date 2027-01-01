@@ -1,52 +1,42 @@
-# Ativação segura das integrações — MAX AI
+# Segredos e ativação segura — MAX AI
 
-## Onde inserir as chaves
+## Motores de IA
 
-As chaves privadas não devem ser digitadas no aplicativo público, no chat, no GitHub, nem em arquivos .env versionados. Elas devem ser cadastradas como **Secrets / variáveis secretas do ambiente de produção do backend**.
+A MAX AI não requer chave de API de IA:
 
-O projeto atual é um monorepo:
-- `apps/client`: frontend cliente (Cloudflare Pages).
-- `apps/owner`: painel administrativo (frontend separado).
-- `server`: API Express/Node e worker de vídeo.
+- Chat e programação: Qwen executado via Ollama no MAX AI Local do próprio cliente.
+- Geração de vídeo: Wan 2.1 T2V 1.3B executado no navegador com Diffusers.js/WebGPU.
+- O vídeo não exige Gemini, API key, ComfyUI ou Ollama. O primeiro download do modelo é de aproximadamente 6,7 GB e exige consentimento, WebGPU, memória, armazenamento e codec MP4 compatível.
+- O fallback IMA é externo e só pode ser aberto depois de ação explícita e aviso de privacidade.
 
-O Cloudflare Pages configurado como `max-ai-cliente` publica somente `apps/client/dist`. Ele não hospeda automaticamente a API Express nem o worker FFmpeg. Portanto, não cadastrar GEMINI_API_KEY como variável do Pages para tentar habilitar a IA: o código que consome essa chave roda no backend.
+## Backend e autenticação
 
-## Segredos e configurações esperadas pelo backend
+Configurar no cofre do backend, nunca no bundle frontend:
 
-| Nome | Finalidade |
-|---|---|
-| GEMINI_API_KEY | Chave privada do Google Gemini; usada somente no backend |
-| FIREBASE_PROJECT_ID | Projeto Firebase Admin |
-| FIREBASE_CLIENT_EMAIL | Conta de serviço Firebase Admin |
-| FIREBASE_PRIVATE_KEY | Chave privada Firebase Admin |
-| OWNER_EMAILS | E-mail autorizado do proprietário |
-| VIDEO_PROVIDER_MODE | `http`, `mock` ou `disabled` |
-| VIDEO_PROVIDER_URL | Endpoint do provedor real de vídeo |
-| VIDEO_PROVIDER_API_KEY | Segredo do provedor de vídeo |
-| CLIENT_ORIGIN | Origem HTTPS do cliente |
-| OWNER_ORIGIN | Origem HTTPS do painel proprietário |
-| CORS_ORIGINS | Origens HTTPS adicionais autorizadas |
+- AUTH_PROVIDER=supabase
+- SUPABASE_URL
+- SUPABASE_PUBLISHABLE_KEY
+- SUPABASE_SECRET_KEY
+- OWNER_EMAILS — somente os endereços autorizados pelo proprietário
+- CLIENT_ORIGIN e CORS_ORIGINS com os domínios Cliente válidos
+- NODE_ENV=production e DEV_AUTH_ENABLED=false em Production
 
-Variáveis públicas Firebase do cliente (`VITE_FIREBASE_*`) não são segredos de servidor, mas devem corresponder ao mesmo projeto Firebase.
+Se o ambiente legado usar Firebase, as credenciais FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL e FIREBASE_PRIVATE_KEY também ficam somente no backend.
 
-## Segurança obrigatória
+O frontend recebe apenas variáveis publicáveis apropriadas ao navegador, como VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY. Nunca usar prefixo VITE_ em segredo, chave privada ou credencial bancária.
 
-- Nunca enviar chaves pelo ChatGPT, GitHub Issues, commits, logs ou capturas de tela.
-- Não criar campo de API key no frontend estático: isso exporia o segredo ao navegador.
-- O backend deve receber as chaves por secret manager/variáveis secretas do host e nunca devolvê-las em respostas.
-- Desativar `DEV_AUTH_ENABLED` e `DEV_MOCK_AI` em produção.
-- Configurar autenticação Firebase e manter a promoção do proprietário restrita ao e-mail autorizado.
-- Não considerar IA ou vídeo ativos até uma chamada real de saúde/teste no backend.
+O Console do Proprietário é privado: não publicar bundle, PWA, domínio ou rota /owner publicamente. O papel owner é decidido somente no backend por OWNER_EMAILS; metadados e papel persistido não concedem privilégio.
 
-## Estado atual
+## Conta Sicoob
 
-Ainda não existe implantação verificada do backend. O Pages atual é apenas frontend e os eventos de deploy estão sendo ignorados pelo filtro de caminhos (`path_config`). A API Express usa recursos Node e o worker de vídeo usa FFmpeg/armazenamento local, então precisa de runtime compatível antes de configurar as chaves de produção.
+Salvar agência, conta e chave Pix de recebimento não conecta uma API bancária. A integração Pix Automático ainda depende de habilitação da conta PJ, credenciais oficiais, certificado/mTLS, webhook e homologação.
 
-## Próxima fase técnica
+Client Secret, certificado, chave privada e senha do certificado devem ficar somente em Secrets do backend depois de fornecidos oficialmente pelo Sicoob. Nunca enviar no chat, salvar no GitHub, colocar em VITE_ ou solicitar senha de Internet Banking.
 
-1. Corrigir e validar o gatilho/build do Pages.
-2. Escolher runtime compatível com Express/Node e processo de vídeo.
-3. Configurar armazenamento persistente e Firebase Admin.
-4. Cadastrar segredos diretamente no painel seguro do runtime.
-5. Configurar URL da API e CORS no frontend.
-6. Executar testes reais de autenticação, IA e vídeo.
+## Pagamentos
+
+O plano definido é MAX AI Completo por R$ 180/30 dias. A cobrança permanece bloqueada até a integração Sicoob ser implementada e homologada. A confirmação bancária precisa ser idempotente e comprovar liquidação antes de ativar o plano. Não usar captura de tela ou comprovante manual como substituto.
+
+## Configuração local
+
+MAX AI Local e Ollama usam pareamento temporário com o computador do cliente. O token local não é uma chave de provedor cloud; não o compartilhe com terceiros.

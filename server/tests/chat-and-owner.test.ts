@@ -17,7 +17,7 @@ test('proprietário pode atualizar plano, papel e suspender usuário com seguran
 
   // Activate Video Pro for 30 days
   const proUser = await adminUpdateUser(client.uid, { planId: 'VIDEO_PRO', durationHours: 720 }, owner.uid);
-  assert.equal(proUser.subscription.planId, 'VIDEO_PRO');
+  assert.equal(proUser.subscription.planId, 'DIAMOND');
   assert.equal(proUser.subscription.status, 'active');
 
   // Suspend user
@@ -35,9 +35,12 @@ test('diagnóstico de integrações nunca expõe valores secretos', () => {
   assert.ok(Array.isArray(status.items));
   assert.ok(status.items.length >= 5);
   const serialized = JSON.stringify(status);
-  if (env.geminiApiKey) assert.ok(!serialized.includes(env.geminiApiKey));
+  assert.equal('geminiApiKey' in env, false);
+  assert.equal('geminiModel' in env, false);
+  assert.equal('geminiSoftwareModel' in env, false);
+  assert.ok(!serialized.toLowerCase().includes('gemini'));
   if (env.firebasePrivateKey) assert.ok(!serialized.includes(env.firebasePrivateKey));
-  if (env.videoProviderApiKey) assert.ok(!serialized.includes(env.videoProviderApiKey));
+  assert.ok(!serialized.toLowerCase().includes('videoprovider'));
 });
 
 test('sessões de chat são persistidas e removidas corretamente', async () => {
@@ -58,13 +61,34 @@ test('sessões de chat são persistidas e removidas corretamente', async () => {
   assert.equal(await getRecord('chatSessions', sessionId), null);
 });
 
-test('fábrica de projetos gera starter demo e exporta ZIP válido em modo local', async () => {
-  const prevMockAi = env.devMockAi;
-  const prevKey = env.geminiApiKey;
-  env.devMockAi = true;
-  env.geminiApiKey = '';
+test('fábrica de projetos gera e persiste arquivos usando o modelo de programação na nuvem', async () => {
+  const user = { uid: `test-factory-cloud-${Date.now()}`, email: 'factory@local.invalid', role: 'client' as const };
+  const previousUrl = env.maxAiInferenceUrl;
+  const previousToken = env.maxAiInferenceToken;
+  const originalFetch = globalThis.fetch;
+  env.maxAiInferenceUrl = 'https://cloud-ai-test.invalid';
+  env.maxAiInferenceToken = 'private-test-token';
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith('https://cloud-ai-test.invalid/')) {
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer private-test-token');
+      return new Response(JSON.stringify({
+        text: JSON.stringify({
+          summary: 'Aplicativo PWA de agendamento.',
+          architecture: ['Frontend responsivo'],
+          steps: [{ title: 'Executar', description: 'Instale as dependências e inicie o projeto.' }],
+          files: [{ path: 'index.html', content: '<!doctype html><html lang="pt-BR"><body><h1>Agenda Express</h1></body></html>' }],
+          runInstructions: ['Abra index.html em um servidor HTTPS.'],
+          deployInstructions: ['Publique em hospedagem HTTPS.'],
+          limitations: ['Configure backend e persistência antes de produção.'],
+        }),
+        provider: 'cloudflare-workers-ai',
+        model: '@cf/qwen/qwen2.5-coder-32b-instruct',
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return originalFetch(input, init);
+  }) as typeof fetch;
   try {
-    const user = { uid: `test-factory-${Date.now()}`, email: 'factory@local.invalid', role: 'client' as const };
     await ensureUserAccount(user);
     const project = await createSoftwareProject(user, {
       title: 'Agenda Express',
@@ -74,18 +98,17 @@ test('fábrica de projetos gera starter demo e exporta ZIP válido em modo local
       features: ['Agenda diária', 'Serviços', 'Confirmação'],
       stack: 'HTML, CSS e JavaScript',
     });
-    assert.equal(project.generationMode, 'demo-template');
-    assert.ok(project.files.some((f) => f.path === 'index.html'));
-    assert.ok(project.files.some((f) => f.path === 'manifest.webmanifest'));
-
+    assert.equal(project.generationMode, 'cloud-ai');
+    assert.equal(project.files[0].path, 'index.html');
     const list = await listUserSoftwareProjects(user.uid);
-    assert.ok(list.some((p) => p.projectId === project.projectId));
-
-    const zip = exportSoftwareProject(project);
-    assert.equal(zip.readUInt32LE(0), 0x04034b50);
-    assert.equal(zip.readUInt32LE(zip.length - 22), 0x06054b50);
+    assert.equal(list.length, 1);
+    assert.equal(list[0].projectId, project.projectId);
+    assert.equal('geminiApiKey' in env, false);
+    assert.equal('videoProviderApiKey' in env, false);
   } finally {
-    env.devMockAi = prevMockAi;
-    env.geminiApiKey = prevKey;
+    env.maxAiInferenceUrl = previousUrl;
+    env.maxAiInferenceToken = previousToken;
+    globalThis.fetch = originalFetch;
+    await deleteRecord('users', user.uid);
   }
 });

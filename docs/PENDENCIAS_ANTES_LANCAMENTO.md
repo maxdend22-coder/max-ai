@@ -1,84 +1,110 @@
-# Pendências antes do lançamento público
+# Pendências antes do lançamento público — Tavunor AI
 
-O único produto destinado ao público é o **Aplicativo Cliente**. O Console do Proprietário é interno, privado e não pode aparecer em URL pública, artefato, Release ou instalador.
+**Fotografia de estado: 1º de janeiro de 2027.** Este checklist separa publicação técnica, testes reais e requisitos comerciais. Não marque uma etapa como concluída somente porque o build passou.
 
-## Segurança do proprietário — bloqueador obrigatório
+O único produto público é o **Aplicativo Cliente**. O Console do Proprietário é privado e exclusivo do dono. O repositório contém o código da API e do painel Owner; por isso, também precisa ser privado.
 
-- [x] Cloudflare Zero Trust/Access configurado para `max-ai-owner-panel.pages.dev` e subdomínios de Preview.
-- [x] Política Allow restrita ao e-mail autorizado do proprietário; sessão de 4 horas.
-- [x] Backend verifica `OWNER_EMAILS`; perfil persistido, metadata e claims antigos não podem conceder papel Owner.
-- [x] Rotas administrativas exigem `requireAuth` e `requireOwner`.
-- [x] Workflow público empacota apenas o Cliente; bundle Owner não é incluído no PWA/Release público.
-- [ ] Tornar o repositório GitHub `max-ai` privado em Settings → Danger Zone → Change repository visibility → Make private. A conexão GitHub usada aqui não tem operação de mudança de visibilidade.
-- [ ] Depois de privatizar o repo, confirmar que Cloudflare Pages e CI mantêm permissão de leitura/deploy para o Cliente.
-- [ ] Auditar e restringir artifacts históricos do Owner criados antes da mudança de workflow.
-- [ ] Confirmar o login do Owner em navegador real usando a conta autorizada e testar as rotas autenticadas.
+## 1. Estado técnico verificado nesta auditoria
 
-## Ambientes e dados — Production separado
+- [x] Cliente publicado em Cloudflare Pages: `max-ai-cliente.pages.dev`.
+- [x] Console do Proprietário publicado separadamente em `max-ai-owner-panel.pages.dev`.
+- [x] Últimos deploys do Cliente e do Console concluídos com sucesso no commit `8a51030b8525eff6365b5625f11b001bbe043687`.
+- [x] API de produção publicada na Vercel no deployment `dpl_4AWhrLQYtk2MyfqMWqW6mqEjjW16`, estado `READY`, baseada no commit `8810775dbbeb95f79d5923d8ae002cc526727e16`. A diferença entre esse commit e o commit dos Pages é somente a descrição pública do Estúdio no Cliente.
+- [x] Requisição real a `/health` respondeu HTTP 200; Supabase PostgreSQL foi declarado configurado e alcançável; Supabase Auth configurado; chat e programação habilitados.
+- [x] Requisição real a `/api/public-config` respondeu HTTP 200 e apresentou a marca Tavunor AI, os planos atuais e a oferta de cinco horas.
+- [x] Requisição sem sessão a `/api/owner/overview` respondeu HTTP 401 (`AUTH_REQUIRED`).
+- [x] Workflow de validação/build no commit `8a51030...` concluído com sucesso (`53161323996`).
+- [x] Workflow de smoke test da API de produção concluído com sucesso (`53161323961`), incluindo leitura PostgreSQL, CORS e rotas protegidas.
+- [x] Configuração do projeto Cloudflare Access atual protege `max-ai-owner-panel.pages.dev` e subdomínios; a política verificada permite somente o e-mail principal do proprietário e a sessão é de quatro horas.
+- [x] Dados bancários Sicoob do proprietário estão presentes no registro criptografado do backend. A checagem confirmou apenas a existência da configuração, sem revelar os dados bancários.
+- [x] Nenhuma integração IMA foi autorizada ainda; a consulta encontrou zero conexões IMA e apenas uma conta de autenticação no Supabase Production.
+- [x] O recurso de geração nativa paga da plataforma permanece desligado. A configuração pública indica `external-free-ima`; isso não significa vídeo grátis garantido nem que o provedor externo seja ilimitado.
 
-- [x] Criado o Supabase `max-ai-production`, projeto `xjgsziffsjqmpyeedkax`, região `sa-east-1`, separado do Supabase de Desenvolvimento `max-ai` (`jxdpeogdasoddurynvcz`).
-- [x] Nenhum usuário, assinatura ou dado de teste foi copiado para Production.
-- [x] Migrado o esquema `max_ai_records`, RLS deny-by-default, RPCs de armazenamento, ativação de plano e consumo idempotente para Desenvolvimento e Production.
-- [x] Restrição de coleções atualizada para incluir `ownerIntegrations` e `videoLocalAttempts`.
-- [x] Edge Function `max-ai-store-bridge` implantada no projeto Production com autenticação Bearer própria, allowlist de recursos/RPCs e acesso service-role exclusivamente no servidor da função.
-- [x] Vercel Production recebeu URL do bridge, token sensível, URL/chave publicável Supabase, `AUTH_PROVIDER=supabase`, `OWNER_EMAILS`, origens, chave AES-256-GCM do Sicoob, trial de 5h e flags de dev desligadas.
-- [ ] Fazer deployment da API usando este código revisado e variáveis Production; confirmar `/health` com Supabase Auth e armazenamento PostgreSQL persistente.
-- [ ] Confirmar via teste autenticado que a API Production cria/lê/remove registros usando o bridge e que sem token o bridge retorna 401.
-- [ ] Configurar as variáveis de build Production do Cloudflare Pages Cliente: `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`; hoje o projeto Cliente Production ainda só tem `NODE_VERSION`.
-- [ ] Atualizar as variáveis Vite do Owner Production para a API e o Supabase Production (não deixar a interface Owner apontando para Preview/Desenvolvimento).
-- [ ] Fazer novos builds/deploys Pages somente depois da API Production estar READY e das variáveis terem sido conferidas.
-- [ ] Validar cadastro, confirmação de e-mail, login, recuperação de conta, suspensão, papéis, expiração de plano e isolamento entre usuários em Production.
+## 2. Bloqueadores para lançamento comercial
 
-## Oferta de lançamento e planos
+### Código e privacidade
 
-- [x] Oferta de lançamento gratuita de 5 horas com acesso completo aos recursos da própria plataforma; sem cartão/cobrança e sem limites de interação ou projetos durante a janela. O gerador externo gratuito tem regras próprias e não é controlado pelo timer.
-- [x] Timer não começa ao criar conta, entrar ou consultar o status; começa após a primeira tarefa concluída.
-- [x] Bronze R$ 39,90/30 dias: 300 interações, 5 vídeos, 1 projeto ativo.
-- [x] Prata R$ 69,90/30 dias: 800 interações, 15 vídeos, 3 projetos ativos.
-- [x] Ouro R$ 119,90/30 dias: 1.800 interações, 35 vídeos, 10 projetos ativos.
-- [x] Diamante R$ 180/30 dias: 3.500 interações, 60 vídeos e projetos de software sem limite comercial fixo, sujeito a uso justo.
-- [x] Quotas verificadas no backend, com ledger/idempotência para retries.
-- [x] Painel Owner permite atribuição manual dos quatro planos após confirmação bancária.
-- [ ] Concluir testes de ponta a ponta da franquia no fluxo Cliente real e confirmar contadores visíveis/renovação.
-- [ ] Definir política final de uso justo e deixar explícito que a opção externa de vídeo depende da elegibilidade e das regras do Ima Studio.
+- [ ] **Tornar o repositório GitHub `max-ai` privado.** Na última verificação, a visibilidade ainda era `public`. O Cloudflare Access protege o painel no navegador, mas não esconde o código-fonte de um repositório público.
+- [ ] Depois de tornar o repositório privado, confirmar que a integração GitHub do Cloudflare Pages, os workflows e os deploys continuam autorizados.
+- [ ] Revisar e restringir artefatos históricos que possam conter o bundle do Owner, anteriores à regra de empacotar somente o Cliente.
+- [ ] Fazer login real no Painel do Proprietário em navegador e testar leitura/escrita de rotas administrativas com a conta autorizada.
+- [ ] Revisar os dois aplicativos Cloudflare Access encontrados. O aplicativo atual é `Tavunor AI — Painel Privado`; há também um aplicativo legado `MAX AI Owner — Privado`. Não apagar o legado sem confirmar antes que não seja usado.
 
-## Inteligência artificial local
+### Hospedagem da API
 
-- A conversa e a Fábrica usam Qwen via Ollama no MAX AI Local, sem provedor de IA em nuvem e sem fallback silencioso.
-- [ ] Testar pareamento, instalação do Qwen, conversa, criação de software, persistência por usuário, desconexão e computador offline.
-- [ ] Testar permissões locais, encerramento e remoção do companheiro, incluindo Windows físico limpo.
-- [ ] Validar exportação ZIP e prévia dos projetos gerados.
+- [ ] A API atual usa uma conta Vercel no plano Hobby. A política da Vercel reserva esse plano a uso pessoal e não comercial; ele não é adequado para o lançamento comercial pretendido.
+- [ ] Avaliar e homologar uma hospedagem permitida para uso comercial **sem contratar recursos**. O caminho em avaliação é adaptar a API Express para Cloudflare Workers Free, em ambiente separado, com compatibilidade Node e smoke tests. Não substituir a API atual antes de validar todas as rotas.
+- [ ] Considerar as cotas do plano gratuito de qualquer provedor. Não existe promessa de computação gratuita, ilimitada e sem cotas. A cota diária, CPU por requisição, persistência e estabilidade precisam ser compatíveis com o uso real.
+- [ ] Não migrar a API para Render Free como se fosse produção comercial: o serviço gratuito dorme após inatividade e possui limitações que não são adequadas para o cadastro e a API crítica.
+- [ ] Até concluir uma hospedagem comercial adequada, não anunciar a plataforma como pronta para operação comercial de assinaturas.
 
-## Geração de vídeo — solicitação externa gratuita
+### Cadastro, confirmação e recuperação de e-mail
 
-- [x] Removida a dependência de API de vídeo paga da experiência do Cliente; não configurar `FAL_KEY` nem créditos de geração da Cloudflare para esse fluxo.
-- [x] Estúdio prepara o prompt, permite copiá-lo e abre o gerador externo do Ima Studio em outra aba.
-- [x] Não enviar prompts, imagens ou vídeos automaticamente. O usuário decide o que copiar/colar/enviar no site externo.
-- [x] Avisar explicitamente para selecionar somente a opção gratuita e confirmar custo de zero créditos antes de gerar.
-- [x] Deixar claro que a geração, a fila, o download e a disponibilidade são controlados pelo Ima Studio; o vídeo não é importado automaticamente para a Tavunor.
-- [ ] Fazer teste manual real no Brasil: abrir o Ima Video, confirmar que o pedido escolhido mostra custo zero, gerar um clipe curto e baixar o MP4.
-- [ ] Revisar os termos/licença do fornecedor antes de orientar uso comercial ou de conteúdo de terceiros. Não prometer direitos comerciais que a página/termos não confirmem.
-- [ ] Confirmar que o usuário consegue identificar e evitar modelos, resoluções ou ferramentas pagas no site externo.
-- O serviço externo pode mudar regras, elegibilidade ou fila a qualquer momento. A Tavunor não garante geração gratuita, ilimitada ou disponibilidade contínua e não reembolsa créditos externos.
-- Não contabilizar vídeos externos na franquia da Tavunor: não há integração técnica para verificar custo, conclusão ou consumo no Ima Studio.
+- [ ] A autenticação do Cliente usa Supabase Auth (`signUp`, login, reenvio de confirmação e recuperação de senha).
+- [ ] O projeto Supabase Production está no plano Free e **não tem SMTP personalizado configurado**. O SMTP interno do Supabase limita o envio a dois e-mails por hora para o projeto inteiro e restringe o envio a endereços autorizados da equipe.
+- [ ] Escolher e configurar uma solução SMTP de custo zero que permita enviar confirmação e recuperação a clientes reais. A alternativa investigada é testar Gmail pessoal via `smtp.gmail.com` com senha de aplicativo; o Gmail pessoal tem limite próprio de até 500 mensagens por dia, não é ilimitado e o uso com Supabase precisa ser homologado.
+- [ ] Não colocar senha de aplicativo Google, senha de conta, token ou credencial SMTP no GitHub, frontend, mensagens de chat ou variáveis públicas.
+- [ ] Depois de configurar o SMTP personalizado, ajustar `rate_limit_email_sent` e `smtp_max_frequency` no Supabase de acordo com a quota real do provedor. Não definir limites que excedam a capacidade do Gmail.
+- [ ] Manter confirmação de e-mail ativada. Não contornar o bloqueio desativando confirmação, pois isso permite cadastro usando endereço que o cliente não controla.
+- [ ] Testar entrega real de confirmação, reenvio, login após confirmação, recuperação de senha e e-mails de troca de endereço. Verificar caixa de entrada, spam e link de retorno HTTPS.
+- [ ] A conexão Supabase disponível nesta sessão permite banco, tabelas e funções, mas não oferece a operação de escrita de configurações SMTP/Auth. Não afirmar que SMTP ou rate limits foram alterados até haver acesso autorizado à configuração Auth.
 
-## Sicoob e mensalidades
+### Segurança do Supabase
 
-- [x] Formulário bancário exclusivo do Owner: agência/cooperativa e número da conta; chave Pix opcional; sem CNPJ e sem razão social.
-- [x] Dados bancários cifrados no backend com AES-256-GCM; app Cliente não recebe agência, conta ou chave Pix.
-- [ ] Confirmar elegibilidade da conta e habilitação do Pix Automático/API junto à cooperativa Sicoob.
-- [ ] Escolher o canal oficial liberado (API Pix Recebimentos ou CNAB 750) e obter contratos, credenciais, certificado/mTLS e escopos necessários.
-- [ ] Implementar integração real de cobrança, confirmação de liquidação, webhook/importação CNAB e conciliação idempotente.
-- [ ] Homologar cobrança controlada no ambiente de teste antes de ativar checkout.
-- Até a homologação, o backend mantém `SICOOB_PIX_NOT_READY` e os botões de assinatura permanecem indisponíveis. Não ativar plano com base apenas em captura de tela do pagador.
+- [x] Supabase Production separado do projeto de desenvolvimento `jxdpeogdasoddurynvcz`.
+- [x] API de produção usa armazenamento PostgreSQL persistente por Edge Function bridge protegida, com token privado no backend.
+- [x] `public.max_ai_records` tem RLS ativado e não possui políticas públicas; isso mantém a tabela fechada ao Cliente e é intencional porque o backend acessa via bridge privilegiada.
+- [ ] A proteção contra senhas vazadas do Supabase Auth está desativada. O Security Advisor sinalizou isso; o recurso nativo exige plano pago. Como a decisão atual é não gastar, registrar a limitação e não simular que foi ativado.
+- [ ] Fazer auditoria de dependências, sessões, origens permitidas, políticas RLS, isolamento entre clientes e logs antes de abrir cadastros públicos.
+- [ ] Confirmar backup e continuidade. O plano Free não oferece as mesmas garantias de backup e disponibilidade de plano comercial.
 
-## Documentos e lançamento
+### IA e chat
 
-- [ ] Concluir termos de uso, política de privacidade, suporte, reembolso/cancelamento e política de uso justo.
-- [ ] Revisar preços, franquias, validade e apresentação comercial dos planos.
-- [ ] Fazer auditoria de segurança e dependências final.
-- [ ] Não mesclar o PR Draft nem publicar em Production até que os bloqueadores acima sejam verificados.
+- [x] A API está conectada ao Worker Cloudflare `max-ai-inference`; as variáveis de endpoint e token estão configuradas como variáveis privadas da API.
+- [x] O healthcheck indica chat e programação habilitados.
+- [ ] Fazer teste funcional autenticado, com conta de cliente real, para chat, programação, criação de projeto, persistência, reabertura de conversa e isolamento entre dois usuários.
+- [ ] Medir quotas e limites gratuitos reais de inferência. Não anunciar uso infinito nem custos zero garantidos sem verificar o consumo e os limites do provedor.
+- [ ] Testar a exportação ZIP e a prévia dos projetos gerados.
 
-## Critério de liberação
+### Geração de vídeo com IMA
 
-A MAX AI só pode ser considerada pronta para lançamento quando os bloqueadores acima forem verificados com evidência. CI verde e Preview publicado são necessários, mas não substituem homologação bancária, testes de hardware e verificação de segurança em Production.
+- [x] O Estúdio do Cliente possui integração oficial com IMA via MCP e OAuth individual por cliente.
+- [x] Os tokens OAuth de cada cliente são criptografados no backend com AES-256-GCM e vinculados ao UID; não devem ser compartilhados entre clientes.
+- [x] O backend só oferece modelos que a conta IMA informa explicitamente como custo zero; se nenhum modelo for explicitamente gratuito, a Tavunor bloqueia a geração.
+- [x] O código consulta o status de geração e tenta recuperar o arquivo finalizado pelo Canvas do próprio cliente.
+- [ ] Autorizar uma conta IMA real e testar conexão, listagem de modelos, envio, progresso, histórico, reprodução e download.
+- [ ] Repetir o teste com um modelo explicitamente zero crédito; não iniciar nem testar modelo pago.
+- [ ] Revisar licença e termos do IMA antes de prometer direitos de uso comercial.
+- [ ] Deixar claro que cotas, fila, disponibilidade e eventuais créditos externos pertencem à conta IMA do próprio cliente, não são garantidos pela Tavunor.
+- [ ] Não misturar geração externa IMA com as quotas internas de vídeo da Tavunor: a integração não fornece confirmação autoritativa do consumo ou cobrança externa.
+
+### Pagamentos e planos
+
+- [x] Registro de recebimento bancário Sicoob do proprietário existe e está criptografado no backend.
+- [x] O backend cria instruções de transferência bancária manual e não ativa assinatura automaticamente por captura de tela.
+- [ ] Testar o fluxo real: criar instrução, transferir valor em ambiente controlado, confirmar crédito no extrato e ativar plano uma única vez.
+- [ ] Implementar e homologar confirmação automatizada (API oficial/webhook ou conciliação confiável) antes de vender renovação automática.
+- [ ] Até a homologação automatizada, deixar claro que a confirmação é manual e feita pelo proprietário; não anunciar checkout automático.
+- [ ] Fazer revisão final de preços, franquias, validade, cancelamento e política de uso justo.
+
+### Documentos e testes legais
+
+- [ ] Publicar Termos de Uso, Política de Privacidade/LGPD, Política de Cookies quando aplicável, suporte/contato, cancelamento/reembolso e política de uso justo.
+- [ ] Confirmar responsável pelo tratamento, dados coletados, retenção, exclusão de conta, suboperadores, uso do IMA e transferências internacionais.
+- [ ] Testar cadastro, login, recuperação de senha, suspensão, papéis, expiração de plano, cobrança/renovação, exclusão de dados e isolamento entre clientes.
+- [ ] Fazer testes em navegadores e dispositivos reais, incluindo PWA instalável e fluxo de atualização.
+
+## 3. Planos publicados atualmente
+
+O endpoint público de produção retornou:
+- Oferta de lançamento: cinco horas, sem cartão, iniciada após a primeira tarefa concluída.
+- Bronze: R$ 39,90 por 30 dias.
+- Prata: R$ 69,90 por 30 dias.
+- Ouro: R$ 119,90 por 30 dias.
+- Diamante: R$ 180 por 30 dias.
+
+Os limites e recursos devem ser conferidos de novo antes da abertura comercial. O healthcheck e o catálogo público confirmam configuração, não comprovam compra ou entrega de serviço em todos os fluxos.
+
+## 4. Critério de liberação
+
+**Não liberar lançamento comercial** enquanto estiverem pendentes: repositório privado, hospedagem compatível com uso comercial, SMTP de produção e testes reais de Auth, teste real da integração IMA, homologação de pagamentos e documentos legais. Build verde, API `READY` e Pages publicados são necessários, mas não substituem esses testes.

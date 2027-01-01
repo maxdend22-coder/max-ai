@@ -261,7 +261,7 @@ export default function App() {
           : await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
         if (!result.data.session) {
-          setAuthNotice('Conta criada. Confira seu e-mail para confirmar o cadastro. Se o link antigo abrir localhost, use “Reenviar confirmação” depois que a URL do projeto for corrigida.');
+          setAuthNotice('Conta criada. Confirme seu endereço pelo e-mail enviado e depois entre novamente. Confira também a caixa de spam; se não receber, solicite um novo envio.');
           return;
         }
         setSession({

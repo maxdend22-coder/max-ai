@@ -24,6 +24,14 @@ import {
   getIntegrationsStatus,
 } from '../services/subscription.js';
 import { createVideoProject, getProjectsForUser } from '../services/videoOrchestrator.js';
+import {
+  beginImaOAuth,
+  finishImaOAuth,
+  getImaConnectionStatus,
+  disconnectIma,
+  createImaVideoProject,
+  refreshImaVideoProject,
+} from '../services/imaMcp.js';
 import { createSoftwareProject, importLocalSoftwareProject, exportSoftwareProject, validateSoftwareProjectRequest, validateLocalSoftwareProjectRequest, type SoftwareProject } from '../services/softwareBuilder.js';
 
 export const apiRouter = Router();
@@ -317,6 +325,96 @@ apiRouter.get('/software/projects/:projectId/export', requireAuth, async (req, r
     res.send(archive);
   } catch (error: any) {
     res.status(error.status || 500).json({ error: error.code || 'SOFTWARE_EXPORT_ERROR', message: error.message || 'Falha ao exportar projeto.' });
+  }
+});
+
+/* ---------------- IMA per-customer OAuth + zero-credit video generation ---------------- */
+
+apiRouter.get('/integrations/ima/oauth/callback', async (req, res) => {
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  const issuer = typeof req.query.iss === 'string' ? req.query.iss : undefined;
+  if (!state || !code || req.query.error) {
+    return res.redirect(302, `${env.clientOrigin}/?ima=error&view=video`);
+  }
+  try {
+    await finishImaOAuth(state, code, issuer);
+    return res.redirect(302, `${env.clientOrigin}/?ima=connected&view=video`);
+  } catch {
+    return res.redirect(302, `${env.clientOrigin}/?ima=error&view=video`);
+  }
+});
+
+apiRouter.post('/integrations/ima/connect', requireAuth, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    const result = await beginImaOAuth(user.uid);
+    return res.json(result);
+  } catch (error: any) {
+    return res.status(error.status || 502).json({
+      error: error.code || 'IMA_OAUTH_START_FAILED',
+      message: error.message || 'Não foi possível iniciar a conexão segura com o IMA.',
+    });
+  }
+});
+
+apiRouter.get('/video/ima/status', requireAuth, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    return res.json(await getImaConnectionStatus(user.uid));
+  } catch (error: any) {
+    return res.status(error.status || 502).json({
+      error: error.code || 'IMA_STATUS_FAILED',
+      message: error.message || 'Não foi possível consultar a conexão do IMA.',
+    });
+  }
+});
+
+apiRouter.delete('/video/ima/connection', requireAuth, async (req, res) => {
+  const user = (req as AuthedRequest).user!;
+  return res.json(await disconnectIma(user.uid));
+});
+
+apiRouter.post('/video/ima/projects', requireAuth, videoLimiter, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    await assertModeAccess(user, 'video', false);
+    await assertPlanUsageAvailable(user, 'videos');
+    const project = await createImaVideoProject(user.uid, req.body || {});
+    if (project.status === 'completed') {
+      await consumePlanUsage(user, 'videos', `video_${project.projectId}`);
+      await setRecord('videoProjects', project.projectId, { usageDebited: true }, true);
+      project.usageDebited = true;
+    }
+    return res.status(201).json(project);
+  } catch (error: any) {
+    return res.status(error.status || 502).json({
+      error: error.code || 'IMA_VIDEO_CREATE_FAILED',
+      message: error.message || 'Não foi possível criar o vídeo pela conexão IMA.',
+    });
+  }
+});
+
+apiRouter.get('/video/ima/projects/:projectId/status', requireAuth, videoLimiter, async (req, res) => {
+  try {
+    const user = (req as AuthedRequest).user!;
+    const project = await refreshImaVideoProject(user.uid, String(req.params.projectId));
+    if (!project) return res.status(404).json({ error: 'VIDEO_PROJECT_NOT_FOUND', message: 'Projeto de vídeo não encontrado.' });
+    if (project.status === 'completed' && !project.usageDebited) {
+      try {
+        await consumePlanUsage(user, 'videos', `video_${project.projectId}`);
+        await setRecord('videoProjects', project.projectId, { usageDebited: true }, true);
+        project.usageDebited = true;
+      } catch {
+        project.providerWarning = 'O IMA concluiu o vídeo, mas a franquia do plano não pôde ser atualizada. Entre em contato com o suporte antes de iniciar outro vídeo.';
+      }
+    }
+    return res.json(project);
+  } catch (error: any) {
+    return res.status(error.status || 502).json({
+      error: error.code || 'IMA_VIDEO_STATUS_FAILED',
+      message: error.message || 'Não foi possível atualizar o andamento do vídeo.',
+    });
   }
 });
 

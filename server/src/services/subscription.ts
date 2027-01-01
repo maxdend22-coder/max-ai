@@ -486,12 +486,12 @@ export function getIntegrationsStatus(sicoobBankTransferReady = false) {
       },
       {
         id: 'cloud-video',
-        name: 'Gerador de vídeos na nuvem • IMA Video gratuito',
+        name: 'Vídeos integrados • IMA Studio',
         category: 'Geração de vídeo',
         configured: true,
-        mode: 'external-free-ima',
+        mode: 'ima-oauth-zero-credit-only',
         requiredEnv: [],
-        note: 'O Estúdio da Tavunor AI abre o modo gratuito IMA Video em uma nova aba e copia o prompt. O IMA anuncia geração sem cartão, assinatura ou cobrança e sem limite diário; pode haver fila. Modelos premium do site externo usam créditos e não devem ser selecionados. A geração e o download acontecem no IMA, não no backend da Tavunor.',
+        note: 'Cada cliente conecta a própria conta IMA por OAuth. A Tavunor consulta os modelos e só inicia os que retornam preço explicitamente igual a zero; modelos pagos são bloqueados. O andamento e os arquivos retornados pelo IMA ficam no histórico de vídeos do cliente. A geração usa a conta IMA autorizada, não créditos da infraestrutura Tavunor.',
       },
       {
         id: 'sicoob-bank-transfer',

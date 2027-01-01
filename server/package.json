@@ -14,7 +14,8 @@
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "firebase-admin": "^14.7.0",
-    "helmet": "^8.0.0"
+    "helmet": "^8.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.3"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

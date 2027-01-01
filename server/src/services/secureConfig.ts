@@ -67,3 +67,30 @@ export function decryptSicoobConfig(payload: EncryptedSicoobPayload): Record<str
     throw new Error('SICOOB_ENCRYPTED_PAYLOAD_INVALID');
   }
 }
+
+
+/** Per-user encrypted vault for third-party integration tokens. */
+export type EncryptedUserIntegrationPayload = EncryptedSicoobPayload;
+function userIntegrationAad(uid: string): Buffer {
+  if (!uid || uid.length > 256) throw new Error('USER_INTEGRATION_UID_INVALID');
+  return Buffer.from(`max-ai:userIntegrations:${uid}:v1`, 'utf8');
+}
+export function encryptUserIntegrationPayload(uid: string, value: Record<string, unknown>): EncryptedUserIntegrationPayload {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
+  cipher.setAAD(userIntegrationAad(uid));
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+  return { version: 1, algorithm: 'aes-256-gcm', iv: iv.toString('base64'), authTag: cipher.getAuthTag().toString('base64'), ciphertext: ciphertext.toString('base64') };
+}
+export function decryptUserIntegrationPayload(uid: string, payload: EncryptedUserIntegrationPayload): Record<string, unknown> {
+  if (!payload || payload.version !== 1 || payload.algorithm !== 'aes-256-gcm') throw new Error('USER_INTEGRATION_PAYLOAD_INVALID');
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(payload.iv, 'base64'));
+    decipher.setAAD(userIntegrationAad(uid));
+    decipher.setAuthTag(Buffer.from(payload.authTag, 'base64'));
+    const plaintext = Buffer.concat([decipher.update(Buffer.from(payload.ciphertext, 'base64')), decipher.final()]).toString('utf8');
+    const parsed = JSON.parse(plaintext);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('USER_INTEGRATION_PAYLOAD_INVALID');
+    return parsed as Record<string, unknown>;
+  } catch { throw new Error('USER_INTEGRATION_PAYLOAD_INVALID'); }
+}

@@ -33,6 +33,7 @@ export const env = {
   nodeEnv,
   port: numberFromEnv('PORT', 8080, 1, 65535),
   serveStatic: process.env.SERVE_STATIC === 'true',
+  publicApiUrl: process.env.PUBLIC_API_URL || 'https://max-ai-api-jarvis-a327.vercel.app',
   clientDistDir: process.env.CLIENT_DIST_DIR || '../apps/client/dist',
   ownerDistDir: process.env.OWNER_DIST_DIR || '../apps/owner/dist',
   supabaseUrl: process.env.SUPABASE_URL || '',

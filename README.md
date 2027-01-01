@@ -9,11 +9,13 @@ O repositório contém também a API e a documentação. Ele deve permanecer **p
 
 ## Recursos e estado atual
 
-- Chat e programação são processados na nuvem da Tavunor AI. O cliente não precisa instalar modelos, Ollama, ComfyUI ou fornecer chaves de API.
-- A Fábrica de Projetos permite criar e exportar projetos de software.
-- O Estúdio de Vídeos prepara e copia prompts e abre o gerador gratuito externo do Ima Studio. A geração acontece no site de terceiros; o Cliente só deve prosseguir quando a interface externa confirmar custo zero. A Tavunor não usa API de vídeo paga, não envia arquivos automaticamente e não armazena o resultado externo.
+- Chat e programação usam a API de nuvem da Tavunor AI. O backend encaminha as solicitações ao Worker de inferência privado; o Cliente não recebe tokens de acesso ao provedor.
+- A Fábrica de Projetos permite criar, persistir, pré-visualizar e exportar projetos de software. A exportação ZIP e os fluxos de execução ainda precisam de homologação em dispositivos reais.
+- O Estúdio de Vídeo é integrado ao IMA Studio por MCP e OAuth individual. Cada cliente conecta a própria conta IMA; credenciais e tokens ficam criptografados no backend e vinculados ao UID do cliente. A Tavunor só permite selecionar modelos que a API IMA informe explicitamente como custo zero e bloqueia a geração quando não consegue confirmar esse custo. O andamento e a mídia final são recuperados da tarefa/Canvas da própria conta do cliente quando o IMA disponibiliza esses dados.
+- A integração IMA depende de autorização e elegibilidade da conta do cliente. A Tavunor não garante modelos gratuitos, créditos, fila, velocidade, disponibilidade nem direitos comerciais que o fornecedor não confirme. Uma conta IMA real ainda precisa ser usada para homologar o fluxo completo.
 - O sistema de atualização dos PWAs avisa quando uma nova versão está disponível e permite aplicar a atualização pelo próprio aplicativo.
-- A autenticação usa Supabase; a permissão do Console do Proprietário é validada pelo backend por meio da allowlist privada `OWNER_EMAILS`.
+- A autenticação usa Supabase Auth; a permissão do Console do Proprietário é validada no backend por meio da allowlist privada `OWNER_EMAILS`.
+- A API e o banco são separados dos frontends. Segredos ficam somente no ambiente de backend; nunca inclua segredos em `VITE_*`, no Cliente ou no repositório.
 
 ## Desenvolvimento
 
@@ -45,4 +47,4 @@ npm run build
 - Mantenha o repositório GitHub privado. O acesso dos clientes é pelo endereço HTTPS do Aplicativo Cliente.
 - Configure API, banco e segredos exclusivamente nos ambientes de backend; nunca inclua segredos no frontend.
 
-Consulte `docs/DEPLOY.md` e `docs/PENDENCIAS_ANTES_LANCAMENTO.md`.
+Consulte `docs/DEPLOY.md` e `docs/PENDENCIAS_ANTES_LANCAMENTO.md` para os detalhes e critérios de liberação. Build publicado ou workflow verde não substituem homologação real de e-mail, autenticação, pagamentos, vídeo, segurança e dispositivos.

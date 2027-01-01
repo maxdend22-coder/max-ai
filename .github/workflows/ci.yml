@@ -50,17 +50,12 @@ jobs:
             vulnerabilities: entries,
           }, null, 2));
           NODE
-      - name: Sincronizar package-lock para npm ci no Cloudflare
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GITHUB_HEAD_REF: ${{ github.head_ref }}
+      - name: Validar lockfile reproduzível sem commits automáticos
         run: |
           if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: sincronizar package-lock dos workspaces"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
+            echo "::error::O package-lock.json gerado não corresponde ao arquivo versionado. Sincronize o lockfile em um commit normal antes de integrar a alteração."
+            git diff --stat -- package-lock.json
+            exit 1
           fi
       - run: npm test
       - name: Compilar Cliente, console interno e API para validação
@@ -71,6 +66,14 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: npm run build
+      - name: Validar build isolado do Cliente e da API Netlify
+        run: npm run build:netlify
+      - name: Validar inicialização do entrypoint Netlify sem credenciais de produção
+        env:
+          NETLIFY: "true"
+          NODE_ENV: production
+          AUTH_PROVIDER: supabase
+        run: node --input-type=module -e "await import('./netlify/server/index.mjs'); console.log('Netlify Server entrypoint carregado.');"
       - name: Smoke test da API de Produção
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/local-ai-engines'
         env:

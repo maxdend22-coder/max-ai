@@ -14,6 +14,7 @@
     "dev:client": "npm run dev --workspace @max-ia/client",
     "dev:owner": "npm run dev --workspace @max-ia/owner",
     "build": "npm run build --workspace @max-ia/client && npm run build --workspace @max-ia/owner && npm run build --workspace @max-ia/server",
+    "build:netlify": "npm run build --workspace @max-ia/client && npm run build --workspace @max-ia/server",
     "build:replit": "npm run build --workspace @max-ia/client && VITE_BASE_PATH=/owner/ npm run build --workspace @max-ia/owner && npm run build --workspace @max-ia/server",
     "start:replit": "SERVE_STATIC=true npm run start --workspace @max-ia/server",
     "test": "npm run test --workspace @max-ia/server",

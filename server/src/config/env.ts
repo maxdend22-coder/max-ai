@@ -43,6 +43,7 @@ export const env = {
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
   // AES-256-GCM key for Owner-only Sicoob account details. Keep as a Vercel Secret; never prefix with VITE_.
   sicoobConfigEncryptionKey: process.env.SICOOB_CONFIG_ENCRYPTION_KEY || '',
+  userIntegrationsEncryptionKey: process.env.USER_INTEGRATIONS_ENCRYPTION_KEY || '',
   authProvider: (process.env.AUTH_PROVIDER || 'firebase').toLowerCase(),
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
